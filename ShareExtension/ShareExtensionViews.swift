@@ -1,6 +1,21 @@
 import SwiftUI
 import UIKit
 
+/// Local copy of the main app's LCNavStack (LCCompat.swift is not part of
+/// the ShareExtension target, which previously broke this target's build).
+private struct ShareNavStack<Content: View>: View {
+    private let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+    var body: some View {
+        if #available(iOS 16.0, *) {
+            NavigationStack { content }
+        } else {
+            NavigationView { content }
+                .navigationViewStyle(.stack)
+        }
+    }
+}
+
 struct ShareExtensionRootView: View {
     @ObservedObject var viewModel: ShareExtensionViewModel
     let extensionContext: NSExtensionContext?
@@ -10,7 +25,7 @@ struct ShareExtensionRootView: View {
     ]
 
     var body: some View {
-        LCNavStack {
+        ShareNavStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     let suggested = viewModel.suggestedApps()
