@@ -123,7 +123,11 @@ void SideStoreMyAppsViewController_hook_viewDidload(UICollectionViewController* 
 }
 
 void SideStoreMyAppsViewController_hook_escapeButtonTapped(UICollectionViewController* self, SEL cmd, id target) {
-    [LCSharedUtils launchToGuestAppWithClassicMode:0];
+    // Force quit the guest (user request): terminate this process outright
+    // instead of the graceful switch back. The host runs in its own
+    // process, so the user lands back on the container; in classic
+    // in-process mode the app exits and reopens on the container home.
+    exit(0);
 }
 
 
