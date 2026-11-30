@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 79632161,
+      "size": 79632073,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "5.1.1",
-      "versionDate": "2026-11-30T12:56:59Z",
+      "version": "5.1.2",
+      "versionDate": "2026-11-30T13:12:04Z",
       "versionDescription": "AltContainerPlus 4.4.0\n・高速起動：ホーム画面のブックマーク／ショートカットから開いたとき、対象アプリだけを先に読み込んで即起動（残りは裏で読み込み）。通常インストールしたアプリに近い速さに\n・設定タブにAltContainerPlusのセクションを追加（リポジトリへのリンクと、AltStoreソースURLのコピー）\n・4.3.0の内容（完全日本語化、iPad最適化、アイコン書き出し、アイコン変更エラー修正）を含む",
       "versions": [
+        {
+          "version": "5.1.2",
+          "date": "2026-11-30T13:12:04Z",
+          "localizedDescription": "AltContainerPlus 4.4.0\n・高速起動：ホーム画面のブックマーク／ショートカットから開いたとき、対象アプリだけを先に読み込んで即起動（残りは裏で読み込み）。通常インストールしたアプリに近い速さに\n・設定タブにAltContainerPlusのセクションを追加（リポジトリへのリンクと、AltStoreソースURLのコピー）\n・4.3.0の内容（完全日本語化、iPad最適化、アイコン書き出し、アイコン変更エラー修正）を含む",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 79632073,
+          "buildVersion": "5.1.2"
+        },
         {
           "version": "5.1.1",
           "date": "2026-11-30T12:56:59Z",
