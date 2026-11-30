@@ -180,6 +180,18 @@ jobs:
       - name: Update AltContainerPlus source
         run: |
           python3 .github/update_altcontainerplus_source.py
+
+      - name: Commit updated sources back to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .github/apps_altcontainerplus.json .github/apps_nightly.json .github/apps_ss_lc.json
+          if git diff --cached --quiet; then
+            echo "no source changes"
+            exit 0
+          fi
+          git commit -m "Update AltStore/SideStore sources [skip ci]"
+          git push origin HEAD:main
       - name: Nightly Release
         uses: andelf/nightly-release@5834076edc55cc05975561c9722043f072ac5c26
         env:

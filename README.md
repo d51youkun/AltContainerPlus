@@ -5,9 +5,9 @@ iOSアプリを実際にインストールせずに実行できるコンテナ�
 
 ## AltStore用ソース
 
-**[AltStoreにソースを追加する](altstore://source?url=https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json)**（iPhone / iPadでタップするとAltStoreが開いてそのまま追加できます）
+**[AltStoreにソースを追加する](altstore://source?url=https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json)**（iPhone / iPadでタップするとAltStoreが開いてそのまま追加できます）
 
-**[SideStoreにソースを追加する](sidestore://source?url=https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json)**
+**[SideStoreにソースを追加する](sidestore://source?url=https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json)**
 
 手動で追加する場合はこのURLをコピーしてください：
 

@@ -29,9 +29,12 @@ def main() -> int:
         return 0
 
     version = None
+    build_version = None
     try:
         with open("LiveContainer/Info.plist", "rb") as f:
-            version = plistlib.load(f)["CFBundleShortVersionString"]
+            plist = plistlib.load(f)
+            version = plist["CFBundleShortVersionString"]
+            build_version = plist.get("CFBundleVersion")
     except Exception:
         pass
 
@@ -55,6 +58,8 @@ def main() -> int:
             "downloadURL": url,
             "size": size,
         }
+        if build_version:
+            entry["buildVersion"] = build_version
         versions = [v for v in app.get("versions", []) if v.get("version") != app["version"]]
         versions.insert(0, entry)
         app["versions"] = versions[:10]
