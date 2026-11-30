@@ -161,7 +161,11 @@ struct LCUpdatesView: View {
                     } else {
                         Group {
                             if theme.appLayout == .grid || theme.appLayout == .springboard {
-                                LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                                // AltContainerPlus: iPad gets as many card columns as fit
+                                // instead of stretching 2 columns across the wide screen.
+                                LazyVGrid(columns: SharedModel.isPhone
+                                    ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                                    : [GridItem(.adaptive(minimum: 320, maximum: 520), spacing: 12)], spacing: 12) {
                                     updateRows
                                 }
                             } else {

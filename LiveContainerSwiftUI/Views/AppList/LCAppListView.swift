@@ -2022,7 +2022,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             .frame(maxWidth: .infinity)
             .padding(.top, 8)
         } else if appListInterfaceStyle == .grid {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+            // AltContainerPlus: iPad uses adaptive card columns instead of
+            // stretching exactly 2 columns across the wide screen.
+            LazyVGrid(columns: SharedModel.isPhone
+                ? [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)]
+                : [GridItem(.adaptive(minimum: 320, maximum: 520), spacing: 12)], spacing: 12) {
                 ForEach(apps, id: \.self) { app in
                     if hidden {
                         LCAppSkeletonBanner()

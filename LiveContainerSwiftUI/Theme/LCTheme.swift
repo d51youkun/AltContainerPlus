@@ -88,8 +88,12 @@ final class LCTheme: ObservableObject {
             self.doubleTapStatusBarToExit = defaults.bool(forKey: "LCDoubleTapStatusBarToExit")
         }
         
-        let layoutRaw = defaults.string(forKey: "LCAppLayoutMode") ?? LCAppLayoutMode.list.rawValue
-        self.appLayout = LCAppLayoutMode(rawValue: layoutRaw) ?? .list
+        // AltContainerPlus: on iPad the first-run default is the grid layout,
+        // which suits the wide screen. iPhone keeps the list default.
+        // (SharedModel.isPhone uses UIDevice.model, which guest hooks can't spoof.)
+        let defaultLayout: LCAppLayoutMode = SharedModel.isPhone ? .list : .grid
+        let layoutRaw = defaults.string(forKey: "LCAppLayoutMode") ?? defaultLayout.rawValue
+        self.appLayout = LCAppLayoutMode(rawValue: layoutRaw) ?? defaultLayout
     }
     
 }

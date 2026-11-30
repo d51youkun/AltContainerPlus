@@ -251,7 +251,7 @@ static BOOL LCIsContainerScopedAddonKey(NSString *key) {
         // persist to the same on-disk cache the generated icon uses, so readers
         // that bypass LCAppInfo and load the PNG directly (the share extension)
         // see the override too. clearIconCache wipes these when it changes.
-        if(![NSFileManager.defaultManager fileExistsAtPath:cachedIconPath]) {
+        if(![NSFileManager.defaultManager fileExistsAtPath:cachedIconPath] && [customIcon CGImage]) {
             saveCGImage([customIcon CGImage], cachedIconUrl);
         }
         if(isDarkIcon) {
@@ -270,7 +270,13 @@ static BOOL LCIsContainerScopedAddonKey(NSString *key) {
     // generate and save icon cache to disk
     if(!uiIcon) {
         uiIcon = [UIImage generateIconForBundleURL:[NSURL fileURLWithPath:_bundlePath] style:isDarkIcon hasBorder:YES];
-        saveCGImage([uiIcon CGImage], cachedIconUrl);
+        // AltContainerPlus: icon generation can legitimately fail when the
+        // guest's Info.plist icon names don't match the files on disk (e.g.
+        // after the user changed the app icon). Passing [nil CGImage] to
+        // saveCGImage used to surface as an error/crash — just skip caching.
+        if(uiIcon && [uiIcon CGImage]) {
+            saveCGImage([uiIcon CGImage], cachedIconUrl);
+        }
     }
     
     // cache icon to memory

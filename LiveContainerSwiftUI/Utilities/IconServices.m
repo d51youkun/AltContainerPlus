@@ -341,9 +341,17 @@ CGImageRef loadCGImageFromURL(NSURL *url) {
     
     IFImage* ifImage = [request generateImageReturningRecordIdentifiers:nil];
     CGImageRef imageRef = [ifImage CGImage];
-    
+
     if(style == Original) {
         [iconsNeedToGenerateOriginalIcon removeObject:icon];
+    }
+
+    // AltContainerPlus: IconServices returns NULL when the bundle's declared
+    // icon files are missing/mismatched (common after an icon change, or for
+    // Assets.car-only icons). Return nil so callers fall back gracefully
+    // instead of building a UIImage from a NULL CGImage.
+    if(!imageRef) {
+        return nil;
     }
 
     return [UIImage imageWithCGImage:imageRef];

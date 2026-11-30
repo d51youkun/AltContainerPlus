@@ -1,0 +1,117 @@
+name: Upstream Sync Check
+
+# AltContainerPlus: watch every upstream this app is built on.
+# - LiveContainer / LiveContainerPlus: code upstream (merge target)
+# - AltStore / SideStore / StikDebug: embedded at build time / interop targets
+# When a new release appears, record it in upstream_versions.json and open a
+# PR (for the code upstream, the PR also contains an attempted merge of
+# SideloadLabs/LiveContainerPlus main) so the adaptation work starts
+# immediately instead of being noticed by hand.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Check upstream releases
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - << 'PY'
+          import json, os, subprocess, datetime
+
+          def latest(repo):
+              out = subprocess.run(
+                  ["gh", "api", f"repos/{repo}/releases?per_page=20"],
+                  capture_output=True, text=True)
+              if out.returncode != 0:
+                  print(f"skip {repo}: {out.stderr[:200]}")
+                  return None
+              releases = json.loads(out.stdout)
+              # Prefer the newest non-draft stable release; fall back to any.
+              for r in releases:
+                  if not r.get("draft") and not r.get("prerelease"):
+                      return r
+              return releases[0] if releases else None
+
+          path = ".github/upstream_versions.json"
+          data = json.load(open(path))
+          changed = []
+          for repo, info in data["upstreams"].items():
+              rel = latest(repo)
+              if rel is None:
+                  continue
+              tag = rel["tag_name"]
+              if tag != info.get("latestRelease"):
+                  changed.append(f"{repo} {info.get('latestRelease')} -> {tag}")
+                  info["latestRelease"] = tag
+                  info["publishedAt"] = rel.get("published_at")
+                  info["url"] = rel.get("html_url")
+          data["checkedAt"] = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+          json.dump(data, open(path, "w"), ensure_ascii=False, indent=2)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"changed={'true' if changed else 'false'}\n")
+              f.write("summary=" + "; ".join(changed) + "\n")
+          print("changed:", changed)
+          PY
+
+      - name: Commit version record (no new release)
+        if: steps.check.outputs.changed == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add .github/upstream_versions.json
+          git diff --cached --quiet || (git commit -m "上流バージョンチェック: 新規リリースなし" && git push)
+
+      - name: Try merging LiveContainerPlus upstream and open PR
+        if: steps.check.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUMMARY: ${{ steps.check.outputs.summary }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          BRANCH="sync/upstream-$(date +%Y%m%d-%H%M)"
+          git checkout -b "$BRANCH"
+          git add .github/upstream_versions.json
+          git commit -m "上流の新リリースを検出: $SUMMARY"
+          MERGE_NOTE="LiveContainerPlus上流の自動マージは試行していません。"
+          git remote add lcplus https://github.com/SideloadLabs/LiveContainerPlus.git || true
+          if git fetch lcplus main; then
+            if git merge --no-edit lcplus/main; then
+              MERGE_NOTE="SideloadLabs/LiveContainerPlus の main を自動マージしました。差分を確認してからマージしてください。日本語訳（Localizable.xcstrings の ja）と AltContainerPlus 独自変更が上書きされていないか要確認。"
+            else
+              git merge --abort
+              MERGE_NOTE="SideloadLabs/LiveContainerPlus の main の自動マージは競合しました。手動マージが必要です（競合箇所はローカルで git merge lcplus/main を実行すると再現できます）。"
+            fi
+          fi
+          git push -u origin "$BRANCH"
+          cat > /tmp/pr_body.md << EOF
+          ## 上流の新リリースを検出しました
+
+          $SUMMARY
+
+          $MERGE_NOTE
+
+          ### 取り込み時のチェックリスト（AltContainerPlus独自調整）
+          - [ ] Localizable.xcstrings の日本語訳（ja）が全キー残っているか
+          - [ ] 表示名 AltContainerPlus / バージョン表記が戻っていないか
+          - [ ] iPad最適化（既定グリッド、適応列数）が残っているか
+          - [ ] アイコン生成のnilガード（LCAppInfo.m / IconServices.m）が残っているか
+          - [ ] 起動高速化（App init のクリーンアップ非同期化）が残っているか
+          - [ ] AltStore / SideStore / StikDebug 側の変更（証明書・ペアリング・JIT手順）に追従が必要か
+          EOF
+          gh pr create --title "上流取り込み: $SUMMARY" --body-file /tmp/pr_body.md --base main --head "$BRANCH" || echo "PR作成に失敗（既に存在する可能性）"
