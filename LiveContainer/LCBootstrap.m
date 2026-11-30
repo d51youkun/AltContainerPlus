@@ -1575,10 +1575,17 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
         }
     }
     
-    if(isSideStore) {
+    if(isSideStore && ![guestAppInfo[@"dontLoadTweakLoader"] boolValue]) {
         tweakLoaderLoaded = true;
         dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/TweakLoader.dylib"].UTF8String, RTLD_LAZY|RTLD_GLOBAL);
     }
+    // The builtin store's LCAppInfo declares dontLoadTweakLoader, and that
+    // must win over the unconditional load above: on iPadOS 27,
+    // TweakLoader's initializer (UIKitGuestHooksInit) forces
+    // +[UIScreen initialize] while the FrontBoard configuration loader
+    // still needs the dyld lock on another thread, deadlocking the guest
+    // launch until the process-launch watchdog kills it (0x8BADF00D,
+    // black screen). The store does not need TweakLoader's tweaks.
     
     if(sideStoreExist) {
         if (!isLiveProcess && (isSideStore || ![guestAppInfo[@"dontInjectTweakLoader"] boolValue])) {
