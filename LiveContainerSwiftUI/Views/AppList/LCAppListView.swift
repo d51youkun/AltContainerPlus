@@ -1648,7 +1648,26 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 }
             }
         }
-        
+
+        // AltContainerPlus: during a fast launch the full app list may still
+        // be loading in the background. Wait briefly for the target to appear
+        // instead of failing the launch.
+        if appFound == nil && !UserDefaults.standard.bool(forKey: "ACPWorkspaceLoadCompleted") {
+            for _ in 0..<50 {
+                try? await Task.sleep(nanoseconds: 100_000_000)
+                for app in sharedModel.apps + sharedModel.hiddenApps {
+                    if app.appInfo.relativeBundlePath == bundleId {
+                        appFound = app
+                        isFoundAppLocked = app.appInfo.isLocked
+                        break
+                    }
+                }
+                if appFound != nil || UserDefaults.standard.bool(forKey: "ACPWorkspaceLoadCompleted") {
+                    break
+                }
+            }
+        }
+
         if appFound == nil && bundleId == "builtinSideStore" {
             appFound = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared)
         }

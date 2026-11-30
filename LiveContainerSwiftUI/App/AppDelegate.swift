@@ -5,6 +5,20 @@ import Intents
 @objc class AppDelegate: UIResponder, UIApplicationDelegate {
         
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? ) -> Bool {
+        // AltContainerPlus fast launch: if this cold launch came from a
+        // home-screen bookmark / shortcut (livecontainer-launch URL), record
+        // the target so LiveContainerSwiftUIApp can load that app first and
+        // start it at near-native speed. Consumed (and timestamp-checked) by
+        // the app initializer; harmless if it runs in the other order because
+        // the deep-link handler also waits for the background load.
+        if let url = launchOptions?[.url] as? URL,
+           url.host?.lowercased() == "livecontainer-launch",
+           let comps = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let bundle = comps.queryItems?.first(where: { $0.name == "bundle-name" })?.value,
+           !bundle.isEmpty, bundle != "ui" {
+            UserDefaults.standard.set(bundle, forKey: "ACPPendingLaunchBundle")
+            UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "ACPPendingLaunchAt")
+        }
         application.shortcutItems = nil
         UserDefaults.standard.removeObject(forKey: "LCNeedToAcquireJIT")
         
