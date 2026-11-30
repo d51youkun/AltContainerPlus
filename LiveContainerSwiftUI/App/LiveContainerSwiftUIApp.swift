@@ -11,8 +11,12 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     
     init() {
-        // Cleanup stale export temp artifacts from previous runs/interrupted shares.
-        cleanupStaleExportArtifacts(fileManager: FileManager())
+        // AltContainerPlus: keep cold start (incl. shortcut / WebClip launches)
+        // fast — stale export cleanup enumerates the whole tmp directory and
+        // never blocks the first frame, so run it in the background.
+        DispatchQueue.global(qos: .utility).async {
+            cleanupStaleExportArtifacts(fileManager: FileManager())
+        }
 
         DataManager.shared.loadWorkspaceData()
 

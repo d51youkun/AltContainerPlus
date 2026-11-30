@@ -199,6 +199,12 @@
             "state": "translated",
             "value": "Do you also want to delete the data folders for the selected apps? You can keep them for future use."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したアプリのデータフォルダも削除しますか？今後のために残しておくこともできます。"
+          }
         }
       }
     },
@@ -5840,6 +5846,12 @@
             "state": "translated",
             "value": "Custom"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
+          }
         }
       }
     },
@@ -5850,6 +5862,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Icon"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリアイコン"
           }
         }
       }
@@ -5862,6 +5880,12 @@
             "state": "translated",
             "value": "App Name"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ名"
+          }
         }
       }
     },
@@ -5872,6 +5896,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Banner Color"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バナーの色"
           }
         }
       }
@@ -5884,129 +5914,135 @@
             "state": "translated",
             "value": "Choose Custom Icon"
           }
-        }
-      }
-    },
-    "lc.appSettings.fixBackgroundTaskIdentifiers" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fix Background Processing Tasks"
-          }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修复后台处理任务"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復后台處理任務"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムアイコンを選ぶ"
           }
         }
       }
     },
-    "lc.appSettings.fixes" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "أصلاحات"
+    "lc.appSettings.fixBackgroundTaskIdentifiers": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fix Background Processing Tasks"
           }
         },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fehlerbehebungen"
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修复后台处理任务"
           }
         },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixes"
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修復后台處理任務"
           }
         },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correcciones"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックグラウンド処理タスクを修正"
+          }
+        }
+      }
+    },
+    "lc.appSettings.fixes": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصلاحات"
           }
         },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Correctifs"
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehlerbehebungen"
           }
         },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soluzioni"
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixes"
           }
         },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修正"
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Correctifs"
           }
         },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "문제 해결"
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soluzioni"
           }
         },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Poprawki"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修正"
           }
         },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Corrigir Erros"
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문제 해결"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Исправления"
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poprawki"
           }
         },
-        "sv" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fixar"
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Corrigir Erros"
           }
         },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Düzeltmeler"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Исправления"
           }
         },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sửa lỗi"
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fixar"
           }
         },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修复"
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzeltmeler"
           }
         },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "修復"
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sửa lỗi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修复"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修復"
           }
         }
       }
@@ -6019,6 +6055,12 @@
             "state": "translated",
             "value": "Choose from Photos"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真から選ぶ"
+          }
         }
       }
     },
@@ -6029,6 +6071,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Custom"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタム"
           }
         }
       }
@@ -6041,6 +6089,12 @@
             "state": "translated",
             "value": "Failed to read the selected image."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した画像を読み込めませんでした。"
+          }
         }
       }
     },
@@ -6051,6 +6105,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Failed to save the custom icon."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムアイコンを保存できませんでした。"
           }
         }
       }
@@ -6063,6 +6123,12 @@
             "state": "translated",
             "value": "Customization"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタマイズ"
+          }
         }
       }
     },
@@ -6073,6 +6139,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "These settings only change how this app is presented by LiveContainer. The name and icon are also used for App Clips you create."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらの設定は、AltContainerPlus内でのこのアプリの表示だけを変更します。名前とアイコンは、作成したApp Clipにも使われます。"
           }
         }
       }
@@ -6085,6 +6157,12 @@
             "state": "translated",
             "value": "This app doesn't provide any alternate icons. You can still choose a custom one."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリには代替アイコンがありません。カスタムアイコンは選べます。"
+          }
         }
       }
     },
@@ -6095,6 +6173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset All Customization"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタマイズをすべてリセット"
           }
         }
       }
@@ -6214,6 +6298,12 @@
             "state": "needs_review",
             "value": "相容模式"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（実験的）互換モード"
+          }
         }
       }
     },
@@ -6224,6 +6314,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "(Experimental) Guides the system to display the app at the appropriate resolution. On iPad OS, the app will be displayed in iPhone mode if it does not natively support iPad."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（実験的）アプリを適切な解像度で表示するようシステムを誘導します。iPadOSでは、iPadに正式対応していないアプリはiPhoneモードで表示されます。"
           }
         }
       }
@@ -6418,101 +6514,6 @@
         }
       }
     },
-    "lc.appSettings.fixes": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أصلاحات"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fehlerbehebungen"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixes"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Correctifs"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Soluzioni"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修正"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "문제 해결"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poprawki"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Corrigir Erros"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Исправления"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fixar"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Düzeltmeler"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sửa lỗi"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修复"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "修復"
-          }
-        }
-      }
-    },
     "lc.appSettings.fixFilePicker": {
       "extractionState": "manual",
       "localizations": {
@@ -6608,126 +6609,126 @@
         }
       }
     },
-    "lc.appSettings.helperProcessesSupport" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Helper Process Support"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "启用应用辅助进程"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "needs_review",
-            "value" : "啟用 App 輔助處理程序"
-          }
-        }
-      }
-    },
-    "lc.appSettings.hideApp" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "اخفي التطبيق"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App verstecken"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Behebt das Problem, dass der Dateiauswahldialog beim Tippen auf \"Öffnen\" nicht reagiert, indem die App die ausgewählten Dateien in ihren Inbox-Ordner kopiert. Importierte Dateien finden Sie im Ordner \"Inbox\" im Datenordner der App."
-          }
-        },
+    "lc.appSettings.helperProcessesSupport": {
+      "extractionState": "manual",
+      "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fixes the issue of File Picker not responding when hitting 'open' by forcing this app to copy selected files to its inbox. You may view imported files in the 'Inbox' folder in app's data folder."
+            "value": "Helper Process Support"
           }
         },
-        "fr": {
+        "zh-Hans": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Corrigez le fait que le sélecteur de fichiers ne répond pas lorsque vous appuyez sur \"ouvrir\" en forçant cette application à copier les fichiers sélectionnés dans sa boîte de réception. Vous pouvez voir les fichiers importés dans le dossier \"Inbox\" du dossier de données de l'application."
+            "state": "needs_review",
+            "value": "启用应用辅助进程"
           }
         },
-        "it": {
+        "zh-Hant": {
           "stringUnit": {
-            "state": "translated",
-            "value": "Sistema il selettore file che non risponde quando clicchi 'apri' forzando l'app a copiare i file selezionati. Potresti vedere i file importati nella cartella 'Inbox' nella cartella dell'app."
+            "state": "needs_review",
+            "value": "啟用 App 輔助處理程序"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "選択したファイルを受信トレイにコピーするように強制することで、｢開く｣を押しても反応しない問題を修正します。インポートしたファイルはアプリのデータフォルダ内の｢受診トレイ｣フォルダに保存されます。"
+            "value": "ヘルパープロセス対応"
+          }
+        }
+      }
+    },
+    "lc.appSettings.hideApp": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اخفي التطبيق"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anwendung verstecken"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide App"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Masquer l'application"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nascondi App"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを隠す"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "파일 선택기에서 '열기' 버튼을 누르고 응답이 없을 때, 강제로 파일을 복사합니다. 복사한 파일은 앱 데이터 폴더 안에 있는 'Inbox' 폴더에 나타날 수 있습니다."
+            "value": "앱 숨기기"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Naprawia problem gdzie wybieracz plików nie odpowiada przy naciśnięciu \"Otwórz\" zmuszając aplikację do skopiowania wybranych plików do jej inbox’u. Możesz zobaczyć zaimportowane pliki w katalogu o nazwie \"nbox\" w katalogu danych aplikacji."
+            "value": "Ukryj aplikację"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative esta opção caso o 'File Picker' não fazer nada quando o botão 'Abrir' é pressionado."
+            "value": "Esconder Aplicativo"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Исправить не отвечающее меню выбора файлов при нажатии \"открыть\", заставляя это приложение копировать файлы в папку \"Inbox\" в папке данных приложения."
+            "value": "Скрыть приложение"
           }
         },
         "sv": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fixa filväljaren som inte svarar när du trycker på 'öppna' genom att tvinga denna app att kopiera markerade filer till sin inkorg. Du kan se importerade filer i mappen 'Inkorg' i appens datamapp."
+            "value": "Dölj app"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dosya seçici düzeltme, ‘aç’ düğmesine basıldığında yanıt vermeme sorununu, bu uygulamanın seçilen dosyaları gelen kutusuna kopyalamasını zorlayarak giderir. İçe aktarılan dosyaları, uygulamanın veri klasöründeki ‘Gelen Kutusu’ klasöründe görüntüleyebilirsiniz."
+            "value": "Uygulamayı Gizle"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sửa trình chọn file không phản hồi khi nhấn 'mở' bằng cách buộc app chép các file đã chọn vào Inbox của nó. Bạn có thể xem các file đã nhập trong thư mục 'Inbox' trong thư mục dữ liệu app."
+            "value": "Ẩn App"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "若导入文件时点击“打开”没有反应，可启用本选项。启用后所有导入的文件会被复制到App数据文件夹的Inbox目录下。"
+            "value": "隐藏App"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "透過強制此應用程式將選定的檔案複製到其收件箱，修復檔案選擇器在點選「開啟」時沒有響應的問題。 您可以在應用程式資料資料夾中的「Inbox」資料夾中檢視匯入的檔案。"
+            "value": "隱藏應用程式"
           }
         }
       }
@@ -6739,6 +6740,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Legacy fix for apps whose file picker fails to open or read the files you pick. It links the app's Inbox folder so picked files can be found. Try \"Fix File Picker\" above first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルピッカーが開けない、または選んだファイルを読めないアプリ向けの旧来の修正です。アプリのInboxフォルダをリンクして、選んだファイルを見つけられるようにします。まず上の「ファイルピッカーを修正」を試してください。"
           }
         }
       }
@@ -7203,101 +7210,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "偽裝 SDK 版本使系統庫以應用程式建置時的 SDK 版本運行。"
-          }
-        }
-      }
-    },
-    "lc.appSettings.hideApp": {
-      "extractionState": "manual",
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "اخفي التطبيق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anwendung verstecken"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide App"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Masquer l'application"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nascondi App"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アプリを隠す"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "앱 숨기기"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukryj aplikację"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esconder Aplicativo"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скрыть приложение"
-          }
-        },
-        "sv": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dölj app"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uygulamayı Gizle"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ẩn App"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏App"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隱藏應用程式"
           }
         }
       }
@@ -8409,6 +8321,12 @@
             "state": "translated",
             "value": "32-bit emulator"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "32ビットエミュレータ"
+          }
         }
       }
     },
@@ -8532,6 +8450,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "签名工具"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名方式"
           }
         }
       }
@@ -10997,6 +10921,12 @@
             "state": "translated",
             "value": "Run"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行"
+          }
         }
       }
     },
@@ -11008,6 +10938,12 @@
             "state": "translated",
             "value": "Open"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開く"
+          }
         }
       }
     },
@@ -11018,6 +10954,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
           }
         }
       }
@@ -12373,6 +12315,12 @@
             "state": "translated",
             "value": "推荐"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おすすめ"
+          }
         }
       }
     },
@@ -13494,6 +13442,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "无效的 IDFV"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IDFVが無効です"
           }
         }
       }
@@ -18649,6 +18603,12 @@
             "state": "translated",
             "value": "确认清除缓存？"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュを消去しますか？"
+          }
         }
       }
     },
@@ -18666,6 +18626,12 @@
             "state": "translated",
             "value": "清理缓存"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュを消去"
+          }
         }
       }
     },
@@ -18676,6 +18642,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete Apps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを削除"
           }
         }
       }
@@ -18700,6 +18672,24 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "選択した%lld個のアプリを削除しますか？"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "選択した%lld個のアプリを削除しますか？"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -18710,6 +18700,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Leave App"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを終了"
           }
         }
       }
@@ -18729,6 +18725,12 @@
             "state": "translated",
             "value": "清理 tmp 内容"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ファイルを消去"
+          }
         }
       }
     },
@@ -18747,6 +18749,12 @@
             "state": "translated",
             "value": "已清理 tmp 内容。"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ファイルを削除しました。"
+          }
         }
       }
     },
@@ -18757,6 +18765,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grid icons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッドアイコン"
           }
         }
       }
@@ -18769,6 +18783,12 @@
             "state": "translated",
             "value": "Ignore Updates for Selected"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したアプリの更新を無視"
+          }
         }
       }
     },
@@ -18779,6 +18799,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete Data Folders?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データフォルダを削除しますか？"
           }
         }
       }
@@ -18791,6 +18817,12 @@
             "state": "translated",
             "value": "Return to App"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリに戻る"
+          }
         }
       }
     },
@@ -18801,6 +18833,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Select Apps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを選択"
           }
         }
       }
@@ -18813,6 +18851,12 @@
             "state": "translated",
             "value": "Un-ignore Updates for Selected"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択したアプリの更新無視を解除"
+          }
         }
       }
     },
@@ -18823,6 +18867,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add URL Scheme"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLスキームを追加"
           }
         }
       }
@@ -18835,6 +18885,12 @@
             "state": "translated",
             "value": "Apply & Reinstall"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "適用して再インストール"
+          }
         }
       }
     },
@@ -18845,6 +18901,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Custom URL Schemes"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カスタムURLスキーム"
           }
         }
       }
@@ -18857,6 +18919,12 @@
             "state": "translated",
             "value": "Add custom URL schemes this app should handle. Changes take effect after reinstalling."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリが扱うカスタムURLスキームを追加します。変更は再インストール後に反映されます。"
+          }
         }
       }
     },
@@ -18867,6 +18935,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Enter URL Scheme"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "URLスキームを入力"
           }
         }
       }
@@ -18973,6 +19047,12 @@
             "state": "translated",
             "value": "Ignore Updates"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新を無視"
+          }
         }
       }
     },
@@ -18982,6 +19062,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "When enabled, this app will never appear in the Updates tab, even when a new version is available. Turn this off to start seeing updates for this app again."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有効にすると、新しいバージョンがあってもこのアプリはアップデートタブに表示されなくなります。オフにすると再び更新が表示されます。"
           }
         }
       }
@@ -18994,6 +19080,12 @@
             "state": "translated",
             "value": "This URL scheme is reserved and cannot be added."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このURLスキームは予約済みのため追加できません。"
+          }
         }
       }
     },
@@ -19003,6 +19095,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirm"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認"
           }
         }
       }
@@ -19681,6 +19779,12 @@
             "state": "translated",
             "value": "缓存清理完成"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャッシュを消去しました。"
+          }
         }
       }
     },
@@ -20277,6 +20381,12 @@
             "state": "translated",
             "value": "要删除 tmp 内容吗？"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ファイルを削除しますか？"
+          }
         }
       }
     },
@@ -20364,6 +20474,12 @@
             "state": "translated",
             "value": "Icon cache cleared."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコンキャッシュを消去しました。"
+          }
         }
       }
     },
@@ -20373,6 +20489,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This will clear the icon cache for all apps and refresh the icon in Files. Continue?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのアプリのアイコンキャッシュを消去し、ファイルアプリ内のアイコンを更新します。続けますか？"
           }
         }
       }
@@ -20391,6 +20513,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "清除通知"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知を消去"
           }
         }
       }
@@ -21198,6 +21326,12 @@
             "state": "translated",
             "value": "Exit Button Position"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了ボタンの位置"
+          }
         }
       }
     },
@@ -21208,6 +21342,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Top Left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左上"
           }
         }
       }
@@ -21220,6 +21360,12 @@
             "state": "translated",
             "value": "Top Right"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右上"
+          }
         }
       }
     },
@@ -21229,6 +21375,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hide Collapsed Dock"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折りたたんだドックを隠す"
           }
         }
       }
@@ -21936,6 +22088,12 @@
             "state": "translated",
             "value": "向LiveContainer+加載模組"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerPlus本体にもTweakを読み込む"
+          }
         }
       }
     },
@@ -22107,6 +22265,12 @@
             "state": "translated",
             "value": "App Layout"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリのレイアウト"
+          }
         }
       }
     },
@@ -22117,6 +22281,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "App list"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ一覧"
           }
         }
       }
@@ -22230,6 +22400,12 @@
             "state": "translated",
             "value": "Developer Settings"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開発者設定"
+          }
         }
       }
     },
@@ -22240,6 +22416,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ignore JIT on Launching App"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ起動時にJITを無視"
           }
         }
       }
@@ -22252,6 +22434,12 @@
             "state": "translated",
             "value": "Keep Selected App when Quit"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了しても選択中のアプリを保持"
+          }
         }
       }
     },
@@ -22262,6 +22450,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wait For Debugger"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバッガを待つ"
           }
         }
       }
@@ -22274,6 +22468,12 @@
             "state": "translated",
             "value": "Allow Private Data access from LiveProcess"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiveProcessからのプライベートデータへのアクセスを許可"
+          }
         }
       }
     },
@@ -22284,6 +22484,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Disable LiveProcess watchdog termination"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiveProcessのウォッチドッグ終了を無効化"
           }
         }
       }
@@ -22296,6 +22502,12 @@
             "state": "translated",
             "value": "Export Cert"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "証明書を書き出す"
+          }
         }
       }
     },
@@ -22306,6 +22518,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Export Dyld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "dyldを書き出す"
           }
         }
       }
@@ -22318,6 +22536,12 @@
             "state": "translated",
             "value": "Export Main Bundle"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メインバンドルを書き出す"
+          }
         }
       }
     },
@@ -22328,6 +22552,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reset Symbol Offsets"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "シンボルオフセットをリセット"
           }
         }
       }
@@ -22340,6 +22570,12 @@
             "state": "translated",
             "value": "Show FLEX Overlay"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FLEXオーバーレイを表示"
+          }
         }
       }
     },
@@ -22350,6 +22586,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nuke SideStore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SideStoreを初期化（Nuke）"
           }
         }
       }
@@ -22362,6 +22604,12 @@
             "state": "translated",
             "value": "Hide Developer Settings"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開発者設定を隠す"
+          }
         }
       }
     },
@@ -22372,6 +22620,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grid"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グリッド"
           }
         }
       }
@@ -22384,6 +22638,12 @@
             "state": "translated",
             "value": "List (Default)"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リスト（既定）"
+          }
         }
       }
     },
@@ -22395,6 +22655,12 @@
             "state": "translated",
             "value": "Double-tap status bar to exit app"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ステータスバーをダブルタップしてアプリを終了"
+          }
         }
       }
     },
@@ -22405,6 +22671,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show app labels"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ名ラベルを表示"
           }
         }
       }
@@ -24687,6 +24959,12 @@
             "state": "translated",
             "value": "启动优先级"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "起動の優先順位"
+          }
         }
       }
     },
@@ -24704,6 +24982,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "拖动 LiveContainer+ 来设置启动共享 App 时的尝试顺序。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerPlusをドラッグして、共有アプリ起動時にどれを最初に試すか選びます。"
           }
         }
       }
@@ -25180,6 +25464,12 @@
             "state": "translated",
             "value": "没有可清理的缓存。"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消去するキャッシュはありません。"
+          }
         }
       }
     },
@@ -25291,6 +25581,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有可清理的 tmp 内容。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除する一時ファイルはありません。"
           }
         }
       }
@@ -25462,6 +25758,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Overlay Mode"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オーバーレイモード"
           }
         }
       }
@@ -25883,6 +26185,12 @@
             "state": "translated",
             "value": "Show Exit App Button"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリ終了ボタンを表示"
+          }
         }
       }
     },
@@ -26083,6 +26391,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Default 32-bit emulator"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定の32ビットエミュレータ"
           }
         }
       }
@@ -26367,6 +26681,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "存储管理"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストレージ管理"
           }
         }
       }
@@ -27252,6 +27572,12 @@
             "state": "translated",
             "value": "此App没有可用的容器。"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリで使えるコンテナがありません。"
+          }
         }
       }
     },
@@ -27364,6 +27690,12 @@
             "state": "translated",
             "value": "See every app from your added sources"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加したすべてのソースのアプリを表示"
+          }
         }
       }
     },
@@ -27374,6 +27706,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld Apps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld個のアプリ"
           }
         }
       }
@@ -28187,6 +28525,12 @@
             "state": "translated",
             "value": "Installed App Button"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済みアプリのボタン"
+          }
         }
       }
     },
@@ -28197,6 +28541,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose what the button on an already-installed app shows in the Sources view: Run it, reinstall it, or update it when a newer version is available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソース画面で、インストール済みアプリのボタンに何を表示するか選びます：実行、再インストール、または新しいバージョンがあるときの更新。"
           }
         }
       }
@@ -28227,6 +28577,12 @@
             "state": "translated",
             "value": "推荐源"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おすすめソース"
+          }
         }
       }
     },
@@ -28255,6 +28611,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "无可用的推荐源。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おすすめソースはありません。"
           }
         }
       }
@@ -28712,6 +29074,12 @@
             "state": "translated",
             "value": "Search Apps"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリを検索"
+          }
         }
       }
     },
@@ -28978,6 +29346,12 @@
             "state": "translated",
             "value": "Repositories"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リポジトリ"
+          }
         }
       }
     },
@@ -28988,6 +29362,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Visit Website"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webサイトを開く"
           }
         }
       }
@@ -29005,6 +29385,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "应用本体"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリバンドル"
           }
         }
       }
@@ -29024,6 +29410,12 @@
             "state": "translated",
             "value": "App Group 数据"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Groupデータ"
+          }
         }
       }
     },
@@ -29042,6 +29434,12 @@
             "state": "translated",
             "value": "计算中…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "計算中…"
+          }
         }
       }
     },
@@ -29058,6 +29456,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "容器"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンテナ"
           }
         }
       }
@@ -29076,6 +29480,12 @@
             "state": "translated",
             "value": "已安装应用"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール済みアプリ"
+          }
         }
       }
     },
@@ -29092,6 +29502,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有应用存储数据"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリのストレージデータがありません"
           }
         }
       }
@@ -29111,6 +29527,12 @@
             "state": "translated",
             "value": "其他"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
         }
       }
     },
@@ -29127,6 +29549,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "临时文件"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ファイル"
           }
         }
       }
@@ -29145,6 +29573,12 @@
             "state": "translated",
             "value": "总存储"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合計ストレージ"
+          }
         }
       }
     },
@@ -29161,6 +29595,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tweaks"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tweak"
           }
         }
       }
@@ -29546,6 +29986,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Updates"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデート"
           }
         }
       }
@@ -31669,6 +32115,12 @@
             "state": "translated",
             "value": "Checking for updates..."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを確認中..."
+          }
         }
       }
     },
@@ -31680,6 +32132,12 @@
             "state": "translated",
             "value": "You won't be notified about these %lld update(s) again. You'll still see future updates for these apps unless you also enable Ignore Updates in their settings."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これら%lld件のアップデートは今後通知されません。アプリの設定で「更新を無視」も有効にしない限り、今後のアップデートは引き続き表示されます。"
+          }
         }
       }
     },
@@ -31689,6 +32147,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ignore This Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアップデートを無視"
           }
         }
       }
@@ -31700,6 +32164,12 @@
             "state": "translated",
             "value": "Ignore"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無視する"
+          }
         }
       }
     },
@@ -31709,6 +32179,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "You won't be notified about new versions of \"%@\" until you turn updates back on for it in its settings."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリの設定で更新を再びオンにするまで、「%@」の新しいバージョンは通知されません。"
           }
         }
       }
@@ -31720,6 +32196,12 @@
             "state": "translated",
             "value": "Ignore Updates?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートを無視しますか？"
+          }
         }
       }
     },
@@ -31729,6 +32211,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Go to Apps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリタブへ移動"
           }
         }
       }
@@ -31740,6 +32228,12 @@
             "state": "translated",
             "value": "%@ is not installed in LiveContainer+. Go to the Apps tab to install it as a new app."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@はAltContainerPlusにインストールされていません。アプリタブで新規アプリとしてインストールしてください。"
+          }
         }
       }
     },
@@ -31749,6 +32243,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The downloaded app is not installed in LiveContainer+."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたアプリはAltContainerPlusにインストールされていません。"
           }
         }
       }
@@ -31760,6 +32260,12 @@
             "state": "translated",
             "value": "Not an Update"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデートではありません"
+          }
         }
       }
     },
@@ -31769,6 +32275,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pull down to check again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下に引いて再確認"
           }
         }
       }
@@ -31780,6 +32292,12 @@
             "state": "translated",
             "value": "All apps are up to date"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのアプリは最新です"
+          }
         }
       }
     },
@@ -31790,6 +32308,12 @@
             "state": "translated",
             "value": "Update"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
         }
       }
     },
@@ -31799,6 +32323,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update All"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて更新"
           }
         }
       }
@@ -32541,6 +33071,12 @@
             "state": "translated",
             "value": "Search"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索"
+          }
         }
       }
     },
@@ -32551,6 +33087,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Some Setup Steps Were Skipped"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部のセットアップ手順をスキップしました"
           }
         }
       }
@@ -32563,6 +33105,12 @@
             "state": "translated",
             "value": "This package's installer script included steps beyond simple file moves/copies, which weren't run for safety:\n\n%@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパッケージのインストーラスクリプトには、単純なファイル移動／コピー以外の手順が含まれていたため、安全のため実行しませんでした：\n\n%@"
+          }
         }
       }
     },
@@ -32573,6 +33121,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Device Backup"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスのバックアップ"
           }
         }
       }
@@ -32585,6 +33139,12 @@
             "state": "translated",
             "value": "The backup policy could not be applied completely. LiveContainer will retry the next time it launches."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップポリシーを完全には適用できませんでした。AltContainerPlusは次回起動時に再試行します。"
+          }
         }
       }
     },
@@ -32595,6 +33155,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Full backup preserves historical behavior. No LiveContainer data excludes managed guest apps, containers, tweaks, and LiveContainer support data while leaving SideStore data unchanged."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルバックアップは従来の動作を維持します。「AltContainerPlusデータなし」は、ゲストアプリ、コンテナ、Tweak、AltContainerPlusのサポートデータを除外し、SideStoreのデータはそのまま残します。"
           }
         }
       }
@@ -32607,6 +33173,12 @@
             "state": "translated",
             "value": "Full backup"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルバックアップ"
+          }
         }
       }
     },
@@ -32618,124 +33190,204 @@
             "state": "translated",
             "value": "No LiveContainer data"
           }
-        }
-      }
-    },
-    "lc.jitlessDiag.memorySection" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Memory"
-          }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Память"
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerPlusデータなし"
           }
         }
       }
     },
-    "lc.jitlessDiag.memoryEntitlement" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Increased Memory Limit"
+    "lc.jitlessDiag.memorySection": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memory"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Увеличенный лимит памяти"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Память"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ"
           }
         }
       }
     },
-    "lc.jitlessDiag.memoryAvailable" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Available / Physical"
+    "lc.jitlessDiag.memoryEntitlement": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Increased Memory Limit"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Доступно / Всего"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увеличенный лимит памяти"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリ上限の引き上げ"
           }
         }
       }
     },
-    "lc.jitlessDiag.memoryNoEntitlementTip" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LiveContainer is not signed with the increased-memory-limit entitlement, so memory-heavy apps (emulators, Minecraft launchers) may be killed early. Enable it for LiveContainer's App ID with GetMoreRam, then refresh LiveContainer."
+    "lc.jitlessDiag.memoryAvailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available / Physical"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LiveContainer подписан без entitlement increased-memory-limit, поэтому тяжёлые приложения (эмуляторы, лаунчеры Minecraft) могут закрываться системой раньше. Включите его для App ID LiveContainer через GetMoreRam и обновите LiveContainer."
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Доступно / Всего"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用可能 / 物理メモリ"
           }
         }
       }
     },
-    "lc.jitlessDiag.memoryDeadZoneTip %lld %lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On devices with 8 GB+ RAM, single allocations between %lld and %lld MB often fail. If an app reports insufficient memory, set its heap / RAM size outside this range."
+    "lc.jitlessDiag.memoryNoEntitlementTip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiveContainer is not signed with the increased-memory-limit entitlement, so memory-heavy apps (emulators, Minecraft launchers) may be killed early. Enable it for LiveContainer's App ID with GetMoreRam, then refresh LiveContainer."
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "На устройствах с 8 ГБ+ ОЗУ одиночные выделения от %lld до %lld МБ часто не проходят. Если приложение пишет о нехватке памяти, задайте размер heap / RAM вне этого диапазона."
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LiveContainer подписан без entitlement increased-memory-limit, поэтому тяжёлые приложения (эмуляторы, лаунчеры Minecraft) могут закрываться системой раньше. Включите его для App ID LiveContainer через GetMoreRam и обновите LiveContainer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerPlusはメモリ上限引き上げのentitlementで署名されていないため、メモリを多く使うアプリ（エミュレータやMinecraftランチャーなど）が早めに終了されることがあります。GetMoreRamでAltContainerPlusのApp IDに有効化してから、AltContainerPlusをリフレッシュしてください。"
           }
         }
       }
     },
-    "lc.jitlessDiag.copyReport" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copy Diagnostic Report"
+    "lc.jitlessDiag.memoryDeadZoneTip %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On devices with 8 GB+ RAM, single allocations between %lld and %lld MB often fail. If an app reports insufficient memory, set its heap / RAM size outside this range."
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопировать отчёт диагностики"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На устройствах с 8 ГБ+ ОЗУ одиночные выделения от %lld до %lld МБ часто не проходят. Если приложение пишет о нехватке памяти, задайте размер heap / RAM вне этого диапазона."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "RAM 8GB以上のデバイスでは、%lld〜%lld MBの単一割り当てが失敗しやすいことがあります。アプリがメモリ不足を報告する場合は、ヒープ／RAMサイズをこの範囲の外に設定してください。"
           }
         }
       }
     },
-    "lc.jitlessDiag.reportCopied" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Copied"
+    "lc.jitlessDiag.copyReport": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy Diagnostic Report"
           }
         },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Скопировано"
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать отчёт диагностики"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "診断レポートをコピー"
+          }
+        }
+      }
+    },
+    "lc.jitlessDiag.reportCopied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copied"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировано"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーしました"
+          }
+        }
+      }
+    },
+    "lc.appSettings.exportIcon": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Export Icon"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイコン画像を書き出す"
+          }
+        }
+      }
+    },
+    "lc.appSettings.exportIconDesc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share or save the currently displayed icon image (PNG), including custom icons."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在表示中のアイコン画像（PNG）を共有・保存できます。カスタムアイコンもそのまま取り出せます。"
           }
         }
       }

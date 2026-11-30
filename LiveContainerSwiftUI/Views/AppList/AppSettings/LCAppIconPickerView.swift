@@ -15,6 +15,11 @@ private struct LCIconChoice: Identifiable {
     var id: String { name ?? "" }
 }
 
+private struct LCIconExportItem: Identifiable {
+    let id = UUID()
+    let fileURL: URL
+}
+
 struct LCAppIconPickerView: View {
     @ObservedObject var model: LCAppModel
 
@@ -26,6 +31,7 @@ struct LCAppIconPickerView: View {
     @State private var photoPickerShow = false
     @State private var errorShow = false
     @State private var errorInfo = ""
+    @State private var exportItem: LCIconExportItem?
 
     @Environment(\.presentationMode) private var presentationMode
 
@@ -60,6 +66,22 @@ struct LCAppIconPickerView: View {
                 }
                 .padding(.bottom)
 
+                // AltContainerPlus: export the currently displayed icon as a
+                // PNG so a changed/custom icon can be saved out of the app —
+                // LiveContainer had no way to get the icon image back out.
+                Button {
+                    exportCurrentIcon()
+                } label: {
+                    Label("lc.appSettings.exportIcon".loc, systemImage: "square.and.arrow.up")
+                }
+                .padding(.bottom)
+                Text("lc.appSettings.exportIconDesc".loc)
+                    .font(.footnote)
+                    .foregroundColor(.gray)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+                    .padding(.bottom)
+
                 if choices.count <= 1 && customChoice == nil {
                     Text("lc.appSettings.noAlternateIcons".loc)
                         .font(.footnote)
@@ -87,6 +109,9 @@ struct LCAppIconPickerView: View {
                 setCustomIcon(image)
             }
             .ignoresSafeArea()
+        }
+        .sheet(item: $exportItem) { item in
+            ActivityViewController(activityItems: [item.fileURL])
         }
         .alert("lc.common.error".loc, isPresented: $errorShow) {
             Button("lc.common.ok".loc, action: {})
@@ -165,6 +190,36 @@ struct LCAppIconPickerView: View {
                 throw "lc.appSettings.customIconReadErr".loc
             }
             setCustomIcon(image)
+        } catch {
+            errorInfo = error.localizedDescription
+            errorShow = true
+        }
+    }
+
+    /// Writes the icon that is currently selected (custom icon if one is set,
+    /// otherwise the matching alternate/default choice) to a PNG in tmp and
+    /// presents the share sheet so the user can save it to Photos/Files.
+    private func exportCurrentIcon() {
+        let image: UIImage?
+        if model.uiCustomIconName == LCCustomIconName, let customChoice {
+            image = customChoice.image
+        } else if let choice = choices.first(where: { $0.name == model.uiCustomIconName }) {
+            image = choice.image
+        } else {
+            image = customChoice?.image ?? choices.first?.image
+        }
+        guard let image, let png = image.pngData() else {
+            errorInfo = "lc.appSettings.customIconReadErr".loc
+            errorShow = true
+            return
+        }
+        let safeName = (model.appInfo.displayName() ?? "App")
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).joined(separator: "-")
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AltContainerPlusIcon-\(safeName.isEmpty ? "App" : safeName).png")
+        do {
+            try png.write(to: url, options: .atomic)
+            exportItem = LCIconExportItem(fileURL: url)
         } catch {
             errorInfo = error.localizedDescription
             errorShow = true
