@@ -57,6 +57,17 @@
   "name": "AltContainerPlus",
   "news": [
     {
+      "identifier": "altcontainerplus-4.5.0",
+      "title": "AltContainer 4.5.0",
+      "caption": "AltStoreとStikDebugのクイック起動、ショートカット起動の高速化、ペアリングファイルの自動同期を追加しました。",
+      "date": "2026-11-30",
+      "tintColor": "#7D5AF6",
+      "imageURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIconGrey1024.png",
+      "notify": false,
+      "url": "https://github.com/d51youkun/AltContainerPlus",
+      "appID": "com.kdt.livecontainer"
+    },
+    {
       "identifier": "altcontainerplus-4.4.0",
       "title": "AltContainerPlus 4.4.0：ブックマークからの高速起動",
       "caption": "ホーム画面のブックマーク／ショートカットから開いたとき、対象アプリを先に読み込んで即起動するようになりました。",

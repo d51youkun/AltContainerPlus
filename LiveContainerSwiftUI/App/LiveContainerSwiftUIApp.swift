@@ -24,6 +24,18 @@ struct LiveContainerSwiftUIApp : SwiftUI.App {
         }
         UserDefaults.standard.removeObject(forKey: "ACPPendingLaunchBundle")
         UserDefaults.standard.removeObject(forKey: "ACPPendingLaunchAt")
+        // Shortcuts (LaunchAppIntent) and the ShareExtension cannot use the
+        // launch-options channel; they mirror the target into the App Group
+        // defaults instead. LCBootstrap consumes the LCLaunchExtension keys
+        // before this init runs, so only this mirror survives until here.
+        if priorityBundle == nil,
+           let mirrored = LCUtils.appGroupUserDefault.string(forKey: "ACPPendingLaunchBundle"),
+           mirrored != "builtinSideStore",
+           Date().timeIntervalSince1970 - LCUtils.appGroupUserDefault.double(forKey: "ACPPendingLaunchAt") < 30 {
+            priorityBundle = mirrored
+        }
+        LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPendingLaunchBundle")
+        LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPendingLaunchAt")
 
         // AltContainerPlus: keep cold start fast -- stale export cleanup
         // enumerates the whole tmp directory and never blocks the first frame.

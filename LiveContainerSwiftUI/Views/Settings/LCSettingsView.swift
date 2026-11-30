@@ -72,6 +72,7 @@ struct LCSettingsView: View {
     @AppStorage("LCSideJITServerAddress", store: LCUtils.appGroupUserDefault) var sideJITServerAddress : String = ""
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
+    @AppStorage("ACPPairingFileImportedAt", store: LCUtils.appGroupUserDefault) var pairingFileImportedAt: Double = 0
     
     @State var store : Store = .Unknown
     
@@ -219,6 +220,34 @@ struct LCSettingsView: View {
                         Text("lc.settings.jitEnabler".loc)
                     }
                     
+                    // AltContainerPlus: pairing file kept in sync with the
+                    // StikDebug guest app.
+                    HStack {
+                        Text("lc.settings.pairingFile".loc)
+                        Spacer()
+                        if pairingFileImportedAt > 0 {
+                            Text(Date(timeIntervalSince1970: pairingFileImportedAt), style: .date)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("lc.common.none".loc)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    Button("lc.settings.importPairingFile".loc) {
+                        let imported = LCPairingFileSync.importFromGuests()
+                        LCPairingFileSync.placeIntoStikDebug()
+                        if imported {
+                            successInfo = "lc.settings.importPairingFile.done".loc
+                            successShow = true
+                        } else if LCPairingFileSync.storedPairingFile() != nil {
+                            successInfo = "lc.settings.importPairingFile.upToDate".loc
+                            successShow = true
+                        } else {
+                            errorInfo = "lc.settings.importPairingFile.notFound".loc
+                            errorShow = true
+                        }
+                    }
+
                     // DEBUGGER STATUS INDICATOR
                     HStack {
                         Text("Debugger Attached")

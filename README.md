@@ -5,7 +5,11 @@ iOSアプリを実際にインストールせずに実行できるコンテナ�
 
 ## AltStore用ソース
 
-AltStore / SideStore にこのURLを追加すると、そのままインストール・更新できます：
+**[AltStoreにソースを追加する](altstore://source?url=https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json)**（iPhone / iPadでタップするとAltStoreが開いてそのまま追加できます）
+
+**[SideStoreにソースを追加する](sidestore://source?url=https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json)**
+
+手動で追加する場合はこのURLをコピーしてください：
 
 ```
 https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json
@@ -21,6 +25,9 @@ https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_a
 - **アイコン変更エラーの修正**：ゲストアプリのアイコン定義と実ファイルが食い違うとアイコン生成が失敗しエラーになっていた問題を修正（生成失敗時はキャッシュ保存をスキップして継続）
 - **アイコン書き出し**：アプリ設定のアイコン変更画面から、表示中のアイコン画像（カスタムアイコン含む）をPNGで共有・保存可能に
 - **上流追従の自動化**：LiveContainer / LiveContainerPlus / AltStore / SideStore / StikDebug の新リリースを毎日自動チェックし、検出したら取り込み用PRを自動作成（`.github/workflows/sync_upstream.yml`）
+- **AltStore / StikDebug のクイック起動**（4.5.0）：アプリ一覧の左上に AltStore と StikDebug のアイコンを配置。未導入の場合は初回タップで公式IPAを自動インストールします。AltStoreがAltServerを発見できるよう Bonjour（`_altserver._tcp`）にも対応
+- **ショートカット起動の高速化**（4.5.0）：ショートカットアプリの「Launch App」から起動した場合も、対象アプリだけを先読みする高速起動が効くようになりました
+- **ペアリングファイルの自動同期**（4.5.0）：StikDebugでペアリングすると、AltContainerに戻った時点でペアリングファイルを自動で取り込み、StikDebug側にも配置し直します（設定タブのJIT欄から手動取り込みも可能）
 
 ## 開発ロードマップ
 

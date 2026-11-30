@@ -129,6 +129,18 @@ struct LCTabView: View {
                 .navigationBarTitleDisplayMode(.inline)
             }
         }
+        .onChange(of: scenePhase) { newPhase in
+            // AltContainerPlus: when returning to AltContainer (e.g. after
+            // pairing inside StikDebug), pick up the newest pairing file and
+            // place it for JIT use right away.
+            if newPhase == .active {
+                Task { @MainActor in
+                    if LCPairingFileSync.importFromGuests() {
+                        LCPairingFileSync.placeIntoStikDebug()
+                    }
+                }
+            }
+        }
         .task {
             closeDuplicatedWindow()
             checkLastLaunchError()

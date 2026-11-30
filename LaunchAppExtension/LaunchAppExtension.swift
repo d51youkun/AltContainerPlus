@@ -217,6 +217,12 @@ struct LaunchAppExtension: AppIntent {
             lcSharedDefaults.set(containerName, forKey: "LCLaunchExtensionContainerName")
             lcSharedDefaults.set(Date.now, forKey: "LCLaunchExtensionLaunchDate")
         }
+        // AltContainerPlus: mirror for the host's fast (priority) load. The
+        // LCLaunchExtension keys above are consumed by LCBootstrap within
+        // seconds; this mirror lets the SwiftUI app initializer prioritize
+        // this app even when the direct-launch window was missed.
+        lcSharedDefaults.set(bundleId, forKey: "ACPPendingLaunchBundle")
+        lcSharedDefaults.set(Date.now.timeIntervalSince1970, forKey: "ACPPendingLaunchAt")
 
         components.scheme = schemeToLaunch
         guard let newURL = components.url else {

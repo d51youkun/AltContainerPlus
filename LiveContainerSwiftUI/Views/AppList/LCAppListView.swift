@@ -200,6 +200,8 @@ private struct AppListSecondaryToolbarButton: View {
     let onIgnoreSelected: () -> Void
     let onUnignoreSelected: () -> Void
     let onOpenSideStore: () -> Void
+    let onOpenAltStore: () -> Void
+    let onOpenStikDebug: () -> Void
     let onHelp: () -> Void
 
     // Self-contained rather than plumbed up as a parent-owned Binding —
@@ -243,14 +245,34 @@ private struct AppListSecondaryToolbarButton: View {
             }
         } else if installprogressVisible {
             ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
-        } else if sideStoreExists {
-            Button(action: onOpenSideStore) {
-                IconImageView(icon: BuiltInSideStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
-                    .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
-                           height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
-            }
         } else {
-            Button("Help", systemImage: "questionmark", action: onHelp)
+            // AltContainerPlus: AltStore sits where the SideStore icon was,
+            // StikDebug right next to it, then the builtin SideStore (or Help).
+            HStack(spacing: 14) {
+                Button(action: onOpenAltStore) {
+                    Image("AltStoreIcon")
+                        .resizable()
+                        .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
+                               height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                }
+                Button(action: onOpenStikDebug) {
+                    Image("StikDebugIcon")
+                        .resizable()
+                        .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
+                               height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
+                        .clipShape(RoundedRectangle(cornerRadius: 5))
+                }
+                if sideStoreExists {
+                    Button(action: onOpenSideStore) {
+                        IconImageView(icon: BuiltInSideStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
+                            .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
+                                   height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
+                    }
+                } else {
+                    Button("Help", systemImage: "questionmark", action: onHelp)
+                }
+            }
         }
     }
 }
@@ -571,6 +593,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                         onIgnoreSelected: ignoreUpdatesForSelectedApps,
                         onUnignoreSelected: unignoreUpdatesForSelectedApps,
                         onOpenSideStore: { LCUtils.openSideStore(delegate: self) },
+                        onOpenAltStore: { Task { await openAltStore() } },
+                        onOpenStikDebug: { Task { await openStikDebug() } },
                         onHelp: { helpPresent = true }
                     )
                 }
@@ -1624,6 +1648,54 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
     }
     
+    // AltContainerPlus: the AltStore / StikDebug toolbar entries launch the
+    // guest app when it is already installed, and install it from the
+    // official source on first use.
+    func openCompanionApp(bundleId: String, installURLString: String) async {
+        if let app = (sharedModel.apps + sharedModel.hiddenApps).first(where: { $0.bundleIdentifier == bundleId }),
+           let relativePath = app.appInfo.relativeBundlePath {
+            await launchAppWithBundleId(bundleId: relativePath, container: nil)
+        } else {
+            await installFromUrl(urlStr: installURLString)
+        }
+    }
+
+    func openAltStore() async {
+        await openCompanionApp(bundleId: "com.rileytestut.AltStore",
+                               installURLString: "https://cdn.altstore.io/file/altstore/altstore.ipa")
+    }
+
+    func openStikDebug() async {
+        // Keep StikDebug's pairing file in sync around the launch: pull the
+        // newest one into AltContainer, then hand it back into StikDebug's
+        // container so it can enable JIT right away.
+        LCPairingFileSync.importFromGuests()
+        LCPairingFileSync.placeIntoStikDebug()
+        if let app = (sharedModel.apps + sharedModel.hiddenApps).first(where: { $0.bundleIdentifier == LCPairingFileSync.stikDebugBundleId }),
+           let relativePath = app.appInfo.relativeBundlePath {
+            await launchAppWithBundleId(bundleId: relativePath, container: nil)
+        } else {
+            await installFromUrl(urlStr: await Self.latestStikDebugIPAURL())
+        }
+    }
+
+    static func latestStikDebugIPAURL() async -> String {
+        let fallback = "https://github.com/StikDebug/StikDebug/releases/download/3.2.2/StikDebug-3.2.2.ipa"
+        guard let apiURL = URL(string: "https://api.github.com/repos/StikDebug/StikDebug/releases/latest"),
+              let (data, _) = try? await URLSession.shared.data(from: apiURL),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let assets = json["assets"] as? [[String: Any]] else {
+            return fallback
+        }
+        for asset in assets {
+            if let name = asset["name"] as? String, name.hasSuffix(".ipa"),
+               let url = asset["browser_download_url"] as? String {
+                return url
+            }
+        }
+        return fallback
+    }
+
     func launchAppWithBundleId(bundleId : String, container : String?, openURL: String? = nil, forceJIT: Bool? = nil) async {
         if bundleId == "" {
             return

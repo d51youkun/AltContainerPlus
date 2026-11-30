@@ -567,6 +567,9 @@ final class ShareExtensionViewModel: ObservableObject {
             }
             sharedDefaults?.set(Date(), forKey: "LCLaunchExtensionLaunchDate")
         }
+        // AltContainerPlus: mirror for the host's fast (priority) load.
+        sharedDefaults?.set(item.app.relativeBundlePath, forKey: "ACPPendingLaunchBundle")
+        sharedDefaults?.set(Date().timeIntervalSince1970, forKey: "ACPPendingLaunchAt")
 
         var components = URLComponents()
         components.scheme = schemeToLaunch

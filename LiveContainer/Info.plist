@@ -2,9 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.kdt.livecontainer.bgtask.*</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
-	<true/>
-	<key>MusicHapticsSupported</key>
 	<true/>
 	<key>CFBundleDisplayName</key>
 	<string>AltContainerPlus</string>
@@ -61,7 +63,7 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>4.4.0</string>
+	<string>4.5.0</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
 	<key>CFBundleURLTypes</key>
@@ -94,6 +96,8 @@
 	</array>
 	<key>GCSupportsControllerUserInteraction</key>
 	<true/>
+	<key>GCSupportsGameMode</key>
+	<true/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.education</string>
 	<key>LSApplicationQueriesSchemes</key>
@@ -103,7 +107,11 @@
 		<string>livecontainer2</string>
 		<string>livecontainer3</string>
 	</array>
+	<key>LSSupportsGameMode</key>
+	<true/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+	<key>MusicHapticsSupported</key>
 	<true/>
 	<key>NFCReaderUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
@@ -174,6 +182,7 @@
 		<string>_flux._udp</string>
 		<string>_dicom._tcp</string>
 		<string>_nxnative._udp</string>
+		<string>_altserver._tcp</string>
 	</array>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>The guest app is requesting for this permission.</string>
@@ -267,10 +276,6 @@
 		<string>remote-notification</string>
 		<string>voip</string>
 		<string>processing</string>
-	</array>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.kdt.livecontainer.bgtask.*</string>
 	</array>
 	<key>UIDeviceFamily</key>
 	<array>
@@ -370,10 +375,6 @@
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportsDocumentBrowser</key>
-	<true/>
-	<key>GCSupportsGameMode</key>
-	<true/>
-	<key>LSSupportsGameMode</key>
 	<true/>
 </dict>
 </plist>

@@ -33442,6 +33442,91 @@
           }
         }
       }
+    },
+    "lc.settings.pairingFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing File"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイル"
+          }
+        }
+      }
+    },
+    "lc.settings.importPairingFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Import Pairing File from StikDebug"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "StikDebugからペアリングファイルを取り込む"
+          }
+        }
+      }
+    },
+    "lc.settings.importPairingFile.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing file imported and placed for JIT launches."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイルを取り込み、JIT起動に使えるよう配置しました"
+          }
+        }
+      }
+    },
+    "lc.settings.importPairingFile.upToDate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The stored pairing file is already the newest one."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みのペアリングファイルは最新です"
+          }
+        }
+      }
+    },
+    "lc.settings.importPairingFile.notFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No pairing file was found in any guest app. Open StikDebug once and finish pairing first."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ゲストアプリ内にペアリングファイルが見つかりませんでした。先にStikDebugを開いてペアリングを完了してください"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
