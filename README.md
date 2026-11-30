@@ -15,7 +15,7 @@ iOSアプリを実際にインストールせずに実行できるコンテナ�
 https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json
 ```
 
-通常版（`AltContainer.ipa`）と SideStore内蔵版（`AltContainer+SideStore.ipa`）の2種類を配信しています。新ビルドが出ると自動で最新を指します。
+このソースで配布するのは **AltStore内蔵版（`AltContainer.ipa`、beta/nightly）のみ** です。内蔵ストアなしの軽量版（`AltContainer-Lite.ipa`）もリリースから直接ダウンロードできます。新ビルドが出ると自動で最新を指します。
 
 ## AltContainerPlusの独自変更（土台との差分）
 
@@ -28,11 +28,13 @@ https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_a
 - **AltStore / StikDebug のクイック起動**（4.5.0）：アプリ一覧の左上に AltStore と StikDebug のアイコンを配置。未導入の場合は初回タップで公式IPAを自動インストールします。AltStoreがAltServerを発見できるよう Bonjour（`_altserver._tcp`）にも対応
 - **ショートカット起動の高速化**（4.5.0）：ショートカットアプリの「Launch App」から起動した場合も、対象アプリだけを先読みする高速起動が効くようになりました
 - **ペアリングファイルの自動同期**（4.5.0）：StikDebugでペアリングすると、AltContainerに戻った時点でペアリングファイルを自動で取り込み、StikDebug側にも配置し直します（設定タブのJIT欄から手動取り込みも可能）
+- **内蔵ストアをAltStoreに置き換え**（5.0.0）：これまで内蔵していたSideStoreを、最新版 **AltStore Classic 2.3.3** に丸ごと置き換え。コンテナを作らずAltContainerの中でそのまま実行され、「AltContainerに戻る」ボタンと証明書の吸い出しも従来どおり使えます。AltStore本体の新バージョンが出たらビルド時に自動で最新を取り込みます
+- **StikDebugの同梱**（5.0.0）：StikDebugのIPAをアプリに同梱し、初回起動時に自動でインストールされます（自分で入れる必要はありません）。同梱版もビルド時に最新リリースへ自動更新されます
 
 ## 開発ロードマップ
 
-- 内蔵AltStore（リモートAltServer前提）と内蔵StikDebugの2プロセス構成化（同一コンテナ内JITのクラッシュ構造対策）
-- SideStoreからの証明書・ペアリングファイルの公式URLスキーム経由の引き継ぎ、AltStore方式の自動リフレッシュ（期限表示・Refresh All）
+- StikDebugの2プロセス構成化（同一コンテナ内JITのクラッシュ構造対策）
+- AltStore本体の日本語化（現行のAltStoreには文字列テーブル自体が存在しないため、ソースレベルでの対応を検討中。ホスト側の案内文は日本語化済み）
 - .deb注入の強化（依存解決、インストーラスクリプト対応範囲の拡大）
 - AltStore本体の日本語化とiPad向けUI
 

@@ -258,7 +258,7 @@ Nightly build from [{commit_sha}](https://github.com/LiveContainer/LiveContainer
     download_url = None
     size = None
     for asset in assets:
-        if asset["name"] == f"AltContainer+SideStore.ipa":
+        if asset["name"] == f"AltContainer.ipa":
             download_url = asset["browser_download_url"]
             size = asset["size"]
             break

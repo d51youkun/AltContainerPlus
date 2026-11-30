@@ -22,7 +22,7 @@ struct LCAppsEmptyState: View {
                 .foregroundStyle(theme.secondaryText)
             Text("No apps installed")
                 .font(.system(size: 17, weight: .semibold))
-            Text("Import an IPA or open SideStore to add your first app.")
+            Text("Import an IPA or open AltStore to add your first app.")
                 .font(.system(size: 13))
                 .foregroundStyle(theme.secondaryText)
                 .multilineTextAlignment(.center)
@@ -45,7 +45,7 @@ struct LCAppsEmptyState: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 Button(action: onOpenSideStore) {
-                    Label("SideStore", systemImage: "shippingbox")
+                    Label("AltStore", systemImage: "shippingbox")
                         .font(.system(size: 14, weight: .semibold))
                         .padding(.horizontal, 16)
                         .padding(.vertical, 10)

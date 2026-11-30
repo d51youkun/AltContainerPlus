@@ -10,13 +10,26 @@ mv "$archive_path.xcarchive/Products/Applications" Payload
 mkdir tmp
 mv Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework ./tmp
 
+# AltContainerPlus: bundle StikDebug so it is pre-installed on first launch
+mkdir -p Payload/LiveContainer.app/BundledApps
+STIK_URL=$(python3 -c "
+import json, urllib.request
+try:
+    req = urllib.request.Request('https://api.github.com/repos/StikDebug/StikDebug/releases/latest', headers={'User-Agent': 'AltContainerPlus-CI'})
+    d = json.load(urllib.request.urlopen(req, timeout=30))
+    print(next(a['browser_download_url'] for a in d['assets'] if a['name'].endswith('.ipa')))
+except Exception:
+    print('https://github.com/StikDebug/StikDebug/releases/download/3.2.2/StikDebug-3.2.2.ipa')
+")
+wget -O Payload/LiveContainer.app/BundledApps/StikDebug.ipa "$STIK_URL"
+
 zip -r "$scheme.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 
 # put sidestore related keys into Info.plist and settings bundle
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups array' ./Payload/LiveContainer.app/Info.plist
-/usr/libexec/PlistBuddy -c 'Add :ALTAppGroups: string group.com.SideStore.SideStore' ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c 'Add :ALTAppGroups: string group.com.rileytestut.AltStore' ./Payload/LiveContainer.app/Info.plist
 
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLName string com.kdt.livecontainer.sidestoreurlscheme" ./Payload/LiveContainer.app/Info.plist
@@ -27,6 +40,15 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:2:CFBundleURLSchemes array" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:2:CFBundleURLSchemes:0 string sidestore-com.kdt.livecontainer" ./Payload/LiveContainer.app/Info.plist
 
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:3 dict" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:3:CFBundleURLName string com.kdt.livecontainer.altstoreurlscheme" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:3:CFBundleURLSchemes array" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:3:CFBundleURLSchemes:0 string altstore" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:4 dict" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:4:CFBundleURLName string com.kdt.livecontainer.altstoreclassicurlscheme" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:4:CFBundleURLSchemes array" ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:4:CFBundleURLSchemes:0 string altstore-classic" ./Payload/LiveContainer.app/Info.plist
+
 /usr/libexec/PlistBuddy -c "Add :INIntentsSupported array" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :INIntentsSupported:0 string RefreshAllIntent" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :INIntentsSupported:1 string ViewAppIntent" ./Payload/LiveContainer.app/Info.plist
@@ -35,30 +57,43 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 /usr/libexec/PlistBuddy -c "Add :NSUserActivityTypes:1 string ViewAppIntent" ./Payload/LiveContainer.app/Info.plist
 
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Type string PSToggleSwitchSpecifier" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
-/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Title string Open SideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
+/usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Title string Open AltStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 
-# download SideStore
+# download AltStore (latest from the official AltStore source; pinned fallback)
 cd tmp
-wget https://github.com/SideStore/SideStore/releases/download/0.7.0-alpha/SideStore.ipa
-unzip SideStore.ipa
+ALTSTORE_URL=$(python3 -c "
+import json, urllib.request
+fallback = 'https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa'
+try:
+    req = urllib.request.Request('https://apps.altstore.io/', headers={'User-Agent': 'AltContainerPlus-CI'})
+    d = json.load(urllib.request.urlopen(req, timeout=30))
+    app = next(a for a in d['apps'] if a['bundleIdentifier'] == 'com.rileytestut.AltStore')
+    print(app['versions'][0]['downloadURL'])
+except Exception:
+    print(fallback)
+")
+echo "AltStore IPA: $ALTSTORE_URL"
+wget -O AltStore.ipa "$ALTSTORE_URL"
+unzip AltStore.ipa
 cd ..
 
-# SideStore
-mv ./tmp/Payload/SideStore.app ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework
-./dylibify ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore.dylib
-rm ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
-mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore.dylib ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
-ldid -S"" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/SideStore
+# AltStore (embedded in place of SideStore; internal folder/id names are kept
+# stable so the host-side builtin machinery keeps working unchanged)
+mv ./tmp/Payload/AltStore.app ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework
+./dylibify ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore.dylib
+rm ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
+mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore.dylib ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
+ldid -S"" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
 cp ./.github/sidelc/LCAppInfo.plist ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/
 
 # copy intents
 cp ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Intents.intentdefinition ./Payload/LiveContainer.app/
 cp ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/ViewApp.intentdefinition ./Payload/LiveContainer.app/
 cp -r ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Metadata.appintents ./Payload/LiveContainer.app/Metadata.appintents
-sed -i '' 's/9SideStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
-sed -i '' 's/9SideStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
+sed -i '' 's/8AltStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
+sed -i '' 's/8AltStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
 
 # AltWidgetExtension
 mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns/AltWidgetExtension.appex ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
@@ -73,4 +108,4 @@ find payloadlc/Payload -type d -name "_CodeSignature" -exec rm -r {} +
 ldid -S.github/sidelc/LiveWidgetExtension_adhoc.xml ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
 
 # package
-zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX"
+zip -r "$scheme+SideStore.ipa" "Payload" -x "._*" -x ".DS_Store" -x "__MACOSX" 

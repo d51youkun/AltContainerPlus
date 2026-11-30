@@ -122,8 +122,8 @@ jobs:
           name: ${{ needs.build.outputs.artifact2 }}
       - name: Rename IPAs for AltStore (AltContainer)
         run: |
-          mv "LiveContainer.ipa" "AltContainer.ipa"
-          mv "LiveContainer+SideStore.ipa" "AltContainer+SideStore.ipa"
+          mv "LiveContainer.ipa" "AltContainer-Lite.ipa"
+          mv "LiveContainer+SideStore.ipa" "AltContainer.ipa"
       - name: Get Commit Info
         id: commit_info
         run: |
@@ -153,8 +153,8 @@ jobs:
             **Commit:** [${{ github.sha }}](https://github.com/${{ github.repository }}/commit/${{ github.sha }})
             
             **Downloads:**
-            - `AltContainer.ipa` - Standalone version
-            - `AltContainer+SideStore.ipa` - Integrated with SideStore features (widgets, etc.)
+            - `AltContainer.ipa` - AltStore built-in version (main / beta)
+            - `AltContainer-Lite.ipa` - Standalone version without the built-in store
             
             This is a nightly release [created automatically with GitHub Actions workflow](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}).
           files: |

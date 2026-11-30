@@ -17,7 +17,6 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "d51youkun/AltContainerPlus")
 
 ASSETS = {
     "AltContainer": "AltContainer.ipa",
-    "AltContainer+SideStore": "AltContainer+SideStore.ipa",
 }
 
 

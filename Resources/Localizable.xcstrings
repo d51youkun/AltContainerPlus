@@ -21403,7 +21403,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Certificate From Built-in SideStore"
+            "value": "Import Certificate From Built-in AltStore"
           }
         },
         "fr": {
@@ -21421,7 +21421,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内蔵のSideStoreから証明書をインポート"
+            "value": "内蔵のAltStoreから証明書をインポート"
           }
         },
         "ko": {
@@ -21492,7 +21492,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Certificate not found. Did you log into built-in SideStore?"
+            "value": "Certificate not found. Did you log into built-in AltStore?"
           }
         },
         "fr": {
@@ -21510,7 +21510,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "証明書が見つかりません。内蔵のSideStoreにサインインしているか確認してください。"
+            "value": "証明書が見つかりません。内蔵のAltStoreにサインインしているか確認してください。"
           }
         },
         "ko": {
@@ -21581,7 +21581,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Built-in SideStore detected. Would you like to import certificate from it?"
+            "value": "Built-in AltStore detected. Would you like to import certificate from it?"
           }
         },
         "fr": {
@@ -21599,7 +21599,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内蔵のSideStoreを検出しました。内蔵のSideStoreから証明書をインポートしますか？"
+            "value": "内蔵のAltStoreを検出しました。内蔵のAltStoreから証明書をインポートしますか？"
           }
         },
         "ko": {
@@ -22585,13 +22585,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nuke SideStore"
+            "value": "Nuke AltStore"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "SideStoreを初期化（Nuke）"
+            "value": "AltStoreを初期化（Nuke）"
           }
         }
       }
@@ -24594,7 +24594,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Install with Built-in SideStore"
+            "value": "Install with Built-in AltStore"
           }
         },
         "fr": {
@@ -24612,7 +24612,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "内蔵のSideStoreでインストール"
+            "value": "内蔵のAltStoreでインストール"
           }
         },
         "ko": {

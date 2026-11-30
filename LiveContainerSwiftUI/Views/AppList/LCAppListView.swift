@@ -997,6 +997,9 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         Task {
             await autoCleanEnabledAppsOnStartup()
         }
+        Task {
+            await provisionBundledStikDebugIfNeeded()
+        }
         didAppear = true
     }
     
@@ -1661,8 +1664,38 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     }
 
     func openAltStore() async {
-        await openCompanionApp(bundleId: "com.rileytestut.AltStore",
-                               installURLString: "https://cdn.altstore.io/file/altstore/altstore.ipa")
+        // The AltStore built into AltContainer (embedded where SideStore used
+        // to be) runs in-process without a container; open it directly.
+        if UserDefaults.sideStoreExist() {
+            LCUtils.openSideStore(delegate: self)
+        } else {
+            // Plain (Lite) build without the embedded store: fall back to the
+            // official AltStore as a regular guest app.
+            await openCompanionApp(bundleId: "com.rileytestut.AltStore",
+                                   installURLString: "https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa")
+        }
+    }
+
+    // AltContainerPlus: StikDebug ships inside the app bundle and is
+    // installed automatically on first launch, so the user never has to
+    // install it by hand.
+    func provisionBundledStikDebugIfNeeded() async {
+        guard !UserDefaults.standard.bool(forKey: "ACPStikDebugProvisioned") else {
+            return
+        }
+        if (sharedModel.apps + sharedModel.hiddenApps).contains(where: { $0.bundleIdentifier == LCPairingFileSync.stikDebugBundleId }) {
+            UserDefaults.standard.set(true, forKey: "ACPStikDebugProvisioned")
+            return
+        }
+        guard let bundled = Bundle.main.url(forResource: "StikDebug", withExtension: "ipa", subdirectory: "BundledApps") else {
+            return
+        }
+        do {
+            try await installIpaFile(bundled)
+            UserDefaults.standard.set(true, forKey: "ACPStikDebugProvisioned")
+        } catch {
+            // Stay silent and retry on the next launch.
+        }
     }
 
     func openStikDebug() async {
@@ -2031,7 +2064,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             return
         }
         
-        if url.scheme == "sidestore" && UserDefaults.sideStoreExist() {
+        if (url.scheme == "sidestore" || url.scheme == "altstore" || url.scheme == "altstore-classic") && UserDefaults.sideStoreExist() {
             UserDefaults.standard.setValue(url.absoluteString, forKey: "launchAppUrlScheme")
             LCUtils.openSideStore(delegate: self)
             return

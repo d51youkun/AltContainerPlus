@@ -639,7 +639,8 @@ void LCOpenSideStoreURL(NSURL* sidestoreUrl) {
         [NSUserDefaults.lcUserDefaults setObject:@"builtinSideStore" forKey:@"selected"];
         [NSClassFromString(@"LCSharedUtils") launchToGuestAppWithClassicMode:0];
     }
-    NSString *message = [@"lc.guestTweak.appSwitchTip %@" localizeWithFormat:@"SideStore"];
+    NSString *storeName = ([sidestoreUrl.scheme hasPrefix:@"altstore"] ? @"AltStore" : @"SideStore");
+    NSString *message = [@"lc.guestTweak.appSwitchTip %@" localizeWithFormat:storeName];
     UIWindow *window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"LiveContainer" message:message preferredStyle:UIAlertControllerStyleAlert];
     UIAlertAction* okAction = [UIAlertAction actionWithTitle:@"lc.common.ok".loc style:UIAlertActionStyleDefault handler:^(UIAlertAction * action) {
@@ -830,7 +831,7 @@ static LCControlAppURLHandling LCHandleControlAppURL(NSURL *url, NSString** modi
         return LCControlAppURLHandlingPassThrough;
     }
 
-    if([url.scheme isEqualToString:@"sidestore"]) {
+    if([url.scheme isEqualToString:@"sidestore"] || [url.scheme isEqualToString:@"altstore"] || [url.scheme isEqualToString:@"altstore-classic"]) {
         LCOpenSideStoreURL(url);
         return LCControlAppURLHandlingStop;
     }

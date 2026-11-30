@@ -30,7 +30,7 @@ public struct RefreshAllAppsWidgetIntent: AppIntent, ProgressReportingIntent
     
     public func perform() async throws -> some IntentResult
     {
-        try await performIntentRefresh(identifier: "RefreshAllAppsWidgetIntent", mangledTypeName: "9SideStore26RefreshAllAppsWidgetIntentV", intentProgress: progress)
+        try await performIntentRefresh(identifier: "RefreshAllAppsWidgetIntent", mangledTypeName: "8AltStore26RefreshAllAppsWidgetIntentV", intentProgress: progress)
         return .result()
     }
 }
@@ -60,7 +60,7 @@ public struct RefreshAllAppsIntent: AppIntent, CustomIntentMigratedAppIntent, Pr
     
     public func perform() async throws -> some IntentResult & ProvidesDialog
     {
-        try await performIntentRefresh(identifier: "RefreshAllIntent", mangledTypeName: "9SideStore20RefreshAllAppsIntentV", intentProgress: progress)
+        try await performIntentRefresh(identifier: "RefreshAllIntent", mangledTypeName: "8AltStore20RefreshAllAppsIntentV", intentProgress: progress)
         return .result(dialog: "All apps have been refreshed.")
     }
     
