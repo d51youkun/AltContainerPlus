@@ -67,8 +67,10 @@ static id SSSceneObserver;
 @implementation NSBundle(SideStoreHooks)
 
 + (NSString*)hook_baseAltStoreAppGroupID {
-    // Present AltStore's real app group, as an AltServer install would.
-    return @"group.com.rileytestut.AltStore";
+    // Present the store's real app group, as an AltServer install would.
+    // The builtin store is built from the marketplace fork, whose base
+    // group is group.io.altstore.AltStore.
+    return @"group.io.altstore.AltStore";
 }
 
 + (NSString*)hook_appbundleIdentifier {
@@ -83,7 +85,7 @@ static id SSSceneObserver;
     // Match hook_baseAltStoreAppGroupID: the store believes it was
     // installed by AltServer with its own app group. The matching
     // container is emulated by the NSFileManager hook below.
-    return @"group.com.rileytestut.AltStore";
+    return @"group.io.altstore.AltStore";
 }
 
 + (NSBundle*)hook_realMainBundle {
@@ -102,7 +104,7 @@ static id SSSceneObserver;
 @implementation NSFileManager(SideStoreHooks)
 
 - (nullable NSURL *)hook_containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier {
-    if ([groupIdentifier isEqualToString:@"group.com.rileytestut.AltStore"]) {
+    if ([groupIdentifier isEqualToString:@"group.io.altstore.AltStore"] || [groupIdentifier isEqualToString:@"group.com.rileytestut.AltStore"]) {
         // Emulate the app group container an AltServer install would
         // have: a dedicated directory inside the store's data area,
         // distinct from Library/Application Support. Without this,
@@ -110,7 +112,7 @@ static id SSSceneObserver;
         // Apps directory and fails with EINVAL ("Unable to Launch").
         // (TweakLoader normally provides this emulation for guests,
         // but the store must not load TweakLoader — see LCBootstrap.)
-        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"AppGroup/group.com.rileytestut.AltStore"];
+        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"AppGroup/%@", groupIdentifier]];
         [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
         return [NSURL fileURLWithPath:dir isDirectory:YES];
     }
