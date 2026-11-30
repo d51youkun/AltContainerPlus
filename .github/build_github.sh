@@ -71,12 +71,6 @@ wget -O AltStore.ipa "$ALTSTORE_URL"
 unzip AltStore.ipa
 cd ..
 
-# graft Japanese resources (compiled from the marketplace string catalogs;
-# keys shared with the Classic codebase localize, the rest stays English)
-cp -R ./.github/altstore-ja/ja.lproj ./tmp/Payload/AltStore.app/
-mkdir -p ./tmp/Payload/AltStore.app/Frameworks/AltStoreCore.framework/ja.lproj
-cp ./.github/altstore-ja/Frameworks/AltStoreCore.framework/ja.lproj/Localizable.strings ./tmp/Payload/AltStore.app/Frameworks/AltStoreCore.framework/ja.lproj/
-
 # AltStore (embedded in place of SideStore; internal folder/id names are kept
 # stable so the host-side builtin machinery keeps working unchanged)
 mv ./tmp/Payload/AltStore.app ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework

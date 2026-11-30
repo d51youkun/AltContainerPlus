@@ -1,0 +1,2 @@
+・内蔵AltStore（Classic）に「LiveContainerに戻る」ボタンを追加（My Apps画面の左上、脱出アイコン）
+・内蔵ストアは公式IPAへの素の置き換えに統一（日本語リソースの移植などの改変を撤去）

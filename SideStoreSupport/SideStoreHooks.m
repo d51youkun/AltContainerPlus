@@ -117,6 +117,7 @@ void SideStoreMyAppsViewController_hook_viewDidload(UICollectionViewController* 
                                                                   action:@selector(escapeButtonTapped:)];
         
     NSMutableArray* oldToolBarItems = [self.navigationItem.leftBarButtonItems mutableCopy];
+    if (!oldToolBarItems) oldToolBarItems = [NSMutableArray array];
     [oldToolBarItems addObject:escapeItem];
     self.navigationItem.leftBarButtonItems = oldToolBarItems;
 }
@@ -205,10 +206,17 @@ void installSideStoreHooks(void) {
     
     if (!NSUserDefaults.isLiveProcess) {
         // add escape button
-        Method viewDidLoadMethod = class_getInstanceMethod(PrivClass(MyAppsViewController), @selector(viewDidLoad));
-        SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
-        method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
-        class_addMethod(PrivClass(MyAppsViewController), @selector(escapeButtonTapped:), (IMP)SideStoreMyAppsViewController_hook_escapeButtonTapped, "v@:@");
+        // The builtin store's MyAppsViewController is a Swift class, so the
+        // bare name lookup fails for AltStore ("AltStore.MyAppsViewController").
+        Class myAppsClass = PrivClass(MyAppsViewController);
+        if (!myAppsClass) myAppsClass = objc_lookUpClass("AltStore.MyAppsViewController");
+        if (!myAppsClass) myAppsClass = objc_lookUpClass("SideStore.MyAppsViewController");
+        if (myAppsClass) {
+            Method viewDidLoadMethod = class_getInstanceMethod(myAppsClass, @selector(viewDidLoad));
+            SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
+            method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
+            class_addMethod(myAppsClass, @selector(escapeButtonTapped:), (IMP)SideStoreMyAppsViewController_hook_escapeButtonTapped, "v@:@");
+        }
         
         // add version number
         SSVersionWindows = [NSMutableDictionary dictionary];
