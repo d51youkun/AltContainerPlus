@@ -74,8 +74,13 @@ try:
 except Exception:
     print(fallback)
 ")
-echo "AltStore IPA: $ALTSTORE_URL"
-wget -O AltStore.ipa "$ALTSTORE_URL"
+if [ -f ../AltStoreFromSource.ipa ]; then
+  echo "AltStore IPA: built from source (d51youkun/AltStore ja branch)"
+  cp ../AltStoreFromSource.ipa AltStore.ipa
+else
+  echo "AltStore IPA: $ALTSTORE_URL"
+  wget -O AltStore.ipa "$ALTSTORE_URL"
+fi
 unzip AltStore.ipa
 cd ..
 
