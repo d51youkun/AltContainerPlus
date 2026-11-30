@@ -368,7 +368,28 @@ struct LCSettingsView: View {
                 } header: {
                     Text("About Fork and the Fork's Owner")
                 }
-                
+
+                // AltContainerPlus: this fork's repo and its AltStore source.
+                Section {
+                    HStack {
+                        Image("GitHub")
+                        Button("d51youkun/AltContainerPlus") {
+                            openAltContainerPlusRepo()
+                        }
+                    }
+                    Button {
+                        UIPasteboard.general.string = "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json"
+                        successInfo = "lc.settings.altcontainerplus.sourceCopied".loc
+                        successShow = true
+                    } label: {
+                        Label("lc.settings.altcontainerplus.copySource".loc, systemImage: "doc.on.doc")
+                    }
+                } header: {
+                    Text("AltContainerPlus")
+                } footer: {
+                    Text("lc.settings.altcontainerplus.sourceFooter".loc)
+                }
+
                 Section {
                     Text(LCUtils.getVersionInfo())
                         .foregroundStyle(.gray)
@@ -490,6 +511,10 @@ struct LCSettingsView: View {
     
     func openGitHub() {
         UIApplication.shared.open(URL(string: "https://github.com/LiveContainer/LiveContainer")!)
+    }
+
+    func openAltContainerPlusRepo() {
+        UIApplication.shared.open(URL(string: "https://github.com/d51youkun/AltContainerPlus")!)
     }
     
     func openGitHub2() {

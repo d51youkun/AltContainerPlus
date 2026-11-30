@@ -33391,6 +33391,57 @@
           }
         }
       }
+    },
+    "lc.settings.altcontainerplus.copySource": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy AltStore Source URL"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltStoreソースURLをコピー"
+          }
+        }
+      }
+    },
+    "lc.settings.altcontainerplus.sourceCopied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Source URL copied."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソースURLをコピーしました"
+          }
+        }
+      }
+    },
+    "lc.settings.altcontainerplus.sourceFooter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The official AltContainerPlus source for AltStore / SideStore. New builds appear here automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltStore / SideStoreに追加するAltContainerPlus公式ソースです。新しいビルドが出ると自動で最新になります。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
