@@ -67,7 +67,8 @@ static id SSSceneObserver;
 @implementation NSBundle(SideStoreHooks)
 
 + (NSString*)hook_baseAltStoreAppGroupID {
-    return @"group.com.SideStore.SideStore";
+    // Present AltStore's real app group, as an AltServer install would.
+    return @"group.com.rileytestut.AltStore";
 }
 
 + (NSString*)hook_appbundleIdentifier {
@@ -79,7 +80,10 @@ static id SSSceneObserver;
 }
 
 - (NSString*)hook_altstoreAppGroup {
-    return LCSharedUtils.appGroupID;
+    // Match hook_baseAltStoreAppGroupID: the store believes it was
+    // installed by AltServer with its own app group. The matching
+    // container is emulated by the NSFileManager hook below.
+    return @"group.com.rileytestut.AltStore";
 }
 
 + (NSBundle*)hook_realMainBundle {
@@ -91,6 +95,29 @@ static id SSSceneObserver;
         lcAppBundle = [NSBundle bundleWithURL: NSUserDefaults.lcMainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent];
     });
     return lcAppBundle;
+}
+
+@end
+
+@implementation NSFileManager(SideStoreHooks)
+
+- (nullable NSURL *)hook_containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier {
+    if ([groupIdentifier isEqualToString:@"group.com.rileytestut.AltStore"]) {
+        // Emulate the app group container an AltServer install would
+        // have: a dedicated directory inside the store's data area,
+        // distinct from Library/Application Support. Without this,
+        // AltStore's first-launch migration targets its own legacy
+        // Apps directory and fails with EINVAL ("Unable to Launch").
+        // (TweakLoader normally provides this emulation for guests,
+        // but the store must not load TweakLoader — see LCBootstrap.)
+        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"AppGroup/group.com.rileytestut.AltStore"];
+        [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        return [NSURL fileURLWithPath:dir isDirectory:YES];
+    }
+    if ([groupIdentifier isEqualToString:[NSClassFromString(@"LCSharedUtils") appGroupID]] && NSUserDefaults.lcAppGroupPath.length > 0) {
+        return [NSURL fileURLWithPath:NSUserDefaults.lcAppGroupPath isDirectory:YES];
+    }
+    return [self hook_containerURLForSecurityApplicationGroupIdentifier:groupIdentifier];
 }
 
 @end
@@ -203,6 +230,7 @@ void installSideStoreHooks(void) {
     swizzleClassMethod(NSBundle.class, @selector(storeAppBundleIdentifier), @selector(hook_storeAppBundleIdentifier));
     swizzle(NSBundle.class, @selector(altstoreAppGroup), @selector(hook_altstoreAppGroup));
     swizzleClassMethod(NSBundle.class, @selector(realMainBundle), @selector(hook_realMainBundle));
+    swizzle(NSFileManager.class, @selector(containerURLForSecurityApplicationGroupIdentifier:), @selector(hook_containerURLForSecurityApplicationGroupIdentifier:));
     
     // replace altStoreSourceURL
     Method altStoreSourceURLMethod = class_getClassMethod(PrivClass(Source), @selector(altStoreSourceURL));
