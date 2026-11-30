@@ -29,7 +29,7 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 
 # put sidestore related keys into Info.plist and settings bundle
 /usr/libexec/PlistBuddy -c 'Add :ALTAppGroups array' ./Payload/LiveContainer.app/Info.plist
-/usr/libexec/PlistBuddy -c 'Add :ALTAppGroups: string group.io.altstore.AltStore' ./Payload/LiveContainer.app/Info.plist
+/usr/libexec/PlistBuddy -c 'Add :ALTAppGroups: string group.com.rileytestut.AltStore' ./Payload/LiveContainer.app/Info.plist
 
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1 dict" ./Payload/LiveContainer.app/Info.plist
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:1:CFBundleURLName string com.kdt.livecontainer.sidestoreurlscheme" ./Payload/LiveContainer.app/Info.plist
@@ -61,28 +61,21 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 
-# download AltStore (latest from the official AltStore source; pinned fallback)
+# download AltStore Classic (official notarized 2.3 build; the marketplace
+# branch build hard-links MarketplaceKit and dies on launch as a guest,
+# so the builtin store uses the Classic line)
 cd tmp
-ALTSTORE_URL=$(python3 -c "
-import json, urllib.request
-fallback = 'https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa'
-try:
-    req = urllib.request.Request('https://apps.altstore.io/', headers={'User-Agent': 'AltContainerPlus-CI'})
-    d = json.load(urllib.request.urlopen(req, timeout=30))
-    app = next(a for a in d['apps'] if a['bundleIdentifier'] == 'com.rileytestut.AltStore')
-    print(app['versions'][0]['downloadURL'])
-except Exception:
-    print(fallback)
-")
-if [ -f ../AltStoreFromSource.ipa ]; then
-  echo "AltStore IPA: built from source (d51youkun/AltStore ja branch)"
-  cp ../AltStoreFromSource.ipa AltStore.ipa
-else
-  echo "AltStore IPA: $ALTSTORE_URL"
-  wget -O AltStore.ipa "$ALTSTORE_URL"
-fi
+ALTSTORE_URL='https://github.com/altstoreio/AltStore/releases/download/v2.3/AltStore_Classic_Notarized_2_3.ipa'
+echo "AltStore IPA: $ALTSTORE_URL"
+wget -O AltStore.ipa "$ALTSTORE_URL"
 unzip AltStore.ipa
 cd ..
+
+# graft Japanese resources (compiled from the marketplace string catalogs;
+# keys shared with the Classic codebase localize, the rest stays English)
+cp -R ./.github/altstore-ja/ja.lproj ./tmp/Payload/AltStore.app/
+mkdir -p ./tmp/Payload/AltStore.app/Frameworks/AltStoreCore.framework/ja.lproj
+cp ./.github/altstore-ja/Frameworks/AltStoreCore.framework/ja.lproj/Localizable.strings ./tmp/Payload/AltStore.app/Frameworks/AltStoreCore.framework/ja.lproj/
 
 # AltStore (embedded in place of SideStore; internal folder/id names are kept
 # stable so the host-side builtin machinery keeps working unchanged)

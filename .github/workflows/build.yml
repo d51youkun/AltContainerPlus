@@ -70,45 +70,6 @@ jobs:
           name: ${{ env.archive_path }}.xcarchive.tar
           path: ${{ env.archive_path }}.xcarchive.tar
           
-      - name: Checkout AltStore (ja fork)
-        uses: actions/checkout@v6
-        with:
-          repository: d51youkun/AltStore
-          ref: ja
-          path: altstore-ja
-          submodules: recursive
-
-      - name: Build AltStore IPA from source (ja branch)
-        run: |
-          # Xcode 27 rejects deployment targets below 15.0 (e.g. Roxas is set
-          # to 12.0). Raise only the sub-15 targets in the checked-out sources;
-          # a blanket xcodebuild override would also lower targets that need
-          # to stay higher (AltStoreCore 16+, AltMarketplace 17.4+).
-          grep -rlE "IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\." altstore-ja --include=project.pbxproj --include=*.xcconfig | while read -r f; do
-            sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.[0-9]+/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' "$f"
-            echo "patched deployment target: $f"
-          done
-          xcodebuild archive \
-            -workspace altstore-ja/AltStore.xcworkspace \
-            -scheme AltStore \
-            -sdk iphoneos \
-            -configuration Release \
-            -archivePath "$PWD/altstore-build/AltStore.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            2>&1 | tee /tmp/altstore-build.log | tail -30
-          test -d "altstore-build/AltStore.xcarchive/Products/Applications/AltStore.app"
-          mkdir -p altstore-payload/Payload
-          cp -R "altstore-build/AltStore.xcarchive/Products/Applications/AltStore.app" altstore-payload/Payload/
-          (cd altstore-payload && zip -qry ../AltStoreFromSource.ipa Payload)
-          ls -la AltStoreFromSource.ipa
-
-      - name: Upload AltStore build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: altstore-build-log
-          path: /tmp/altstore-build.log
-
       - name: Create IPA
         run: |
           sh .github/build_github.sh
