@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66308355,
+      "size": 79632802,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "5.6.0",
-      "versionDate": "2026-11-30T14:30:50Z",
+      "version": "6.0.0",
+      "versionDate": "2026-11-30T18:39:46Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "6.0.0",
+          "date": "2026-11-30T18:39:46Z",
+          "localizedDescription": "AltContainerPlus 6.0.0\n・内蔵ストアを公式Classicから、フォーク版AltStore（日本語化済み）のソースビルドに戻した（デッドロックとアプリグループの問題が解消したため、フォーク版がそのまま動くようになった）\n・内蔵ストアが日本語で表示される\n・アプリグループ偽装はフォーク版のグループIDに合わせてある",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 79632802,
+          "buildVersion": "6.0.0"
+        },
         {
           "version": "5.6.0",
           "date": "2026-11-30T14:30:50Z",
