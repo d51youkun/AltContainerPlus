@@ -5,6 +5,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs: 
+      # NOTE: a manual dispatch must pass release__nightly=true,
+      # otherwise the Nightly/Beta Release jobs are skipped.
       release__nightly:
         description: Create a nightly release
         type: boolean
