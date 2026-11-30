@@ -20,6 +20,29 @@ ASSETS = {
 }
 
 
+def build_description(app, version):
+    """Release notes for one version entry.
+
+    The header always names the version actually being published, and the
+    body comes from .github/release_notes/<version>.txt when that file
+    exists, so every release shows its own notes. Falls back to the app's
+    generic versionDescription (with any stale version header stripped).
+    """
+    body = ""
+    if version:
+        notes_path = f".github/release_notes/{version}.txt"
+        if os.path.exists(notes_path):
+            with open(notes_path, encoding="utf-8") as f:
+                body = f.read().strip()
+    if not body:
+        body = app.get("versionDescription", "").strip()
+        lines = body.split("\n")
+        if lines and lines[0].startswith("AltContainerPlus "):
+            body = "\n".join(lines[1:]).strip()
+    header = f"AltContainerPlus {version}" if version else "AltContainerPlus"
+    return f"{header}\n{body}" if body else header
+
+
 def main() -> int:
     try:
         with open(SOURCE, encoding="utf-8") as f:
@@ -54,7 +77,7 @@ def main() -> int:
         entry = {
             "version": app["version"],
             "date": now,
-            "localizedDescription": app.get("versionDescription", ""),
+            "localizedDescription": build_description(app, app["version"]),
             "downloadURL": url,
             "size": size,
         }
