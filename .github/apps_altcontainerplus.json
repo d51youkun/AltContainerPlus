@@ -6,7 +6,7 @@
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
       "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-      "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIconGrey1024.png",
+      "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
       "size": 79632147,
@@ -28,7 +28,7 @@
     }
   ],
   "description": "AltContainerPlusの公式AltStoreソースです。\n\niPadに最適化された見た目、完全日本語、高速起動。AltStore / SideStore からそのままインストール・更新できます。\n\n新ビルドが出ると自動で最新を指します。",
-  "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIconGrey1024.png",
+  "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
   "identifier": "com.altcontainerplus.source",
   "name": "AltContainerPlus",
   "news": [
