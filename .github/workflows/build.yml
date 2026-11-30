@@ -87,6 +87,7 @@ jobs:
             -configuration Release \
             -archivePath "$PWD/altstore-build/AltStore.xcarchive" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             2>&1 | tee /tmp/altstore-build.log | tail -30
           test -d "altstore-build/AltStore.xcarchive/Products/Applications/AltStore.app"
           mkdir -p altstore-payload/Payload
