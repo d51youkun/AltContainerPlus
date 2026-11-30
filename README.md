@@ -11,7 +11,7 @@ AltStore / SideStore にこのURLを追加すると、そのままインスト�
 https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_altcontainerplus.json
 ```
 
-通常版（`LiveContainer.ipa`）と SideStore内蔵版（`LiveContainer+SideStore.ipa`）の2種類を配信しています。新ビルドが出ると自動で最新を指します。
+通常版（`AltContainer.ipa`）と SideStore内蔵版（`AltContainer+SideStore.ipa`）の2種類を配信しています。新ビルドが出ると自動で最新を指します。
 
 ## AltContainerPlusの独自変更（土台との差分）
 

@@ -16,8 +16,8 @@ SOURCE = ".github/apps_altcontainerplus.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "d51youkun/AltContainerPlus")
 
 ASSETS = {
-    "AltContainerPlus": "LiveContainer.ipa",
-    "AltContainerPlus+SideStore": "LiveContainer+SideStore.ipa",
+    "AltContainer": "AltContainer.ipa",
+    "AltContainer+SideStore": "AltContainer+SideStore.ipa",
 }
 
 
