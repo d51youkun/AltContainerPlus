@@ -90,6 +90,13 @@ jobs:
             sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.[0-9]+/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' "$f"
             echo "patched deployment target: $f"
           done
+          # Xcode 27's linker rejects the prebuilt fat libcurl.a: its arm64
+          # slice starts at a 4-byte-aligned fat offset, so every member
+          # reads as "64-bit mach-o not 8-byte aligned" and is ignored,
+          # failing the link. Thin it to arm64 (the only arch built here);
+          # the thinned archive's members are properly aligned.
+          lipo altstore-ja/Dependencies/libcurl/libcurl.a -thin arm64 -output altstore-ja/Dependencies/libcurl/libcurl-arm64.a
+          mv altstore-ja/Dependencies/libcurl/libcurl-arm64.a altstore-ja/Dependencies/libcurl/libcurl.a
           xcodebuild archive \
             -workspace altstore-ja/AltStore.xcworkspace \
             -scheme AltStore \
