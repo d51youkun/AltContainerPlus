@@ -8,6 +8,7 @@
 #include "../LiveContainer/LCSharedUtils.h"
 #include "XPCServer.h"
 #import <sys/sysctl.h>
+#import <Security/Security.h>
 @import UserNotifications;
 @import UIKit;
 
@@ -68,9 +69,9 @@ static id SSSceneObserver;
 
 + (NSString*)hook_baseAltStoreAppGroupID {
     // Present the store's real app group, as an AltServer install would.
-    // The builtin store is built from the marketplace fork, whose base
-    // group is group.io.altstore.AltStore.
-    return @"group.io.altstore.AltStore";
+    // The builtin store is AltStore Classic (fork classic-ja branch),
+    // whose base group is group.com.rileytestut.AltStore.
+    return @"group.com.rileytestut.AltStore";
 }
 
 + (NSString*)hook_appbundleIdentifier {
@@ -85,7 +86,7 @@ static id SSSceneObserver;
     // Match hook_baseAltStoreAppGroupID: the store believes it was
     // installed by AltServer with its own app group. The matching
     // container is emulated by the NSFileManager hook below.
-    return @"group.io.altstore.AltStore";
+    return @"group.com.rileytestut.AltStore";
 }
 
 + (NSBundle*)hook_realMainBundle {
@@ -225,7 +226,54 @@ static void SSInstallVersionWindow(UIWindowScene *windowScene)
 }
 
 
+// AltStore Classic keeps its device pairing file in the keychain
+// (KeychainAccess local keychain: service "com.rileytestut.AltStore.Local",
+// account "devicePairingFile", value = raw pairing plist). Seed it from
+// the pairing file the user already provided to AltContainer
+// (host Documents/AltContainerPairing, maintained by LCPairingFileSync),
+// so the store's on-device minimuxer flow (install/refresh over the local
+// VPN) works without the manual Settings pairing/import step.
+static void SSSeedPairingFileIfNeeded(void) {
+    NSDictionary *query = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
+        (__bridge id)kSecAttrAccount: @"devicePairingFile",
+        (__bridge id)kSecReturnData: @YES,
+        (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne,
+    };
+    CFTypeRef result = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) == errSecSuccess) {
+        if (result) CFRelease(result);
+        return; // already present
+    }
+    // Guest home is <container>/Documents/SideStore; host Documents is its parent.
+    NSString *hostDocs = NSHomeDirectory().stringByDeletingLastPathComponent;
+    NSString *dir = [hostDocs stringByAppendingPathComponent:@"AltContainerPairing"];
+    NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil];
+    for (NSString *name in files) {
+        if (![name.pathExtension.lowercaseString isEqualToString:@"plist"]) continue;
+        NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:name]];
+        if (!data) continue;
+        // Mirror AltStore's own import validation: a plist carrying a
+        // lockdown UDID or an RP-pairing private_key.
+        NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+        if (![plist isKindOfClass:NSDictionary.class]) continue;
+        if (!plist[@"UDID"] && !plist[@"private_key"]) continue;
+        NSDictionary *add = @{
+            (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+            (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
+            (__bridge id)kSecAttrAccount: @"devicePairingFile",
+            (__bridge id)kSecValueData: data,
+            (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlock,
+        };
+        SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+        return;
+    }
+}
+
 void installSideStoreHooks(void) {
+
+    SSSeedPairingFileIfNeeded();
 
     swizzleClassMethod(NSBundle.class, @selector(baseAltStoreAppGroupID), @selector(hook_baseAltStoreAppGroupID));
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));

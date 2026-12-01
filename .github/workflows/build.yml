@@ -72,15 +72,15 @@ jobs:
           name: ${{ env.archive_path }}.xcarchive.tar
           path: ${{ env.archive_path }}.xcarchive.tar
           
-      - name: Checkout AltStore (ja fork)
+      - name: Checkout AltStore (classic-ja fork)
         uses: actions/checkout@v6
         with:
           repository: d51youkun/AltStore
-          ref: ja
+          ref: classic-ja
           path: altstore-ja
           submodules: recursive
 
-      - name: Build AltStore IPA from source (ja branch)
+      - name: Build AltStore IPA from source (classic-ja branch)
         run: |
           # Xcode 27 rejects deployment targets below 15.0 (e.g. Roxas is set
           # to 12.0). Raise only the sub-15 targets in the checked-out sources;
