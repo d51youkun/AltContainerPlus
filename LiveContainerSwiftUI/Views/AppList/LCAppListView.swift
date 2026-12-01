@@ -247,7 +247,9 @@ private struct AppListSecondaryToolbarButton: View {
             ProgressView().progressViewStyle(.circular).padding(.horizontal, 8)
         } else {
             // AltContainerPlus: AltStore sits where the SideStore icon was,
-            // StikDebug right next to it, then the builtin SideStore (or Help).
+            // StikDebug right next to it, then Help. (The duplicate
+            // SideStore-icon button that also opened the builtin store was
+            // removed in 6.2.0 at the user's request.)
             HStack(spacing: 14) {
                 Button(action: onOpenAltStore) {
                     Image("AltStoreIcon")
@@ -263,15 +265,7 @@ private struct AppListSecondaryToolbarButton: View {
                                height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
                         .clipShape(RoundedRectangle(cornerRadius: 5))
                 }
-                if sideStoreExists {
-                    Button(action: onOpenSideStore) {
-                        IconImageView(icon: BuiltInSideStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
-                            .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight,
-                                   height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
-                    }
-                } else {
-                    Button("Help", systemImage: "questionmark", action: onHelp)
-                }
+                Button("Help", systemImage: "questionmark", action: onHelp)
             }
         }
     }
