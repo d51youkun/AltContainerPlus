@@ -19,18 +19,32 @@ def fetch_latest_release(repo_url, is_nightly: bool):
     headers = {
         "Accept": "application/vnd.github+json",
     }
-    try:
-        response = requests.get(api_url, headers=headers)
-        response.raise_for_status()
-        releases = response.json()
-        latest_release = next((
-            release for release in releases
-            if (release["tag_name"] == "nightly") == is_nightly
-        ), None)
-        return [latest_release] if latest_release else []
-    except requests.RequestException as e:
-        print(f"Error fetching releases: {e}")
-        raise
+    # The workflow sets GITHUB_TOKEN, but this request used to go out
+    # unauthenticated: GitHub-hosted runners share an egress IP, so the
+    # 60/hr anonymous budget is routinely exhausted by other runners and
+    # the call fails with 403 "rate limit exceeded". Authenticated calls
+    # get 5,000/hr for the token, so send it when available.
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    last_error = None
+    for attempt in range(3):
+        try:
+            response = requests.get(api_url, headers=headers)
+            response.raise_for_status()
+            releases = response.json()
+            latest_release = next((
+                release for release in releases
+                if (release["tag_name"] == "nightly") == is_nightly
+            ), None)
+            return [latest_release] if latest_release else []
+        except requests.RequestException as e:
+            print(f"Error fetching releases (attempt {attempt + 1}/3): {e}")
+            last_error = e
+            if attempt < 2:
+                import time
+                time.sleep(20 * (attempt + 1))
+    raise last_error
 
 def get_file_size(url):
     try:
