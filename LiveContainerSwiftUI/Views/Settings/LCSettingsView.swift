@@ -692,51 +692,58 @@ struct LCSettingsView: View {
     func importCertificateFromSideStore() async {
         if UserDefaults.sideStoreExist() {
             if let ans = await certificateImportFromBuiltInSideStoreAlert.open(), ans {
-                let query: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrAccount as String: "signingCertificate",
-                    kSecReturnData as String: true,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecAttrService as String: "com.kdt.livecontainer",
-                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-                ]
+                // The builtin store may keep its signing certificate
+                // under the legacy LiveContainer keychain service
+                // (com.kdt.livecontainer, the SideStore convention) or
+                // under AltStore Classic's own keychain service
+                // (com.rileytestut.AltStore). Accept either.
+                func readKeychainItem(account: String, service: String) -> (OSStatus, Data?) {
+                    let query: [String: Any] = [
+                        kSecClass as String: kSecClassGenericPassword,
+                        kSecAttrAccount as String: account,
+                        kSecReturnData as String: true,
+                        kSecMatchLimit as String: kSecMatchLimitOne,
+                        kSecAttrService as String: service,
+                        kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
+                    ]
+                    var item: CFTypeRef?
+                    let status = SecItemCopyMatching(query as CFDictionary, &item)
+                    return (status, item as? Data)
+                }
                 
-                var item: CFTypeRef?
-                let status = SecItemCopyMatching(query as CFDictionary, &item)
+                let certificateServices = ["com.kdt.livecontainer", "com.rileytestut.AltStore"]
+                var certificateData: Data?
+                var certificateStatus: OSStatus = errSecItemNotFound
+                for service in certificateServices {
+                    let (status, data) = readKeychainItem(account: "signingCertificate", service: service)
+                    certificateStatus = status
+                    if status == errSecSuccess, let data {
+                        certificateData = data
+                        break
+                    }
+                    if status != errSecItemNotFound {
+                        break
+                    }
+                }
                 
-                guard status == errSecSuccess else {
-                    if status == errSecItemNotFound {
+                guard let data = certificateData else {
+                    if certificateStatus == errSecItemNotFound {
                         errorInfo = "lc.settings.importCertFromBuiltinSideStore.certNotFounndErr".loc
                         errorShow = true
                     } else {
-                        errorInfo = "Keychain read error: \(status)"
+                        errorInfo = "Keychain read error: \(certificateStatus)"
                         errorShow = true
                     }
                     return
                 }
                 
-                guard let data = item as? Data else {
-                    errorInfo = "Failed to decode certificate data"
-                    errorShow = true
-                    return
-                }
-                
-                let passwordQuery: [String: Any] = [
-                    kSecClass as String: kSecClassGenericPassword,
-                    kSecAttrAccount as String: "signingCertificatePassword",
-                    kSecReturnData as String: true,
-                    kSecMatchLimit as String: kSecMatchLimitOne,
-                    kSecAttrService as String: "com.kdt.livecontainer",
-                    kSecAttrSynchronizable as String: kSecAttrSynchronizableAny
-                ]
-                
-                var passwordItem: CFTypeRef?
-                let passwordStatus = SecItemCopyMatching(passwordQuery as CFDictionary, &passwordItem)
                 var password = ""
-                if passwordStatus == errSecSuccess,
-                   let passwordData = passwordItem as? Data,
-                   let pwd = String(data: passwordData, encoding: .utf8) {
-                    password = pwd
+                for service in certificateServices {
+                    let (status, passwordData) = readKeychainItem(account: "signingCertificatePassword", service: service)
+                    if status == errSecSuccess, let passwordData, let pwd = String(data: passwordData, encoding: .utf8) {
+                        password = pwd
+                        break
+                    }
                 }
                 
                 onSideStoreCertificateCallback(certificateData: data, password: password)
