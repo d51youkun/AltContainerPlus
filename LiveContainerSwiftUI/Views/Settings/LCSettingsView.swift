@@ -945,13 +945,25 @@ enum BuiltinStoreInstaller {
         guard let appName = try fm.contentsOfDirectory(atPath: payloadDir.path).first(where: { $0.hasSuffix(".app") }) else {
             throw "lc.settings.builtinStore.notIPA".loc
         }
-        let appURL = payloadDir.appendingPathComponent(appName, isDirectory: true)
+        try await installFromAppBundle(payloadDir.appendingPathComponent(appName, isDirectory: true))
+    }
+    
+    // Converts an extracted AltStore .app into the builtin store and
+    // activates it as the override. Also used by the normal IPA
+    // install flow: an AltStore IPA becomes the builtin store instead
+    // of a guest app.
+    static func installFromAppBundle(_ appURL: URL) async throws {
+        let fm = FileManager.default
         guard let importedInfo = LCAppInfo(bundlePath: appURL.path) else {
             throw "lc.settings.builtinStore.notIPA".loc
         }
         guard importedInfo.bundleIdentifier() == "com.rileytestut.AltStore" else {
             throw "lc.settings.builtinStore.notAltStore".loc
         }
+        
+        let workDir = fm.temporaryDirectory.appendingPathComponent("BuiltinStoreConvert-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: workDir) }
         
         // Assemble the override framework from the .app's contents,
         // mirroring what the CI packaging does with the bundled store.
@@ -960,10 +972,6 @@ enum BuiltinStoreInstaller {
         for item in try fm.contentsOfDirectory(atPath: appURL.path) {
             try fm.copyItem(at: appURL.appendingPathComponent(item), to: staging.appendingPathComponent(item))
         }
-        // LC's guest metadata for the builtin store (same data UUID, so
-        // the store's data container is preserved across the swap).
-        try fm.copyItem(at: bundledURL.appendingPathComponent("LCAppInfo.plist"),
-                        to: staging.appendingPathComponent("LCAppInfo.plist"))
         // Japanese resources taken from the bundled (localized) store.
         copyIfExists(from: bundledURL.appendingPathComponent("ja.lproj"),
                      to: staging.appendingPathComponent("ja.lproj"))
@@ -976,8 +984,21 @@ enum BuiltinStoreInstaller {
         try? fm.removeItem(at: staging.appendingPathComponent("PlugIns/AltWidgetExtension.appex"))
         
         // Dylibify the executable and sign the bundle, exactly like a
-        // guest app install (the store's LCAppInfo keeps TweakLoader
-        // injection disabled).
+        // guest app install (TweakLoader injection stays disabled).
+        // The bundled store's LCAppInfo.plist carries LCPatchRevision
+        // 99999 and dontSign on purpose so the host never re-patches
+        // the CI-built store; for the conversion those two keys must
+        // be neutralized first, or the patcher silently does nothing
+        // and the executable stays a main executable (dlopen fails
+        // with "cannot dlopen a main executable").
+        guard let bundledInfo = NSDictionary(contentsOf: bundledURL.appendingPathComponent("LCAppInfo.plist")) else {
+            throw "lc.settings.builtinStore.patchFailed".loc
+        }
+        let patchInfo = NSMutableDictionary(dictionary: bundledInfo)
+        patchInfo["LCPatchRevision"] = 0
+        patchInfo["dontSign"] = false
+        patchInfo.write(toFile: staging.appendingPathComponent("LCAppInfo.plist").path, atomically: true)
+        
         guard let storeInfo = LCAppInfo(bundlePath: staging.path) else {
             throw "lc.settings.builtinStore.notIPA".loc
         }
@@ -989,12 +1010,62 @@ enum BuiltinStoreInstaller {
         guard result.success else {
             throw result.error ?? "lc.settings.builtinStore.patchFailed".loc
         }
+        // Never activate a store whose executable did not actually
+        // become a dylib.
+        let execName = (NSDictionary(contentsOf: staging.appendingPathComponent("Info.plist"))?["CFBundleExecutable"] as? String) ?? "AltStore"
+        guard executableIsDylib(staging.appendingPathComponent(execName)) else {
+            throw "lc.settings.builtinStore.patchFailed".loc
+        }
+        // Freeze the metadata back to the bundled store's values so
+        // the host treats the override as fully baked, exactly like
+        // the CI-built store (same data UUID, so the store's data
+        // container is preserved across the swap).
+        try fm.removeItem(at: staging.appendingPathComponent("LCAppInfo.plist"))
+        try fm.copyItem(at: bundledURL.appendingPathComponent("LCAppInfo.plist"),
+                        to: staging.appendingPathComponent("LCAppInfo.plist"))
         
         // Activate the override.
         let parent = overrideURL.deletingLastPathComponent()
         try fm.createDirectory(at: parent, withIntermediateDirectories: true)
         try? fm.removeItem(at: overrideURL)
         try fm.moveItem(at: staging, to: overrideURL)
+    }
+    
+    // True when every slice of the Mach-O at the URL is MH_DYLIB.
+    private static func executableIsDylib(_ url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url, options: [.mappedIfSafe]), data.count >= 16 else {
+            return false
+        }
+        func u32LE(_ offset: Int) -> UInt32 {
+            data.withUnsafeBytes { raw in
+                UInt32(littleEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+            }
+        }
+        func u32BE(_ offset: Int) -> UInt32 {
+            data.withUnsafeBytes { raw in
+                UInt32(bigEndian: raw.loadUnaligned(fromByteOffset: offset, as: UInt32.self))
+            }
+        }
+        let magic = u32LE(0)
+        if magic == 0xfeedfacf { // thin 64-bit
+            return u32LE(12) == 6 // MH_DYLIB
+        }
+        if magic == 0xbebafeca { // FAT (header fields are big-endian)
+            let count = Int(u32BE(4))
+            var offset = 8
+            for _ in 0..<count {
+                let sliceOffset = Int(u32BE(offset + 8))
+                guard sliceOffset + 16 <= data.count, u32LE(sliceOffset) == 0xfeedfacf else {
+                    return false
+                }
+                if u32LE(sliceOffset + 12) != 6 {
+                    return false
+                }
+                offset += 20
+            }
+            return count > 0
+        }
+        return false
     }
     
     static func removeOverride() throws {

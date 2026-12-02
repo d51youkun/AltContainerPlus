@@ -276,6 +276,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     // ipa choosing stuff
     @State var choosingIPA = false
     @State var errorShow = false
+    @State var storeNoticeShow = false
+    @State var storeNoticeInfo = ""
     @State var errorInfo = ""
     
     // ipa installing stuff
@@ -729,6 +731,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
 
         } // end ZStack
+        .alert("lc.common.success".loc, isPresented: $storeNoticeShow){
+            Button("lc.common.ok".loc) {
+            }
+        } message: {
+            Text(storeNoticeInfo)
+        }
         .alert("lc.common.error".loc, isPresented: $errorShow){
             Button("lc.common.ok".loc, action: {
             })
@@ -1161,6 +1169,18 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         
         guard let newAppInfo = LCAppInfo(bundlePath: appFolderPath.path) else {
             throw "lc.appList.infoPlistCannotReadError".loc
+        }
+
+        // AltContainerPlus: an AltStore IPA replaces the builtin
+        // store instead of being installed as a guest app. Any other
+        // IPA continues to the normal guest install below.
+        if newAppInfo.bundleIdentifier() == "com.rileytestut.AltStore" {
+            try await BuiltinStoreInstaller.installFromAppBundle(appFolderPath)
+            try? fm.removeItem(at: payloadPath)
+            self.installprogressVisible = false
+            storeNoticeInfo = "lc.settings.builtinStore.replaced".loc
+            storeNoticeShow = true
+            return
         }
 
         // ── Update validation ─────────────────────────────────────────────────
