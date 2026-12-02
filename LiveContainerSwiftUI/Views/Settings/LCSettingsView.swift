@@ -74,6 +74,11 @@ struct LCSettingsView: View {
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
     @AppStorage("ACPPairingFileImportedAt", store: LCUtils.appGroupUserDefault) var pairingFileImportedAt: Double = 0
     
+    // AltContainerPlus: builtin store replacement from an IPA.
+    @State private var storeImporterShow = false
+    @State private var storeImporting = false
+    @State private var storeOverrideActive = BuiltinStoreInstaller.isOverrideActive
+    
     @State var store : Store = .Unknown
     
     @AppStorage("LCLoadTweaksToSelf") var injectToLCItelf = false
@@ -419,6 +424,51 @@ struct LCSettingsView: View {
                     Text("lc.settings.altcontainerplus.sourceFooter".loc)
                 }
 
+                // AltContainerPlus: the builtin store cannot update
+                // itself, so let the user replace it with an imported
+                // AltStore IPA (converted on-device).
+                Section {
+                    HStack {
+                        Text("lc.settings.builtinStore.current".loc)
+                        Spacer()
+                        Text(BuiltinStoreInstaller.currentStoreDescription)
+                            .foregroundStyle(.secondary)
+                    }
+                    Button {
+                        storeImporterShow = true
+                    } label: {
+                        Label("lc.settings.builtinStore.replace".loc, systemImage: "square.and.arrow.down")
+                    }
+                    .disabled(storeImporting)
+                    if storeOverrideActive {
+                        Button(role: .destructive) {
+                            do {
+                                try BuiltinStoreInstaller.removeOverride()
+                                storeOverrideActive = false
+                                successInfo = "lc.settings.builtinStore.restored".loc
+                                successShow = true
+                            } catch {
+                                errorInfo = error.localizedDescription
+                                errorShow = true
+                            }
+                        } label: {
+                            Label("lc.settings.builtinStore.restore".loc, systemImage: "arrow.uturn.backward")
+                        }
+                        .disabled(storeImporting)
+                    }
+                    if storeImporting {
+                        HStack {
+                            ProgressView()
+                            Text("lc.settings.builtinStore.converting".loc)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } header: {
+                    Text("lc.settings.builtinStore".loc)
+                } footer: {
+                    Text("lc.settings.builtinStore.footer".loc)
+                }
+
                 Section {
                     Text(LCUtils.getVersionInfo())
                         .foregroundStyle(.gray)
@@ -457,6 +507,22 @@ struct LCSettingsView: View {
             }
             .navigationBarTitle("lc.tabView.settings".loc)
             // While the developer screen is open it shows these alerts itself.
+            .fileImporter(isPresented: $storeImporterShow, allowedContentTypes: [.ipa]) { result in
+                guard case .success(let url) = result else { return }
+                storeImporting = true
+                Task {
+                    do {
+                        try await BuiltinStoreInstaller.install(fromIPA: url)
+                        storeOverrideActive = true
+                        successInfo = "lc.settings.builtinStore.replaced".loc
+                        successShow = true
+                    } catch {
+                        errorInfo = error.localizedDescription
+                        errorShow = true
+                    }
+                    storeImporting = false
+                }
+            }
             .alert("lc.common.error".loc, isPresented: Binding(get: { errorShow && !devScreenActive }, set: { errorShow = $0 })){
             } message: {
                 Text(errorInfo)
@@ -826,5 +892,130 @@ struct LCSettingsView: View {
                 
             }
         }
+    }
+}
+
+// AltContainerPlus: converts an imported AltStore IPA into the builtin
+// store layout on-device and installs it as an override of the bundled
+// store. The builtin store cannot update itself (installing onto the
+// device from inside the container is impossible), so this is the
+// store's update path: import a newer AltStore IPA and it takes over,
+// keeping the same bundle ID, app group, data container and keychain,
+// so sign-in state, pairing and spoofing all carry over.
+enum BuiltinStoreInstaller {
+    static var overrideURL: URL {
+        LCPath.lcGroupDocPath.appendingPathComponent("BuiltinStore/SideStoreApp.framework", isDirectory: true)
+    }
+    
+    static var bundledURL: URL {
+        Bundle.main.bundleURL.appendingPathComponent("Frameworks/SideStoreApp.framework")
+    }
+    
+    static var isOverrideActive: Bool {
+        FileManager.default.fileExists(atPath: overrideURL.appendingPathComponent("LCAppInfo.plist").path)
+    }
+    
+    static var currentStoreDescription: String {
+        let active = isOverrideActive ? overrideURL : bundledURL
+        let info = NSDictionary(contentsOf: active.appendingPathComponent("Info.plist"))
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let kind = (isOverrideActive ? "lc.settings.builtinStore.custom" : "lc.settings.builtinStore.bundled").loc
+        return "\(kind) \(version)"
+    }
+    
+    static func install(fromIPA ipaURL: URL) async throws {
+        let fm = FileManager.default
+        let accessed = ipaURL.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                ipaURL.stopAccessingSecurityScopedResource()
+            }
+        }
+        
+        let workDir = fm.temporaryDirectory.appendingPathComponent("BuiltinStoreInstall-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: workDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: workDir) }
+        
+        // Unzip the IPA.
+        let progress = Progress(totalUnitCount: 100)
+        guard extract(ipaURL.path, workDir.path, progress) == 0 else {
+            throw "lc.settings.builtinStore.notIPA".loc
+        }
+        let payloadDir = workDir.appendingPathComponent("Payload", isDirectory: true)
+        guard let appName = try fm.contentsOfDirectory(atPath: payloadDir.path).first(where: { $0.hasSuffix(".app") }) else {
+            throw "lc.settings.builtinStore.notIPA".loc
+        }
+        let appURL = payloadDir.appendingPathComponent(appName, isDirectory: true)
+        guard let importedInfo = LCAppInfo(bundlePath: appURL.path) else {
+            throw "lc.settings.builtinStore.notIPA".loc
+        }
+        guard importedInfo.bundleIdentifier() == "com.rileytestut.AltStore" else {
+            throw "lc.settings.builtinStore.notAltStore".loc
+        }
+        
+        // Assemble the override framework from the .app's contents,
+        // mirroring what the CI packaging does with the bundled store.
+        let staging = workDir.appendingPathComponent("SideStoreApp.framework", isDirectory: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        for item in try fm.contentsOfDirectory(atPath: appURL.path) {
+            try fm.copyItem(at: appURL.appendingPathComponent(item), to: staging.appendingPathComponent(item))
+        }
+        // LC's guest metadata for the builtin store (same data UUID, so
+        // the store's data container is preserved across the swap).
+        try fm.copyItem(at: bundledURL.appendingPathComponent("LCAppInfo.plist"),
+                        to: staging.appendingPathComponent("LCAppInfo.plist"))
+        // Japanese resources taken from the bundled (localized) store.
+        copyIfExists(from: bundledURL.appendingPathComponent("ja.lproj"),
+                     to: staging.appendingPathComponent("ja.lproj"))
+        copyIfExists(from: bundledURL.appendingPathComponent("Frameworks/AltStoreCore.framework/ja.lproj"),
+                     to: staging.appendingPathComponent("Frameworks/AltStoreCore.framework/ja.lproj"))
+        // Make sure the store supports the iPad layout.
+        ensureIPadSupport(staging.appendingPathComponent("Info.plist"))
+        // The host already provides the widget extension; drop the
+        // store's own copy just like the CI packaging does.
+        try? fm.removeItem(at: staging.appendingPathComponent("PlugIns/AltWidgetExtension.appex"))
+        
+        // Dylibify the executable and sign the bundle, exactly like a
+        // guest app install (the store's LCAppInfo keeps TweakLoader
+        // injection disabled).
+        guard let storeInfo = LCAppInfo(bundlePath: staging.path) else {
+            throw "lc.settings.builtinStore.notIPA".loc
+        }
+        let result: (success: Bool, error: String?) = await withCheckedContinuation { continuation in
+            storeInfo.patchExecAndSignIfNeed(completionHandler: { success, error in
+                continuation.resume(returning: (success, error))
+            }, progressHandler: { _ in }, forceSign: true)
+        }
+        guard result.success else {
+            throw result.error ?? "lc.settings.builtinStore.patchFailed".loc
+        }
+        
+        // Activate the override.
+        let parent = overrideURL.deletingLastPathComponent()
+        try fm.createDirectory(at: parent, withIntermediateDirectories: true)
+        try? fm.removeItem(at: overrideURL)
+        try fm.moveItem(at: staging, to: overrideURL)
+    }
+    
+    static func removeOverride() throws {
+        try FileManager.default.removeItem(at: overrideURL)
+    }
+    
+    private static func copyIfExists(from src: URL, to dst: URL) {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: src.path) else { return }
+        try? fm.createDirectory(at: dst.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? fm.removeItem(at: dst)
+        try? fm.copyItem(at: src, to: dst)
+    }
+    
+    private static func ensureIPadSupport(_ plistURL: URL) {
+        guard let info = NSMutableDictionary(contentsOf: plistURL) else { return }
+        var family = (info["UIDeviceFamily"] as? [Int]) ?? [1]
+        for device in [1, 2] where !family.contains(device) {
+            family.append(device)
+        }
+        info["UIDeviceFamily"] = family.sorted()
+        info.write(toFile: plistURL.path, atomically: true)
     }
 }

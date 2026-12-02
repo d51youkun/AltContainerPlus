@@ -19580,6 +19580,227 @@
         }
       }
     },
+    "lc.settings.builtinStore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in Store"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ストア"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Store"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の内蔵ストア"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.bundled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bundled"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.custom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imported"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "差し替え"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.replace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replace from an AltStore IPA"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltStoreのIPAから差し替える"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.restore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the Bundled Store"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準の内蔵ストアに戻す"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.restored": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restored the bundled store."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "標準の内蔵ストアに戻しました。"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.converting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Converting..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変換中..."
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.replaced": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store replaced. It takes effect the next time you open the store."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ストアを差し替えました。次にストアを開いたときから有効です。"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The built-in store cannot update itself, so replace it by importing a newer AltStore IPA. The iPad layout and Japanese localization are applied automatically, and your sign-in state and data carry over."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ストアは自分自身をアップデートできないため、新しいAltStoreのIPAを取り込んで差し替えます。iPadレイアウト化と日本語化は自動で行われ、サインイン状態やデータはそのまま引き継がれます。"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.notIPA": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the IPA."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPAを読み込めませんでした。"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.notAltStore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not an AltStore (Classic) IPA."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltStore（Classic）のIPAではありませんでした。"
+          }
+        }
+      }
+    },
+    "lc.settings.builtinStore.patchFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversion failed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変換に失敗しました。"
+          }
+        }
+      }
+    },
     "lc.settings.bottomWindowBar": {
       "extractionState": "stale",
       "localizations": {

@@ -118,6 +118,21 @@ NSString* FBSOpenApplicationOptionKeyPayloadURL = @"__PayloadURL";
     return appGroupPath;
 }
 
+// AltContainerPlus: a store imported from an AltStore IPA (Settings >
+// Built-in Store) lives in the shared app group and overrides the
+// store bundled inside the host app.
++ (NSString *)builtinStoreOverridePath {
+    return [[LCSharedUtils.appGroupPath.path stringByAppendingPathComponent:@"LiveContainer/BuiltinStore"] stringByAppendingPathComponent:@"SideStoreApp.framework"];
+}
+
++ (NSString *)builtinStoreOverridePathIfExists {
+    NSString *path = [self builtinStoreOverridePath];
+    if ([NSFileManager.defaultManager fileExistsAtPath:[path stringByAppendingPathComponent:@"LCAppInfo.plist"]]) {
+        return path;
+    }
+    return nil;
+}
+
 + (NSString *)certificatePassword {
     NSUserDefaults* nud = NSUserDefaults.lcSharedDefaults ?: NSUserDefaults.standardUserDefaults;
     return [nud objectForKey:@"LCCertificatePassword"];

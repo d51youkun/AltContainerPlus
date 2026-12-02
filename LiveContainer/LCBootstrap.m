@@ -653,8 +653,13 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     NSURL *appGroupFolder = nil;
     
     NSString *bundlePath = 0;
+    NSString *builtinStoreOverridePath = isSideStore ? [LCSharedUtils builtinStoreOverridePathIfExists] : nil;
     if(!isSideStore) {
         bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
+    } else if (builtinStoreOverridePath) {
+        // AltContainerPlus: a store imported from an IPA overrides the
+        // bundled builtin store.
+        bundlePath = builtinStoreOverridePath;
     } else if (isLiveProcess) {
         bundlePath = [[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
     } else {

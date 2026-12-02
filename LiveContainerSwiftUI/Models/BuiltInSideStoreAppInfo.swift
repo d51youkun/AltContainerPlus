@@ -9,7 +9,7 @@ final class BuiltInSideStoreAppInfo : LCAppInfo {
     static let shared = BuiltInSideStoreAppInfo()
 
     private override init() {
-        super.init(bundlePath: Bundle.main.bundleURL.appendingPathComponent("Frameworks/SideStoreApp.framework").path)
+        super.init(bundlePath: LCSharedUtils.builtinStoreOverridePathIfExists() ?? Bundle.main.bundleURL.appendingPathComponent("Frameworks/SideStoreApp.framework").path)
     }
     
     override func iconIsDarkIcon(_ isDarkIcon: Bool) -> UIImage! {
