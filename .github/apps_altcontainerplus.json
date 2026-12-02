@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66356525,
+      "size": 66357268,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.0.0",
-      "versionDate": "2026-12-01T13:49:50Z",
+      "version": "7.1.0",
+      "versionDate": "2026-12-02T11:50:55Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.1.0",
+          "date": "2026-12-02T11:50:55Z",
+          "localizedDescription": "AltContainerPlus 7.1.0\n・内蔵ストアに「AltStore 2.3.3アップデート」の案内が出なくなる（ストア自身はコンテナ内から更新できず、案内自体がAltServerでの手動再インストールを求めるものだったため。内蔵ストアの更新は引き続きAltContainerのアップデートで届く。他のアプリのアップデート表示は今まで通り）\n・ソースやブラウズで内蔵ストアが落ちる問題への対策を強化（レイアウト計算に異常な値が入っても落ちないようガードを追加）",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 66357268,
+          "buildVersion": "7.1.0"
+        },
         {
           "version": "7.0.0",
           "date": "2026-12-01T13:49:50Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 79632159,
           "buildVersion": "5.1.3"
-        },
-        {
-          "version": "5.1.2",
-          "date": "2026-11-30T13:12:04Z",
-          "localizedDescription": "AltContainerPlus 5.1.2\n・AltStoreのソースから「アップデート」として上書きできるよう、バージョン表記を揃えた更新（機能変更なし）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 79632073,
-          "buildVersion": "5.1.2"
         }
       ],
       "appPermissions": {
