@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66377787,
+      "size": 66377797,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.2.1",
-      "versionDate": "2026-12-02T22:08:59Z",
+      "version": "7.2.2",
+      "versionDate": "2026-12-03T09:43:41Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.2.2",
+          "date": "2026-12-03T09:43:41Z",
+          "localizedDescription": "AltContainerPlus 7.2.2\n・内蔵ストアの「リモートAltServer」セットアップで、設定アプリのデベロッパモードに「Pair with AltStore」が出てこない問題への対策：ペアリングの待ち受けを維持する継続バックグラウンドタスクの識別子がホスト側に未登録で、待ち受け開始自体が失敗していた可能性が高いため、ホストに識別子（com.rileytestut.AltStore.* など）を登録した",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 66377797,
+          "buildVersion": "7.2.2"
+        },
         {
           "version": "7.2.1",
           "date": "2026-12-02T22:08:59Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66307811,
           "buildVersion": "5.5.0"
-        },
-        {
-          "version": "5.3.0",
-          "date": "2026-11-30T13:48:24Z",
-          "localizedDescription": "AltContainerPlus 5.3.0\n・内蔵AltStore（Classic）に「LiveContainerに戻る」ボタンを追加（My Apps画面の左上、脱出アイコン）\n・内蔵ストアは公式IPAへの素の置き換えに統一（日本語リソースの移植などの改変を撤去）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66307773,
-          "buildVersion": "5.3.0"
         }
       ],
       "appPermissions": {
