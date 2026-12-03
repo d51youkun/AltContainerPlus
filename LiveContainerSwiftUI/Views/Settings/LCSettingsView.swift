@@ -98,6 +98,13 @@ struct LCSettingsView: View {
     
     let storeName = LCUtils.getStoreName()
     
+    // AltContainerPlus: hoisted out of the Form body — inlining this
+    // three-way condition made the Swift type-checker time out while
+    // compiling the body (7.5.5 CI Archive error).
+    private var showStoreImportOptions: Bool {
+        store == .AltStore || store == .SideStore || LCUtils.sideStoreExist()
+    }
+    
     init() {
         _certificateDataFound = State(initialValue: LCSharedUtils.certificatePassword() != nil)
         _store = State(initialValue: LCUtils.store())
@@ -128,7 +135,7 @@ struct LCSettingsView: View {
                         // the *installing* store via its UTI and returns Unknown
                         // for e.g. E-Sign installs, which hid this button and the
                         // manual import/remove options below).
-                        if store == .AltStore || store == .SideStore || LCUtils.sideStoreExist() {
+                        if showStoreImportOptions {
                             Button {
                                 Task{ await importCertificateFromSideStore() }
                             } label: {
