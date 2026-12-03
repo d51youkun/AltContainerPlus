@@ -12,17 +12,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.4/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.5/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66386958,
+      "size": 66386659,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.4",
-      "versionDate": "2026-12-03T14:26:38Z",
+      "version": "7.5.5",
+      "versionDate": "2026-12-03T22:13:51Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.5.5",
+          "date": "2026-12-03T22:13:51Z",
+          "localizedDescription": "AltContainerPlus 7.5.5\n設定→JITレスの「AltStoreから証明書をインポート」が表示されない問題を修正しました。\n・内蔵ストアがあるのに、ホストのインストール元（E-Sign等）によっては証明書インポートの選択肢が消えていました。内蔵ストアが存在すれば常に表示するようにしました。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行すると最新のAltContainer.ipaをダウンロードできます：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.5/AltContainer.ipa",
+          "size": 66386659,
+          "buildVersion": "7.5.5"
+        },
         {
           "version": "7.5.4",
           "date": "2026-12-03T14:26:38Z",
@@ -94,14 +102,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66377787,
           "buildVersion": "7.2.1"
-        },
-        {
-          "version": "7.2.0",
-          "date": "2026-12-02T12:24:51Z",
-          "localizedDescription": "AltContainerPlus 7.2.0\n・内蔵ストアをAltStoreのIPAから差し替えられるようになった（設定→「内蔵ストア」）。内蔵ストアは自分自身をアップデートできないため、新しいAltStoreのIPAを取り込むと、iPadレイアウト化と日本語化を自動で行って内蔵ストアと置き換える。サインイン状態・ペアリング・データはそのまま引き継がれる。標準の内蔵ストアに戻すこともできる\n・内蔵ストアに「AltStore 2.3.3アップデート」の案内が引き続き出ていた問題を修正（今度こそ消える）\n・ホスト設定の「内蔵のAltStoreから証明書をインポート」が「証明書が見つかりません」になる問題を修正\n・ソースやブラウズで内蔵ストアが落ちる問題への対策を強化",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66373176,
-          "buildVersion": "7.2.0"
         }
       ],
       "appPermissions": {
