@@ -12,17 +12,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.3/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.4/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66386950,
+      "size": 66386958,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.3",
-      "versionDate": "2026-12-03T12:24:27Z",
+      "version": "7.5.4",
+      "versionDate": "2026-12-03T14:26:38Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.5.4",
+          "date": "2026-12-03T14:26:38Z",
+          "localizedDescription": "AltContainerPlus 7.5.4\nE-Sign向けのアプリソースを追加しました。\n・E-SignのApp Sourceに次のURLを追加すると、AltContainerをE-Signからインストール・リフレッシュできます：https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esign.json\n・中身はAltStore用ソースと同じで、新ビルドが出ると自動で最新を指します",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.4/AltContainer.ipa",
+          "size": 66386958,
+          "buildVersion": "7.5.4"
+        },
         {
           "version": "7.5.3",
           "date": "2026-12-03T12:24:27Z",
@@ -94,14 +102,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66373176,
           "buildVersion": "7.2.0"
-        },
-        {
-          "version": "7.1.0",
-          "date": "2026-12-02T11:50:55Z",
-          "localizedDescription": "AltContainerPlus 7.1.0\n・内蔵ストアに「AltStore 2.3.3アップデート」の案内が出なくなる（ストア自身はコンテナ内から更新できず、案内自体がAltServerでの手動再インストールを求めるものだったため。内蔵ストアの更新は引き続きAltContainerのアップデートで届く。他のアプリのアップデート表示は今まで通り）\n・ソースやブラウズで内蔵ストアが落ちる問題への対策を強化（レイアウト計算に異常な値が入っても落ちないようガードを追加）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66357268,
-          "buildVersion": "7.1.0"
         }
       ],
       "appPermissions": {
