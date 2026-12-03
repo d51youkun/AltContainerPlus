@@ -102,7 +102,7 @@ struct LCSettingsView: View {
     // three-way condition made the Swift type-checker time out while
     // compiling the body (7.5.5 CI Archive error).
     private var showStoreImportOptions: Bool {
-        store == .AltStore || store == .SideStore || LCUtils.sideStoreExist()
+        store == .AltStore || store == .SideStore || UserDefaults.sideStoreExist()
     }
     
     init() {
