@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66377797,
+      "size": 66381213,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.2.2",
-      "versionDate": "2026-12-03T09:43:41Z",
+      "version": "7.3.0",
+      "versionDate": "2026-12-03T09:49:34Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.3.0",
+          "date": "2026-12-03T09:49:34Z",
+          "localizedDescription": "AltContainerPlus 7.3.0\n・JITの自動有効化を追加（設定→JIT→「開いた瞬間にJITを自動有効化」）：アプリに取り込んだJITスクリプトは「AltContainer JIT」フォルダにも自動保存され、起動時はその中の最新のスクリプトを自動で使う。有効化の確認シートもスキップされる\n・複数のLiveContainerの表示名をAppNest2/3からAltContainerPlus2/3に変更（中身のIDは今までのインストールと一致させたまま）\n・内蔵ストアのリモートペアリング対策（ホストへの継続バックグラウンドタスク識別子の登録）は7.2.2で対応済み",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 66381213,
+          "buildVersion": "7.3.0"
+        },
         {
           "version": "7.2.2",
           "date": "2026-12-03T09:43:41Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66308355,
           "buildVersion": "5.6.0"
-        },
-        {
-          "version": "5.5.0",
-          "date": "2026-11-30T14:20:57Z",
-          "localizedDescription": "AltContainerPlus 5.5.0\n・内蔵ストアが起動時に真っ黒になって落ちる問題を修正（クラッシュログで特定：iPadOS 27でTweakLoaderの初期化がデッドロックし、起動ウォッチドッグに強制終了されていた。内蔵ストアではTweakLoaderを読み込まないようにした）\n・内蔵ストアは公式AltStore Classicへの素の置き換え（継続）。戻るボタンは強制終了仕様（5.4.0から）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66307811,
-          "buildVersion": "5.5.0"
         }
       ],
       "appPermissions": {
