@@ -73,6 +73,7 @@ struct LCSettingsView: View {
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
     @AppStorage("ACPPairingFileImportedAt", store: LCUtils.appGroupUserDefault) var pairingFileImportedAt: Double = 0
+    @AppStorage("ACPAutoJITOnLaunch", store: LCUtils.appGroupUserDefault) var autoJITOnLaunch = false
     
     // AltContainerPlus: builtin store replacement from an IPA.
     @State private var storeImporterShow = false
@@ -252,6 +253,20 @@ struct LCSettingsView: View {
                             errorShow = true
                         }
                     }
+
+                    // AltContainerPlus: automatic JIT on launch.
+                    Toggle(isOn: $autoJITOnLaunch) {
+                        Text("lc.settings.autoJIT".loc)
+                    }
+                    HStack {
+                        Text("lc.settings.autoJIT.script".loc)
+                        Spacer()
+                        Text(ACPJITScriptStore.newestScript()?.name ?? "lc.common.none".loc)
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("lc.settings.autoJIT.footer".loc)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
                     // DEBUGGER STATUS INDICATOR
                     HStack {

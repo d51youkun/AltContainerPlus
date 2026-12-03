@@ -1890,10 +1890,16 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                 return
             }
         }
-        guard let result = await jitAlert.open(), result else {
-            UserDefaults.standard.removeObject(forKey: "selected")
-            enableJITTask.cancel()
-            return
+        if ACPJITScriptStore.autoJITEnabled {
+            // AltContainerPlus: auto JIT - wait for the enabler to
+            // finish, then launch right away without the sheet.
+            _ = await enableJITTask.value
+        } else {
+            guard let result = await jitAlert.open(), result else {
+                UserDefaults.standard.removeObject(forKey: "selected")
+                enableJITTask.cancel()
+                return
+            }
         }
         LCSharedUtils.launchToGuestApp(withClassicMode: classicMode)
 

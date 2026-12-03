@@ -21,18 +21,20 @@ private struct LaunchPriorityLC: Identifiable, Hashable {
 }
 
 private let knownLiveContainers = [
-    LaunchPriorityLC(scheme: "livecontainer", displayName: "AppNest"),
-    LaunchPriorityLC(scheme: "livecontainer2", displayName: "AppNest2"),
-    LaunchPriorityLC(scheme: "livecontainer3", displayName: "AppNest3")
+    LaunchPriorityLC(scheme: "livecontainer", displayName: "AltContainerPlus"),
+    LaunchPriorityLC(scheme: "livecontainer2", displayName: "AltContainerPlus2"),
+    LaunchPriorityLC(scheme: "livecontainer3", displayName: "AltContainerPlus3")
 ]
 
 struct InstallAnotherLCButton : View {
     @State var lcName : String
+    var displayName : String
     @State var detected = false
     let delegate : InstallAnotherLCButtonDelegate
     
-    init(lcName: String, delegate: InstallAnotherLCButtonDelegate) {
+    init(lcName: String, displayName: String, delegate: InstallAnotherLCButtonDelegate) {
         self._lcName = State(initialValue: lcName)
+        self.displayName = displayName
         self._detected = State(initialValue: UIApplication.shared.canOpenURL(URL(string: "\(lcName.lowercased())://")!))
         self.delegate = delegate
     }
@@ -42,7 +44,7 @@ struct InstallAnotherLCButton : View {
             Task { await delegate.installAnotherLC(name: lcName)}
         } label: {
             HStack {
-                Text(lcName)
+                Text(displayName)
                 Spacer()
                 if detected {
                     Text("✓")
@@ -82,8 +84,8 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
     var body: some View {
         Form {
             Section {
-                InstallAnotherLCButton(lcName: "AppNest2", delegate: self)
-                InstallAnotherLCButton(lcName: "AppNest3", delegate: self)
+                InstallAnotherLCButton(lcName: "AppNest2", displayName: "AltContainerPlus2", delegate: self)
+                InstallAnotherLCButton(lcName: "AppNest3", displayName: "AltContainerPlus3", delegate: self)
             } header: {
                 Text("lc.settings.multiLCInstall".loc)
             }

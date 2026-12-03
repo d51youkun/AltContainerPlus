@@ -131,6 +131,19 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
             appInfo.jitLaunchScriptJs = jitLaunchScriptJs
         }
     }
+
+    /// AltContainerPlus: the script to actually use for a launch.
+    /// The app's own script wins; otherwise, when auto JIT is on,
+    /// the newest script in the shared "AltContainer JIT" folder.
+    var effectiveJITLaunchScript: String? {
+        if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
+            return scriptData
+        }
+        if ACPJITScriptStore.autoJITEnabled {
+            return ACPJITScriptStore.newestScript()?.base64
+        }
+        return nil
+    }
     
     @Published var uiSelected32BitEmulator : String {
         didSet {
@@ -1560,7 +1573,7 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
                                     continuation.resume()
                                     return
                                 }
-                                if let scriptData = self.jitLaunchScriptJs, !scriptData.isEmpty {
+                                if let scriptData = self.effectiveJITLaunchScript, !scriptData.isEmpty {
                                     await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: scriptData, appName: self.appInfo.displayName())
                                 } else {
                                     await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: nil, appName: self.appInfo.displayName())
@@ -1571,7 +1584,7 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
                     }
                 } else {
                     // Non-multitask JIT flow remains unchanged
-                    if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
+                    if let scriptData = effectiveJITLaunchScript, !scriptData.isEmpty {
                         await delegate?.jitLaunch(withScript: scriptData, appName: self.appInfo.displayName(), classicMode: classicMode)
                     } else {
                         await delegate?.jitLaunch(appName: self.appInfo.displayName(), classicMode: classicMode)

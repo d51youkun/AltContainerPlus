@@ -472,3 +472,45 @@ enum BatchMoveError: LocalizedError {
     }
 
 }
+
+
+// AltContainerPlus: shared storage for JIT launch scripts. A script
+// imported for any app is also saved here, and with auto JIT on,
+// launches automatically use the newest script in this folder.
+enum ACPJITScriptStore {
+    static let autoJITKey = "ACPAutoJITOnLaunch"
+    
+    static var autoJITEnabled: Bool {
+        LCUtils.appGroupUserDefault.bool(forKey: autoJITKey)
+    }
+    
+    static var folderURL: URL {
+        LCPath.docPath.appendingPathComponent("AltContainer JIT", isDirectory: true)
+    }
+    
+    static func saveScript(data: Data, fileName: String) {
+        let fm = FileManager.default
+        try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        let name = fileName.isEmpty ? "script.js" : fileName
+        try? data.write(to: folderURL.appendingPathComponent(name), options: .atomic)
+    }
+    
+    static func newestScript() -> (name: String, base64: String, modified: Date)? {
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else {
+            return nil
+        }
+        var best: (url: URL, date: Date)? = nil
+        for item in items where item.pathExtension.lowercased() == "js" {
+            let values = try? item.resourceValues(forKeys: [.contentModificationDateKey])
+            let date = values?.contentModificationDate ?? .distantPast
+            if best == nil || date > best!.date {
+                best = (item, date)
+            }
+        }
+        guard let best = best, let data = try? Data(contentsOf: best.url) else {
+            return nil
+        }
+        return (best.url.lastPathComponent, data.base64EncodedString(), best.date)
+    }
+}

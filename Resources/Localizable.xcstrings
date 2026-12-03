@@ -19801,6 +19801,57 @@
         }
       }
     },
+    "lc.settings.autoJIT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto-enable JIT on Open"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いた瞬間にJITを自動有効化"
+          }
+        }
+      }
+    },
+    "lc.settings.autoJIT.script": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Script to Use (Newest)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使うスクリプト（最新のもの）"
+          }
+        }
+      }
+    },
+    "lc.settings.autoJIT.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses the newest JIT script in the AltContainer JIT folder and skips the enable-JIT confirmation sheet. Scripts imported for an app are also saved into that folder automatically."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「AltContainer JIT」フォルダ内の最新のJITスクリプトを自動で使い、有効化の確認シートもスキップします。アプリに取り込んだスクリプトは、このフォルダにも自動で保存されます。"
+          }
+        }
+      }
+    },
     "lc.settings.bottomWindowBar": {
       "extractionState": "stale",
       "localizations": {

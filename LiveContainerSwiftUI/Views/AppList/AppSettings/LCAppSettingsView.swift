@@ -2388,6 +2388,8 @@ struct LCAppSettingsView: View {
                                     let data = try Data(contentsOf: url)
                                     // Store the Base64-encoded string of the file content
                                     model.jitLaunchScriptJs = data.base64EncodedString()
+                                    // AltContainerPlus: keep a copy in the shared JIT folder.
+                                    ACPJITScriptStore.saveScript(data: data, fileName: url.lastPathComponent)
                                 } catch {
                                     errorInfo = "Failed to read file: \(error.localizedDescription)"
                                     errorShow = true
