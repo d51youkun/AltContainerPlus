@@ -1,0 +1,9 @@
+ターミナルインストール（install.sh）を v2 に改訂しました。
+・ペアリングファイルの用意を、Mac / PC での pymobiledevice3 案内から、iOS のデベロッパモードのペアリング（E-Sign と同じ方式）に変更しました。a-Shell 上でペアリングホストを開始し、設定→プライバシーとセキュリティ→デベロッパモードで表示される6桁コードを入力すると、ペアリングファイルが Documents に保存されます。
+・取得したペアリングファイルは AltContainer が保持し、内蔵ストア・StikDebug と使い回します。
+・ソース取得に失敗したときの案内に、a-Shell では curl を同時に1つしか実行できない旨を追記しました。
+
+インストール方法（ターミナル／a-Shell）
+・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行すると最新のAltContainer.ipaをダウンロードできます：
+  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。
