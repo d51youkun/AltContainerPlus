@@ -826,16 +826,31 @@ struct LCSettingsView: View {
                     return
                 }
                 
-                var password = ""
+                var storedPassword = ""
                 for service in certificateServices {
                     let (status, passwordData) = readKeychainItem(account: "signingCertificatePassword", service: service)
                     if status == errSecSuccess, let passwordData, let pwd = String(data: passwordData, encoding: .utf8) {
-                        password = pwd
+                        storedPassword = pwd
                         break
                     }
                 }
                 
-                onSideStoreCertificateCallback(certificateData: data, password: password)
+                // AltStore Classic keeps its keychain p12 encrypted with an
+                // EMPTY password; the "signingCertificatePassword" item is
+                // actually the certificate's machine identifier (used when
+                // re-encrypting copies embedded into resigned apps), not the
+                // p12 password. Storing it as the password makes every later
+                // signing fail validation (lc.signer.latestCertificateInvalid).
+                // Probe the candidates and keep the one that opens the p12.
+                var password: String? = nil
+                for candidate in ["", storedPassword] {
+                    if let teamId = LCUtils.getCertTeamId(withKeyData: data, password: candidate), !teamId.isEmpty {
+                        password = candidate
+                        break
+                    }
+                }
+                
+                onSideStoreCertificateCallback(certificateData: data, password: password ?? storedPassword)
                 
                 return
             }
