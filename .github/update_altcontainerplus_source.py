@@ -68,7 +68,16 @@ def main() -> int:
         if not asset or not os.path.exists(asset):
             continue
         size = os.path.getsize(asset)
-        url = f"https://github.com/{REPO}/releases/download/nightly/{asset}"
+        # Point the newest entry (and the app-level URL) at the immutable
+        # version-tagged release asset, published by the workflow just
+        # before this script runs. The nightly asset is mutable, so a
+        # store holding a slightly stale cached source would download a
+        # newer IPA than it expects and AltStore would refuse the install
+        # (VerificationError 4). Older entries keep their existing URLs.
+        if version:
+            url = f"https://github.com/{REPO}/releases/download/{version}/{asset}"
+        else:
+            url = f"https://github.com/{REPO}/releases/download/nightly/{asset}"
         app["downloadURL"] = url
         app["size"] = size
         if version:

@@ -214,6 +214,27 @@ jobs:
           commit_msg: ${{ env.COMMIT_MSG }}
         run: |
           python .github/update_json.py
+      # Publish the built IPA under an immutable version-tagged release
+      # BEFORE the AltStore source JSON is updated, so the source can point
+      # at a URL whose content never changes. Pointing every entry at the
+      # mutable nightly asset made AltStore refuse installs whenever a
+      # cached source expected an older version than the asset currently
+      # holds ("downloaded version does not match the version specified
+      # by the source", VerificationError 4).
+      - name: Publish versioned AltContainer.ipa release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(python3 -c "import plistlib; print(plistlib.load(open('LiveContainer/Info.plist', 'rb'))['CFBundleShortVersionString'])")
+          echo "Versioned release tag: $VERSION"
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            echo "Release $VERSION already exists; refreshing its asset"
+          elif [ -f ".github/release_notes/$VERSION.txt" ]; then
+            gh release create "$VERSION" --title "AltContainerPlus $VERSION" --notes-file ".github/release_notes/$VERSION.txt" --target "$GITHUB_SHA"
+          else
+            gh release create "$VERSION" --title "AltContainerPlus $VERSION" --notes "AltContainerPlus $VERSION" --target "$GITHUB_SHA"
+          fi
+          gh release upload "$VERSION" "AltContainer.ipa" --clobber
       - name: Update AltContainerPlus source
         run: |
           python3 .github/update_altcontainerplus_source.py
