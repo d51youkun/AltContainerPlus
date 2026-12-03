@@ -73,6 +73,7 @@ struct LCSettingsView: View {
     @AppStorage("LCDeviceUDID", store: LCUtils.appGroupUserDefault) var deviceUDID: String = ""
     @AppStorage("LCJITEnablerType", store: LCUtils.appGroupUserDefault) var JITEnabler: JITEnablerType = .SideJITServer
     @AppStorage("ACPPairingFileImportedAt", store: LCUtils.appGroupUserDefault) var pairingFileImportedAt: Double = 0
+    @AppStorage("ACPPairingFileName", store: LCUtils.appGroupUserDefault) var pairingFileName = ""
     @AppStorage("ACPAutoJITOnLaunch", store: LCUtils.appGroupUserDefault) var autoJITOnLaunch = false
     
     // AltContainerPlus: builtin store replacement from an IPA.
@@ -232,8 +233,15 @@ struct LCSettingsView: View {
                         Text("lc.settings.pairingFile".loc)
                         Spacer()
                         if pairingFileImportedAt > 0 {
-                            Text(Date(timeIntervalSince1970: pairingFileImportedAt), style: .date)
-                                .foregroundStyle(.secondary)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                if !pairingFileName.isEmpty {
+                                    Text(pairingFileName)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                Text(Date(timeIntervalSince1970: pairingFileImportedAt), style: .date)
+                                    .foregroundStyle(.secondary)
+                            }
                         } else {
                             Text("lc.common.none".loc)
                                 .foregroundStyle(.secondary)

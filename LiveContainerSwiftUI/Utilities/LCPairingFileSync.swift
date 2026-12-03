@@ -38,9 +38,20 @@ enum LCPairingFileSync {
 
     private static func pairingFiles(in containerURL: URL) -> [URL] {
         let fm = FileManager.default
-        var results: [URL] = []
+        var dirs: [URL] = []
         for sub in ["Documents", "Library", ""] {
-            let dir = sub.isEmpty ? containerURL : containerURL.appendingPathComponent(sub)
+            dirs.append(sub.isEmpty ? containerURL : containerURL.appendingPathComponent(sub))
+        }
+        // One level of subfolders inside Documents, plus the fake
+        // app-group folders, in case the guest keeps the file there.
+        for base in ["Documents", "AppGroup"] {
+            let baseURL = containerURL.appendingPathComponent(base)
+            if let subs = try? fm.contentsOfDirectory(at: baseURL, includingPropertiesForKeys: nil) {
+                dirs += subs.filter { $0.hasDirectoryPath }
+            }
+        }
+        var results: [URL] = []
+        for dir in dirs {
             guard let items = try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) else {
                 continue
             }

@@ -164,6 +164,23 @@ void SideStoreMyAppsViewController_hook_escapeButtonTapped(UICollectionViewContr
 
 
 
+static void SSInstallEscapeButton(void) {
+    static BOOL installed = NO;
+    if (installed) return;
+    installed = YES;
+    // The builtin store's MyAppsViewController is a Swift class, so the
+    // bare name lookup fails for AltStore ("AltStore.MyAppsViewController").
+    Class myAppsClass = PrivClass(MyAppsViewController);
+    if (!myAppsClass) myAppsClass = objc_lookUpClass("AltStore.MyAppsViewController");
+    if (!myAppsClass) myAppsClass = objc_lookUpClass("SideStore.MyAppsViewController");
+    if (myAppsClass) {
+        Method viewDidLoadMethod = class_getInstanceMethod(myAppsClass, @selector(viewDidLoad));
+        SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
+        method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
+        class_addMethod(myAppsClass, @selector(escapeButtonTapped:), (IMP)SideStoreMyAppsViewController_hook_escapeButtonTapped, "v@:@");
+    }
+}
+
 static void SSInstallVersionWindow(UIWindowScene *windowScene)
 {
     NSString *identifier = windowScene.session.persistentIdentifier;
@@ -233,47 +250,77 @@ static void SSInstallVersionWindow(UIWindowScene *windowScene)
 // (host Documents/AltContainerPairing, maintained by LCPairingFileSync),
 // so the store's on-device minimuxer flow (install/refresh over the local
 // VPN) works without the manual Settings pairing/import step.
-static void SSSeedPairingFileIfNeeded(void) {
-    NSDictionary *query = @{
-        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
-        (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
-        (__bridge id)kSecAttrAccount: @"devicePairingFile",
-        (__bridge id)kSecReturnData: @YES,
-        (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne,
-    };
-    CFTypeRef result = NULL;
-    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) == errSecSuccess) {
-        if (result) CFRelease(result);
-        return; // already present
-    }
+static void SSSeedPairingFileSync(void) {
+    // Find the newest valid pairing file in the host's pairing folder
+    // (kept in sync with the StikDebug guest by LCPairingFileSync).
     // Guest home is <container>/Documents/SideStore; host Documents is its parent.
     NSString *hostDocs = NSHomeDirectory().stringByDeletingLastPathComponent;
     NSString *dir = [hostDocs stringByAppendingPathComponent:@"AltContainerPairing"];
     NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil];
+    NSData *bestData = nil;
+    NSDate *bestDate = nil;
     for (NSString *name in files) {
         if (![name.pathExtension.lowercaseString isEqualToString:@"plist"]) continue;
-        NSData *data = [NSData dataWithContentsOfFile:[dir stringByAppendingPathComponent:name]];
+        NSString *path = [dir stringByAppendingPathComponent:name];
+        NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+        NSDate *mtime = attrs[NSFileModificationDate] ?: [NSDate distantPast];
+        if (bestDate && [mtime compare:bestDate] != NSOrderedDescending) continue;
+        NSData *data = [NSData dataWithContentsOfFile:path];
         if (!data) continue;
         // Mirror AltStore's own import validation: a plist carrying a
         // lockdown UDID or an RP-pairing private_key.
         NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
         if (![plist isKindOfClass:NSDictionary.class]) continue;
         if (!plist[@"UDID"] && !plist[@"private_key"]) continue;
-        NSDictionary *add = @{
+        bestData = data;
+        bestDate = mtime;
+    }
+    if (!bestData) return;
+    
+    // Replace the stored pairing file only when the synced one is
+    // newer, so a pairing created by the store itself is never
+    // clobbered by an older StikDebug file (and vice versa).
+    NSDictionary *query = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
+        (__bridge id)kSecAttrAccount: @"devicePairingFile",
+        (__bridge id)kSecReturnData: @YES,
+        (__bridge id)kSecReturnAttributes: @YES,
+        (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne,
+    };
+    CFTypeRef result = NULL;
+    if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) == errSecSuccess && result) {
+        NSDictionary *item = (__bridge NSDictionary *)result;
+        NSData *existing = item[(__bridge id)kSecValueData];
+        NSDate *modified = item[(__bridge id)kSecAttrModificationDate];
+        if ([existing isEqualToData:bestData] || (modified && [bestDate compare:modified] != NSOrderedDescending)) {
+            CFRelease(result);
+            return;
+        }
+        NSDictionary *search = @{
             (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
             (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
             (__bridge id)kSecAttrAccount: @"devicePairingFile",
-            (__bridge id)kSecValueData: data,
-            (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlock,
         };
-        SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+        NSDictionary *update = @{ (__bridge id)kSecValueData: bestData };
+        SecItemUpdate((__bridge CFDictionaryRef)search, (__bridge CFDictionaryRef)update);
+        CFRelease(result);
         return;
     }
+    if (result) CFRelease(result);
+    NSDictionary *add = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
+        (__bridge id)kSecAttrAccount: @"devicePairingFile",
+        (__bridge id)kSecValueData: bestData,
+        (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlock,
+    };
+    SecItemAdd((__bridge CFDictionaryRef)add, NULL);
 }
 
 void installSideStoreHooks(void) {
 
-    SSSeedPairingFileIfNeeded();
+    SSSeedPairingFileSync();
 
     swizzleClassMethod(NSBundle.class, @selector(baseAltStoreAppGroupID), @selector(hook_baseAltStoreAppGroupID));
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));
@@ -286,19 +333,12 @@ void installSideStoreHooks(void) {
     Method altStoreSourceURLMethod = class_getClassMethod(PrivClass(Source), @selector(altStoreSourceURL));
     method_setImplementation(altStoreSourceURLMethod, (IMP)SideStoreSource_hook_altStoreSourceURL);
     
+    // AltContainerPlus: the back (escape) button must exist in
+    // LiveProcess mode too; it was previously only installed in
+    // classic mode, leaving no way back from the store.
+    SSInstallEscapeButton();
+    
     if (!NSUserDefaults.isLiveProcess) {
-        // add escape button
-        // The builtin store's MyAppsViewController is a Swift class, so the
-        // bare name lookup fails for AltStore ("AltStore.MyAppsViewController").
-        Class myAppsClass = PrivClass(MyAppsViewController);
-        if (!myAppsClass) myAppsClass = objc_lookUpClass("AltStore.MyAppsViewController");
-        if (!myAppsClass) myAppsClass = objc_lookUpClass("SideStore.MyAppsViewController");
-        if (myAppsClass) {
-            Method viewDidLoadMethod = class_getInstanceMethod(myAppsClass, @selector(viewDidLoad));
-            SideStoreMyAppsViewController_orig_viewDidload = (void (*)(UICollectionViewController *, SEL))method_getImplementation(viewDidLoadMethod);
-            method_setImplementation(viewDidLoadMethod, (IMP)SideStoreMyAppsViewController_hook_viewDidload);
-            class_addMethod(myAppsClass, @selector(escapeButtonTapped:), (IMP)SideStoreMyAppsViewController_hook_escapeButtonTapped, "v@:@");
-        }
         
         // add version number
         SSVersionWindows = [NSMutableDictionary dictionary];
