@@ -1538,7 +1538,26 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
         }
         do {
             syncLandscapeMode(isMultitask: shouldMultitask)
-            try await signApp(force: false)
+            var jitNeeded = appInfo.isJITNeeded || appInfo.is32bit
+            if let forceJIT {
+                jitNeeded = forceJIT
+            }
+#if targetEnvironment(simulator)
+            jitNeeded = false
+#endif
+            do {
+                try await signApp(force: false)
+            } catch {
+                // AltContainerPlus: when the app is launched with JIT (e.g.
+                // the builtin StikDebug), it does not need a JIT-less
+                // signature, so a broken imported certificate must not
+                // block the launch with a code-signature error. A JIT-less
+                // launch still requires a valid signature and keeps the
+                // error.
+                if !jitNeeded {
+                    throw error
+                }
+            }
             
             if let bundleIdOverride {
                 UserDefaults.standard.set(bundleIdOverride, forKey: "selected")
@@ -1549,13 +1568,6 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
                 UserDefaults.standard.setValue(urlStr, forKey: "launchAppUrlScheme")
             }
             UserDefaults.standard.set(uiSelectedContainer?.folderName, forKey: "selectedContainer")
-            var jitNeeded = appInfo.isJITNeeded || appInfo.is32bit
-            if let forceJIT {
-                jitNeeded = forceJIT
-            }
-#if targetEnvironment(simulator)
-            jitNeeded = false
-#endif
             if jitNeeded {
                 if shouldMultitask, #available(iOS 17.4, *) {
                     try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
