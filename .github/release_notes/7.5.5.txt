@@ -1,0 +1,7 @@
+設定→JITレスの「AltStoreから証明書をインポート」が表示されない問題を修正しました。
+・内蔵ストアがあるのに、ホストのインストール元（E-Sign等）によっては証明書インポートの選択肢が消えていました。内蔵ストアが存在すれば常に表示するようにしました。
+
+インストール方法（ターミナル／a-Shell）
+・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行すると最新のAltContainer.ipaをダウンロードできます：
+  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。

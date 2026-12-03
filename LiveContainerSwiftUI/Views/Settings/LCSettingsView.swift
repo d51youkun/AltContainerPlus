@@ -122,7 +122,13 @@ struct LCSettingsView: View {
                                 Text("lc.settings.removeCertificate".loc)
                             }
                         }
-                        if store == .AltStore || store == .SideStore {
+                        // AltContainerPlus: the builtin store is always bundled,
+                        // so the import-from-store option must not depend on how
+                        // the host itself was installed (LCUtils.store() detects
+                        // the *installing* store via its UTI and returns Unknown
+                        // for e.g. E-Sign installs, which hid this button and the
+                        // manual import/remove options below).
+                        if store == .AltStore || store == .SideStore || LCUtils.sideStoreExist() {
                             Button {
                                 Task{ await importCertificateFromSideStore() }
                             } label: {

@@ -27,6 +27,16 @@ https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esi
 
 中身はAltStore用ソースと同じ（AltStore内蔵版のみ）で、新ビルドが出ると自動で最新を指します。
 
+## ターミナルでインストール（a-Shell）
+
+LocalDevVPN に接続してから、a-Shell で次のコマンドを実行すると、最新の AltContainer.ipa をダウンロードできます：
+
+```
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+```
+
+ダウンロードした IPA は E-Sign / AltStore で開いてインストールしてください。ペアリングファイルは AltContainer が保持して使い回します。
+
 ## AltContainerPlusの独自変更（土台との差分）
 
 - **完全日本語化**：未訳だった135キーをすべて翻訳（アップデートタブ、アプリアイコン変更、開発者設定、ストレージ管理など）。全461キー日本語対応
