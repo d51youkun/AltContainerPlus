@@ -485,10 +485,27 @@ enum ACPJITScriptStore {
     }
     
     static var folderURL: URL {
-        LCPath.docPath.appendingPathComponent("AltContainer JIT", isDirectory: true)
+        LCPath.docPath.appendingPathComponent("JITスクリプト", isDirectory: true)
+    }
+    
+    private static func migrateIfNeeded() {
+        let fm = FileManager.default
+        let old = LCPath.docPath.appendingPathComponent("AltContainer JIT", isDirectory: true)
+        guard fm.fileExists(atPath: old.path) else { return }
+        try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        if let items = try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil) {
+            for item in items {
+                let dest = folderURL.appendingPathComponent(item.lastPathComponent)
+                if !fm.fileExists(atPath: dest.path) {
+                    try? fm.moveItem(at: item, to: dest)
+                }
+            }
+        }
+        try? fm.removeItem(at: old)
     }
     
     static func saveScript(data: Data, fileName: String) {
+        migrateIfNeeded()
         let fm = FileManager.default
         try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
         let name = fileName.isEmpty ? "script.js" : fileName
@@ -496,6 +513,7 @@ enum ACPJITScriptStore {
     }
     
     static func newestScript() -> (name: String, base64: String, modified: Date)? {
+        migrateIfNeeded()
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else {
             return nil

@@ -33,7 +33,7 @@ https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_a
 
 - **内蔵ストアの日本語化**（6.1.0〜）：上流classicのソースに日本語リソースを載せた classic-ja をCIでビルドして内蔵。Apple IDサインインもClassic純正フローで動作
 - **ペアリングの統一**（7.4.0）：StikDebugでペアリングしたファイルをAltContainerが自動で取り込み、内蔵ストアの起動時にキーチェーンへ同期。1回のペアリングでStikDebugとAltStoreの両方が使える
-- **JITの自動有効化**（7.3.0）：アプリに取り込んだJITスクリプトは「AltContainer JIT」フォルダにも自動保存され、起動時は最新スクリプトを自動使用。有効化の確認シートもスキップ可能
+- **JITの自動有効化**（7.3.0）：アプリに取り込んだJITスクリプトは「JITスクリプト」フォルダにも自動保存され、起動時は最新スクリプトを自動使用。有効化の確認シートもスキップ可能
 
 ## 開発ロードマップ
 
@@ -83,10 +83,10 @@ IPA を展開 → 実行ファイルの Mach-O を書き換え（`MH_EXECUTE` �
 コンテナ内ゲストに個別の期限はなく、ホストの証明書の期限に依存します。内蔵ストアが端末へ実インストールしたアプリの期限は、ストアの「マイアプリ」で確認・更新（リフレッシュ）できます。ホスト自身の更新は AltStore 用ソースから行います。
 
 **7. JIT の有効化**
-JIT はデバッガアタッチで実現します。StikDebug はペアリングファイルとローカル VPN トンネル経由で端末内のデバッグサービスに接続し、対象プロセスにアタッチして JIT（実行時コード生成）を許可します。ホストからは起動時に `stosdebug://enableJIT?bundleId=…&appName=…&script=…` の URL で StikDebug に依頼し、アプリごとの「JIT 起動スクリプト」（JavaScript）を渡せます。マルチタスク時は PID を指定してアタッチします。7.3.0 では、取り込んだスクリプトを「AltContainer JIT」フォルダにも自動保存し、起動時に最新スクリプトを自動で使う「開いた瞬間に JIT を自動有効化」と、確認シートのスキップを追加しました。
+JIT はデバッガアタッチで実現します。StikDebug はペアリングファイルとローカル VPN トンネル経由で端末内のデバッグサービスに接続し、対象プロセスにアタッチして JIT（実行時コード生成）を許可します。ホストからは起動時に `stosdebug://enableJIT?bundleId=…&appName=…&script=…` の URL で StikDebug に依頼し、アプリごとの「JIT 起動スクリプト」（JavaScript）を渡せます。マルチタスク時は PID を指定してアタッチします。7.3.0 では、取り込んだスクリプトを「JITスクリプト」フォルダにも自動保存し、起動時に最新スクリプトを自動で使う「開いた瞬間に JIT を自動有効化」と、確認シートのスキップを追加しました。
 
 **8. StikDebug との連携（ペアリング情報の保存と同期）**
-ペアリングファイルは StikDebug のデータコンテナ内に保存されます。ホストはアプリ一覧の表示時などに全ゲストのコンテナを走査して最新のペアリングファイルを取り込み、`Documents/AltContainerPairing` に保管します（設定タブでファイル名と取り込み日時を確認可能）。内蔵ストアの起動時には `SideStoreSupport` が、そのファイルをストアのキーチェーン（service: `com.rileytestut.AltStore.Local` / account: `devicePairingFile`）へ「より新しい場合だけ」同期します。StikDebug 側にも自動で配置し直すため、1回のペアリングで StikDebug と内蔵ストアの両方が使えます（7.4.0）。
+ペアリングファイルは StikDebug のデータコンテナ内に保存されます。ホストはアプリ一覧の表示時などに全ゲストのコンテナを走査して最新のペアリングファイルを取り込み、`Documents/ペアリングファイル` に保管します（設定タブでファイル名と取り込み日時を確認可能）。内蔵ストアの起動時には `SideStoreSupport` が、そのファイルをストアのキーチェーン（service: `com.rileytestut.AltStore.Local` / account: `devicePairingFile`）へ「より新しい場合だけ」同期します。StikDebug 側にも自動で配置し直すため、1回のペアリングで StikDebug と内蔵ストアの両方が使えます（7.4.0）。
 
 **9. iOS アップデートへの対応**
 壊れやすいのは (1) Mach-O パッチと dyld 周り（LCBootstrap / LCMachOUtils）、(2) バンドル差し替えやプライベート API の前提、(3) BGTaskScheduler など新しい API を前提にしたストア機能、(4) エンタイトルメント検証の強化、です。修正は主にコンテナのコア層と SideStoreSupport のフック層で行い、上流 LiveContainer の対応を取り込んでから独自層を載せ直します。内蔵ストア側は上流 classic への追従（19）で対応します。

@@ -247,7 +247,7 @@ static void SSInstallVersionWindow(UIWindowScene *windowScene)
 // (KeychainAccess local keychain: service "com.rileytestut.AltStore.Local",
 // account "devicePairingFile", value = raw pairing plist). Seed it from
 // the pairing file the user already provided to AltContainer
-// (host Documents/AltContainerPairing, maintained by LCPairingFileSync),
+// (host Documents pairing folder, maintained by LCPairingFileSync),
 // so the store's on-device minimuxer flow (install/refresh over the local
 // VPN) works without the manual Settings pairing/import step.
 static void SSSeedPairingFileSync(void) {
@@ -255,25 +255,28 @@ static void SSSeedPairingFileSync(void) {
     // (kept in sync with the StikDebug guest by LCPairingFileSync).
     // Guest home is <container>/Documents/SideStore; host Documents is its parent.
     NSString *hostDocs = NSHomeDirectory().stringByDeletingLastPathComponent;
-    NSString *dir = [hostDocs stringByAppendingPathComponent:@"AltContainerPairing"];
-    NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil];
     NSData *bestData = nil;
     NSDate *bestDate = nil;
-    for (NSString *name in files) {
-        if (![name.pathExtension.lowercaseString isEqualToString:@"plist"]) continue;
-        NSString *path = [dir stringByAppendingPathComponent:name];
-        NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
-        NSDate *mtime = attrs[NSFileModificationDate] ?: [NSDate distantPast];
-        if (bestDate && [mtime compare:bestDate] != NSOrderedDescending) continue;
-        NSData *data = [NSData dataWithContentsOfFile:path];
-        if (!data) continue;
-        // Mirror AltStore's own import validation: a plist carrying a
-        // lockdown UDID or an RP-pairing private_key.
-        NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
-        if (![plist isKindOfClass:NSDictionary.class]) continue;
-        if (!plist[@"UDID"] && !plist[@"private_key"]) continue;
-        bestData = data;
-        bestDate = mtime;
+    // Current folder name, plus the pre-7.4.1 name for migration.
+    for (NSString *dirName in @[@"ペアリングファイル", @"AltContainerPairing"]) {
+        NSString *dir = [hostDocs stringByAppendingPathComponent:dirName];
+        NSArray<NSString *> *files = [NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:nil];
+        for (NSString *name in files) {
+            if (![name.pathExtension.lowercaseString isEqualToString:@"plist"]) continue;
+            NSString *path = [dir stringByAppendingPathComponent:name];
+            NSDictionary *attrs = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil];
+            NSDate *mtime = attrs[NSFileModificationDate] ?: [NSDate distantPast];
+            if (bestDate && [mtime compare:bestDate] != NSOrderedDescending) continue;
+            NSData *data = [NSData dataWithContentsOfFile:path];
+            if (!data) continue;
+            // Mirror AltStore's own import validation: a plist carrying a
+            // lockdown UDID or an RP-pairing private_key.
+            NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+            if (![plist isKindOfClass:NSDictionary.class]) continue;
+            if (!plist[@"UDID"] && !plist[@"private_key"]) continue;
+            bestData = data;
+            bestDate = mtime;
+        }
     }
     if (!bestData) return;
     

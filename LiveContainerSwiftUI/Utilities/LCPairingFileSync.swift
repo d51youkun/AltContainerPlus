@@ -8,7 +8,7 @@
 //  StikDebug stores its pairing file (e.g. rp_pairing_file.plist) inside its
 //  own data container. When the user comes back to AltContainer, the newest
 //  pairing file found in any guest container is copied into AltContainer's
-//  own storage (Documents/AltContainerPairing), and is also placed back into
+//  own storage (Documents pairing folder), and is also placed back into
 //  the StikDebug guest's Documents so StikDebug can enable JIT immediately
 //  on the next launch.
 //
@@ -19,7 +19,23 @@ enum LCPairingFileSync {
     static let stikDebugBundleId = "com.stik.stikdebug"
 
     private static var storeDirectory: URL {
-        LCPath.docPath.appendingPathComponent("AltContainerPairing", isDirectory: true)
+        LCPath.docPath.appendingPathComponent("ペアリングファイル", isDirectory: true)
+    }
+
+    private static func migrateIfNeeded() {
+        let fm = FileManager.default
+        let old = LCPath.docPath.appendingPathComponent("AltContainerPairing", isDirectory: true)
+        guard fm.fileExists(atPath: old.path) else { return }
+        try? fm.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        if let items = try? fm.contentsOfDirectory(at: old, includingPropertiesForKeys: nil) {
+            for item in items {
+                let dest = storeDirectory.appendingPathComponent(item.lastPathComponent)
+                if !fm.fileExists(atPath: dest.path) {
+                    try? fm.moveItem(at: item, to: dest)
+                }
+            }
+        }
+        try? fm.removeItem(at: old)
     }
 
     private static func modificationDate(of url: URL) -> Date {
@@ -28,6 +44,7 @@ enum LCPairingFileSync {
 
     /// The pairing file AltContainer currently holds, if any.
     static func storedPairingFile() -> URL? {
+        migrateIfNeeded()
         guard let items = try? FileManager.default.contentsOfDirectory(at: storeDirectory, includingPropertiesForKeys: nil) else {
             return nil
         }
@@ -66,6 +83,7 @@ enum LCPairingFileSync {
     /// AltContainer's own storage. Returns true when a new file was imported.
     @discardableResult
     static func importFromGuests() -> Bool {
+        migrateIfNeeded()
         var newest: (url: URL, date: Date)? = nil
         for model in DataManager.shared.model.apps + DataManager.shared.model.hiddenApps {
             for container in model.appInfo.containers {

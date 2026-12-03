@@ -134,7 +134,7 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
 
     /// AltContainerPlus: the script to actually use for a launch.
     /// The app's own script wins; otherwise, when auto JIT is on,
-    /// the newest script in the shared "AltContainer JIT" folder.
+    /// the newest script in the shared JIT scripts folder.
     var effectiveJITLaunchScript: String? {
         if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
             return scriptData
