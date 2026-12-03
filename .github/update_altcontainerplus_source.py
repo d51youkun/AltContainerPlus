@@ -6,6 +6,7 @@ AltStore source always points at the real, current IPA sizes/URLs.
 Falls back silently (exit 0) if assets are missing — the source keeps its
 previous values.
 """
+import copy
 import json
 import os
 import plistlib
@@ -13,6 +14,7 @@ import sys
 from datetime import datetime, timezone
 
 SOURCE = ".github/apps_altcontainerplus.json"
+ESIGN_SOURCE = ".github/apps_esign.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "d51youkun/AltContainerPlus")
 
 ASSETS = {
@@ -41,6 +43,47 @@ def build_description(app, version):
             body = "\n".join(lines[1:]).strip()
     header = f"AltContainerPlus {version}" if version else "AltContainerPlus"
     return f"{header}\n{body}" if body else header
+
+
+def write_esign_source(data):
+    """(Re)generate the E-Sign source from the AltStore source data.
+
+    E-Sign consumes the same AltStore-format JSON; only the source-level
+    metadata differs (its own identifier/name/subtitle/description).
+    Preserve that metadata from the existing apps_esign.json when present
+    and mirror the app entries (including the versions list) from the
+    AltStore source that was just updated.
+    """
+    meta = {}
+    try:
+        with open(ESIGN_SOURCE, encoding="utf-8") as f:
+            existing = json.load(f)
+        for key in ("name", "identifier", "subtitle", "description",
+                    "iconURL", "tintColor", "website"):
+            if existing.get(key):
+                meta[key] = existing[key]
+    except Exception:
+        pass
+    esign = {
+        "name": meta.get("name", "AltContainerPlus"),
+        "identifier": meta.get("identifier",
+                               "com.d51youkun.altcontainerplus.esign"),
+        "subtitle": meta.get("subtitle", "AltContainerPlus公式E-Signソース"),
+        "description": meta.get(
+            "description",
+            "AltContainerPlusのE-Sign向けアプリソースです。\n\n"
+            "E-SignのApp Sourceにこのソースを追加すると、AltContainerを"
+            "E-Signからそのままインストール・リフレッシュできます。\n\n"
+            "新ビルドが出ると自動で最新を指します。"),
+        "iconURL": meta.get("iconURL", data.get("iconURL")),
+        "tintColor": meta.get("tintColor", data.get("tintColor")),
+        "website": meta.get("website", data.get("website")),
+        "apps": copy.deepcopy(data.get("apps", [])),
+    }
+    with open(ESIGN_SOURCE, "w", encoding="utf-8") as f:
+        json.dump(esign, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+    print("E-Sign source updated")
 
 
 def main() -> int:
@@ -102,6 +145,7 @@ def main() -> int:
             json.dump(data, f, ensure_ascii=False, indent=2)
             f.write("\n")
         print("AltContainerPlus source updated")
+        write_esign_source(data)
     else:
         print("No IPA assets found; source left unchanged")
     return 0

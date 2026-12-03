@@ -1,0 +1,3 @@
+E-Sign向けのアプリソースを追加しました。
+・E-SignのApp Sourceに次のURLを追加すると、AltContainerをE-Signからインストール・リフレッシュできます：https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esign.json
+・中身はAltStore用ソースと同じで、新ビルドが出ると自動で最新を指します

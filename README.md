@@ -17,6 +17,16 @@ https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/.github/apps_a
 
 このソースで配布するのは **AltStore内蔵版（`AltContainer.ipa`、beta/nightly）のみ** です。内蔵ストアなしの軽量版（`AltContainer-Lite.ipa`）もリリースから直接ダウンロードできます。新ビルドが出ると自動で最新を指します。
 
+## E-Sign用ソース
+
+E-Sign からもインストール・リフレッシュできます。E-Sign の **App Source** を開いて **+** を押し、下のURLを貼り付けて追加してください：
+
+```
+https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esign.json
+```
+
+中身はAltStore用ソースと同じ（AltStore内蔵版のみ）で、新ビルドが出ると自動で最新を指します。
+
 ## AltContainerPlusの独自変更（土台との差分）
 
 - **完全日本語化**：未訳だった135キーをすべて翻訳（アップデートタブ、アプリアイコン変更、開発者設定、ストレージ管理など）。全461キー日本語対応

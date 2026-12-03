@@ -260,6 +260,7 @@ jobs:
             *.ipa
             .github/apps_nightly.json
             .github/apps_altcontainerplus.json
+            .github/apps_esign.json
       - name: Update apps.json in Release 1.0
         uses: softprops/action-gh-release@v3
         with:
@@ -274,7 +275,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .github/apps_altcontainerplus.json .github/apps_nightly.json .github/apps_ss_lc.json
+          git add .github/apps_altcontainerplus.json .github/apps_esign.json .github/apps_nightly.json .github/apps_ss_lc.json
           if git diff --cached --quiet; then
             echo "no source changes"
             exit 0
