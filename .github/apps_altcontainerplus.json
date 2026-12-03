@@ -9,13 +9,21 @@
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66385542,
+      "size": 66385699,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.4.1",
-      "versionDate": "2026-12-03T10:33:24Z",
+      "version": "7.5.1",
+      "versionDate": "2026-12-03T11:39:09Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.5.1",
+          "date": "2026-12-03T11:39:09Z",
+          "localizedDescription": "AltContainerPlus 7.5.1\nJITレスモードの証明書エラーを修正しました。\n・内蔵AltStoreから証明書を取り込む際、パスワードの扱いが誤っていて署名の検証に失敗する問題を修正（「コード署名が無効です」「lc.signer.latestCertificateInvalid」エラー）\n・更新後は、設定→JITレスで「AltStoreから証明書をインポート」をもう一度押してから、JITレス診断のテストを実行してください",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 66385699,
+          "buildVersion": "7.5.1"
+        },
         {
           "version": "7.4.1",
           "date": "2026-12-03T10:33:24Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66356512,
           "buildVersion": "6.2.0"
-        },
-        {
-          "version": "6.1.0",
-          "date": "2026-12-01T09:48:29Z",
-          "localizedDescription": "AltContainerPlus 6.1.0\n・内蔵ストアをAltStore Classic（フォークのclassic-jaブランチ）のソースビルドに切り替えた。PAL版はApple IDでログインできないため、Classicが正解だった\n・内蔵ストアは日本語化済み（コード内文字列467件＋画面まわりを翻訳）\n・Classic 2.3内蔵の端末内インストール（ペアリングファイル＋ローカルVPN方式）に対応：AltContainerに登録済みのペアリングファイルを起動時に自動でClassicへ引き継ぐので、「設定でペアリング」の手順は不要\n・Apple IDでのサインインはClassic側の仕組みでそのまま使える",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 61564934,
-          "buildVersion": "6.1.0"
         }
       ],
       "appPermissions": {
