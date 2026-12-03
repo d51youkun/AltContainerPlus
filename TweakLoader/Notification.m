@@ -14,7 +14,10 @@
 __attribute__((constructor))
 static void UNHooksInit(void) {
     if(!NSUserDefaults.lcGuestAppId) return;
-    if([NSUserDefaults.guestAppInfo[@"fixLocalNotification"] boolValue] || NSUserDefaults.isSideStore) {
+    // AltContainerPlus: an unset flag means enabled (default on);
+    // only an explicit NO disables the fix.
+    id fixLocalNotification = NSUserDefaults.guestAppInfo[@"fixLocalNotification"];
+    if((fixLocalNotification == nil || [fixLocalNotification boolValue]) || NSUserDefaults.isSideStore) {
         [UNUserNotificationCenter.currentNotificationCenter setBundleIdentifier:[NSUserDefaults.lcMainBundle bundleIdentifier]];
     }
 }

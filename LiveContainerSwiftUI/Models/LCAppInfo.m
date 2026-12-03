@@ -933,7 +933,9 @@ static BOOL LCIsContainerScopedAddonKey(NSString *key) {
     if(_info[@"fixLocalNotification"] != nil) {
         return [_info[@"fixLocalNotification"] boolValue];
     } else {
-        return NO;
+        // AltContainerPlus: local notifications work out of the box
+        // for every guest; apps that misbehave can opt out per app.
+        return YES;
     }
 }
 
