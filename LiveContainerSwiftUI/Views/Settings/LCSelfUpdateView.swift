@@ -447,7 +447,7 @@ struct LCSelfUpdateView: View {
             do {
                 appendLog("lc.selfUpdate.logSigningIn".loc)
                 let session = try await authenticate(appleID: appleID, password: password)
-                LCSelfUpdateStore.saveSession(session)
+                LCSelfUpdateStore.save(session)
                 signedInEmail = session.appleID
                 passwordInput = ""
                 appendLog("lc.selfUpdate.logSignedIn".localizeWithFormat(session.appleID))
@@ -498,7 +498,7 @@ struct LCSelfUpdateView: View {
     }
 
     /// Bridges an ObjC completion-handler API into async/await.
-    private func awaitCall<T>(_ body: (@escaping (T?, NSError?) -> Void) -> Void) async throws -> T {
+    private func awaitCall<T>(_ body: (@escaping (T?, Error?) -> Void) -> Void) async throws -> T {
         try await withCheckedThrowingContinuation { continuation in
             body { value, error in
                 if let value {
@@ -514,7 +514,9 @@ struct LCSelfUpdateView: View {
         let api = LCAppleDeveloperAPI(session: session)
 
         appendLog("lc.selfUpdate.logFetchingTeams".loc)
-        let teams: [LCATeam] = try await awaitCall { api.fetchTeams(completion: $0) }
+        let teams: [LCATeam] = try await awaitCall { done in
+            api.fetchTeams { value, error in done(value, error) }
+        }
         guard let team = teams.first(where: { $0.isFreeTeam }) ?? teams.first else {
             throw NSError(domain: LCAppleAPIErrorDomain, code: Int(LCAppleAPIError.noTeams.rawValue), userInfo: [NSLocalizedDescriptionKey: "No developer teams are available for this Apple ID."])
         }
@@ -527,13 +529,17 @@ struct LCSelfUpdateView: View {
             throw NSError(domain: "LCSelfUpdate", code: 2, userInfo: [NSLocalizedDescriptionKey: "lc.selfUpdate.logNoUDID".loc])
         }
 
-        let devices: [LCADevice] = try await awaitCall { api.fetchDevices(for: team, completion: $0) }
+        let devices: [LCADevice] = try await awaitCall { done in
+            api.fetchDevices(for: team) { value, error in done(value, error) }
+        }
         if devices.contains(where: { $0.identifier == udid }) {
             appendLog("lc.selfUpdate.logDeviceKnown".loc)
         } else {
             appendLog("lc.selfUpdate.logRegisteringDevice".loc)
             do {
-                let _: LCADevice = try await awaitCall { api.registerDevice(withName: UIDevice.current.name, udid: udid, team: team, completion: $0) }
+                let _: LCADevice = try await awaitCall { done in
+                    api.registerDevice(withName: UIDevice.current.name, udid: udid, team: team) { value, error in done(value, error) }
+                }
             } catch let error as NSError {
                 if error.domain != LCAppleAPIErrorDomain || error.code != Int(LCAppleAPIError.deviceAlreadyRegistered.rawValue) {
                     throw error
@@ -569,14 +575,18 @@ struct LCSelfUpdateView: View {
         appendLog("lc.selfUpdate.logTargets".localizeWithFormat(String(targets.count)))
 
         // Register (or reuse) one App ID per bundle.
-        let existingAppIDs: [LCAAppID] = try await awaitCall { api.fetchAppIDs(for: team, completion: $0) }
+        let existingAppIDs: [LCAAppID] = try await awaitCall { done in
+            api.fetchAppIDs(for: team) { value, error in done(value, error) }
+        }
         var appIDs: [String: LCAAppID] = [:] // relative bundle path -> App ID
         for target in targets {
             if let existing = existingAppIDs.first(where: { $0.bundleIdentifier == target.bundleID }) {
                 appIDs[target.relativePath] = existing
             } else {
                 appendLog("lc.selfUpdate.logRegisteringAppID".localizeWithFormat(target.bundleID))
-                let created: LCAAppID = try await awaitCall { api.addAppID(withName: target.appIDName, bundleIdentifier: target.bundleID, team: team, completion: $0) }
+                let created: LCAAppID = try await awaitCall { done in
+                    api.addAppID(withName: target.appIDName, bundleIdentifier: target.bundleID, team: team) { value, error in done(value, error) }
+                }
                 appIDs[target.relativePath] = created
             }
         }
@@ -585,18 +595,22 @@ struct LCSelfUpdateView: View {
         // before profiles are fetched, or the profiles will not carry
         // the application-groups entitlement.
         if let groupID = LCSharedUtils.appGroupID(), !groupID.isEmpty, groupID != "Unknown" {
-            let groups: [LCAAppGroup] = try await awaitCall { api.fetchAppGroups(for: team, completion: $0) }
+            let groups: [LCAAppGroup] = try await awaitCall { done in
+                api.fetchAppGroups(for: team) { value, error in done(value, error) }
+            }
             let group: LCAAppGroup
             if let existing = groups.first(where: { $0.groupIdentifier == groupID }) {
                 group = existing
             } else {
                 appendLog("lc.selfUpdate.logCreatingGroup".localizeWithFormat(groupID))
-                group = try await awaitCall { api.addAppGroup(withName: "AltContainer", groupIdentifier: groupID, team: team, completion: $0) }
+                group = try await awaitCall { done in
+                    api.addAppGroup(withName: "AltContainer", groupIdentifier: groupID, team: team) { value, error in done(value, error) }
+                }
             }
             for target in targets {
                 guard let appID = appIDs[target.relativePath] else { continue }
                 let _: Bool = try await awaitCall { completion in
-                    api.assignAppID(appID, to: group, team: team) { success, error in
+                    api.assignAppID(appID, toAppGroup: group, team: team) { success, error in
                         completion(success ? true : nil, error)
                     }
                 }
@@ -627,7 +641,7 @@ struct LCSelfUpdateView: View {
         // Sign with the profiles embedded.
         appendLog("lc.selfUpdate.logSigning".loc)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            LCUtils.signAppBundleForSelfUpdate(appURL, certData: certificate, password: certificatePassword, profiles: profiles) { success, error in
+            LCUtils.signAppBundle(forSelfUpdate: appURL, certData: certificate, password: certificatePassword, profiles: profiles) { success, error in
                 if success {
                     continuation.resume()
                 } else {
