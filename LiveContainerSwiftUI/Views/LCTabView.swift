@@ -137,6 +137,7 @@ struct LCTabView: View {
                 Task { @MainActor in
                     if LCPairingFileSync.importFromGuests() {
                         LCPairingFileSync.placeIntoStikDebug()
+                        LCPairingFileSync.placeIntoBuiltinStikDebug()
                     }
                 }
             }

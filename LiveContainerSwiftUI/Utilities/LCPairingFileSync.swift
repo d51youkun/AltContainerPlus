@@ -85,6 +85,24 @@ enum LCPairingFileSync {
     static func importFromGuests() -> Bool {
         migrateIfNeeded()
         var newest: (url: URL, date: Date)? = nil
+        // The embedded StikDebug is not a guest app, so its HOME
+        // (Documents/StikDebug) is not covered by the loop below; scan
+        // the locations its PairingFileStore uses explicitly.
+        if UserDefaults.stikDebugExist() {
+            let builtinHome = LCPath.docPath.appendingPathComponent("StikDebug", isDirectory: true)
+            for relative in ["Documents/pairingFile.plist",
+                             "Documents/rp_pairing_file.plist",
+                             "Library/Application Support/Pairing/pairingFile.plist",
+                             "Library/Application Support/Pairing/rp_pairing_file.plist"] {
+                let file = builtinHome.appendingPathComponent(relative)
+                if FileManager.default.fileExists(atPath: file.path) {
+                    let date = modificationDate(of: file)
+                    if newest == nil || date > newest!.date {
+                        newest = (file, date)
+                    }
+                }
+            }
+        }
         for model in DataManager.shared.model.apps + DataManager.shared.model.hiddenApps {
             for container in model.appInfo.containers {
                 for file in pairingFiles(in: container.containerURL) {
@@ -180,6 +198,41 @@ enum LCPairingFileSync {
             return true
         } catch {
             return false
+        }
+    }
+
+    /// Places AltContainer's stored pairing file into the embedded
+    /// StikDebug's HOME (Documents/StikDebug). StikDebug's
+    /// PairingFileStore imports Documents/pairingFile.plist into its
+    /// canonical location (Library/Application Support/Pairing/) on
+    /// launch, so dropping the file there is enough. Skipped when the
+    /// embedded copy is already at least as new.
+    static func placeIntoBuiltinStikDebug() {
+        guard UserDefaults.stikDebugExist(), let stored = storedPairingFile() else {
+            return
+        }
+        let fm = FileManager.default
+        let home = LCPath.docPath.appendingPathComponent("StikDebug", isDirectory: true)
+        let storedDate = modificationDate(of: stored)
+        for relative in ["Documents/pairingFile.plist",
+                         "Library/Application Support/Pairing/pairingFile.plist"] {
+            let existing = home.appendingPathComponent(relative)
+            if fm.fileExists(atPath: existing.path), modificationDate(of: existing) >= storedDate {
+                return
+            }
+        }
+        let docs = home.appendingPathComponent("Documents", isDirectory: true)
+        let dest = docs.appendingPathComponent("pairingFile.plist")
+        do {
+            try fm.createDirectory(at: docs, withIntermediateDirectories: true)
+            if fm.fileExists(atPath: dest.path) {
+                try fm.removeItem(at: dest)
+            }
+            try fm.copyItem(at: stored, to: dest)
+            // Keep the source mtime so the "is newer" check stays meaningful.
+            try? fm.setAttributes([.modificationDate: storedDate], ofItemAtPath: dest.path)
+        } catch {
+            // Best effort only; StikDebug can still pair on its own.
         }
     }
 

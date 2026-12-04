@@ -37,6 +37,10 @@ bool isLiveProcess = false;
 bool isSharedBundle = false;
 bool isSideStore = false;
 bool sideStoreExist = false;
+// AltContainerPlus: StikDebug embedded as a framework and run in-process
+// with dontSign, with the same principle as the builtin store.
+bool isStikDebug = false;
+bool stikDebugExist = false;
 
 static BOOL LCDispatchUniversalLink(NSURL *url) {
     if (!url) {
@@ -366,6 +370,12 @@ static NSString *LCValidatedHomePath(void) {
 + (bool)sideStoreExist {
     return sideStoreExist;
 }
++ (bool)isStikDebug {
+    return isStikDebug;
+}
++ (bool)stikDebugExist {
+    return stikDebugExist;
+}
 
 + (NSString*)lcGuestAppId {
     return lcGuestAppId;
@@ -627,7 +637,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     if([[lcUserDefaults objectForKey:@"LCWaitForDebugger"] boolValue]) {
         sleep(100);
     }
-    if (!LCSharedUtils.certificatePassword && !isSideStore) {
+    if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug) {
 #if !TARGET_OS_SIMULATOR
         if(@available(iOS 26.0 ,*))  {
             return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
@@ -654,7 +664,15 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     
     NSString *bundlePath = 0;
     NSString *builtinStoreOverridePath = isSideStore ? [LCSharedUtils builtinStoreOverridePathIfExists] : nil;
-    if(!isSideStore) {
+    if(isStikDebug) {
+        // AltContainerPlus: the embedded StikDebug framework, mirroring
+        // the builtin store's bundle resolution below.
+        if (isLiveProcess) {
+            bundlePath = [[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"Frameworks/StikDebugApp.framework"] path];
+        } else {
+            bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/StikDebugApp.framework"] path];
+        }
+    } else if(!isSideStore) {
         bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
     } else if (builtinStoreOverridePath) {
         // AltContainerPlus: a store imported from an IPA overrides the
@@ -821,6 +839,16 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
         } else {
             newHomePath = [docPath stringByAppendingPathComponent:@"SideStore"];
         }
+    } else if(isStikDebug) {
+        if(isLiveProcess) {
+            newHomePath = [lcUserDefaults stringForKey:@"specifiedStikDebugContainerPath"];
+            [lcUserDefaults removeObjectForKey:@"specifiedStikDebugContainerPath"];
+            if(!newHomePath) {
+                newHomePath = [docPath stringByAppendingPathComponent:@"StikDebug"];
+            }
+        } else {
+            newHomePath = [docPath stringByAppendingPathComponent:@"StikDebug"];
+        }
     } else if (bookmarkURL) {
         newHomePath = bookmarkURL.path;
     } else if(isSharedBundle) {
@@ -935,9 +963,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // selector" crash as before, just from a different spoofed value.
     // Force it off for SideStore regardless of the per-app setting, same as
     // spoofSDKVersion.
-    BOOL useProfileSpoofing = !isSideStore && [guestAppInfo[@"deviceSpoofingEnabled"] boolValue];
+    BOOL useProfileSpoofing = !isSideStore && !isStikDebug && [guestAppInfo[@"deviceSpoofingEnabled"] boolValue];
     BOOL legacyContainerIDFVEnabled = [guestContainerInfo[@"spoofIdentifierForVendor"] boolValue];
-    BOOL containerSpoofProfileEnabled = !isSideStore && [guestContainerInfo[@"spoofProfileEnabled"] boolValue];
+    BOOL containerSpoofProfileEnabled = !isSideStore && !isStikDebug && [guestContainerInfo[@"spoofProfileEnabled"] boolValue];
     LCDeviceSpoofingBeginConfiguration();
     LCSetDeviceSpoofingEnabled(NO);
     // Reset per-launch version/kernel overrides so previous guest settings cannot leak.
@@ -1415,7 +1443,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // ignore setting handler from guest app
     litehook_rebind_symbol(LITEHOOK_REBIND_GLOBAL, NSSetUncaughtExceptionHandler, hook_do_nothing, nil);
     
-    BOOL hookDlopen = !isSideStore && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
+    BOOL hookDlopen = !isSideStore && !isStikDebug && !isSharedBundle && LCSharedUtils.certificatePassword && isLiveProcess;
     // SDK version spoofing overrides dyld_program_sdk_at_least/dyld_get_program_sdk_version,
     // which CoreData's store-loading path (NSPersistentContainer ->
     // NSPersistentStoreCoordinator) branches its internal behavior on. Feeding
@@ -1426,7 +1454,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // incompatibility as the other isSideStore special-cases in this file —
     // force it off for SideStore regardless of the per-app setting, rather
     // than leave a user-configurable option that reliably crashes this one app.
-    uint32_t spoofSDKVersion = isSideStore ? 0 : [guestAppInfo[@"spoofSDKVersion"] unsignedIntValue];
+    uint32_t spoofSDKVersion = (isSideStore || isStikDebug) ? 0 : [guestAppInfo[@"spoofSDKVersion"] unsignedIntValue];
     DyldHooksInit([guestAppInfo[@"hideLiveContainer"] boolValue], hookDlopen, spoofSDKVersion);
     
     // IDFV spoofing is handled by UIKit+GuestHooks.m via UIDevice.identifierForVendor swizzle,
@@ -1592,10 +1620,10 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
     // launch until the process-launch watchdog kills it (0x8BADF00D,
     // black screen). The store does not need TweakLoader's tweaks.
     
-    if(sideStoreExist) {
-        if (!isLiveProcess && (isSideStore || ![guestAppInfo[@"dontInjectTweakLoader"] boolValue])) {
+    if(sideStoreExist || stikDebugExist) {
+        if (!isLiveProcess && (isSideStore || isStikDebug || ![guestAppInfo[@"dontInjectTweakLoader"] boolValue])) {
             dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
-        } else if (isLiveProcess && isSideStore) {
+        } else if (isLiveProcess && (isSideStore || isStikDebug)) {
             dlopen([lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreSupport.framework/SideStoreSupport"].UTF8String, RTLD_LAZY);
         }
     }
@@ -1739,8 +1767,10 @@ int LiveContainerMain(int argc, char *argv[]) {
     
     if(isLiveProcess) {
         sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreApp.framework"]];
+        stikDebugExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/StikDebugApp.framework"]];
     } else {
         sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"]];
+        stikDebugExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/StikDebugApp.framework"]];
     }
 
     if([lcUserDefaults boolForKey:@"LCOpenSideStore"] || [selectedApp isEqualToString:@"builtinSideStore"]) {
@@ -1750,8 +1780,12 @@ int LiveContainerMain(int argc, char *argv[]) {
             [lcUserDefaults setBool:NO forKey:@"LCOpenSideStore"];
         }
     }
+
+    if([selectedApp isEqualToString:@"builtinStikDebug"] && stikDebugExist) {
+        isStikDebug = true;
+    }
     
-    if(selectedApp && !isSideStore && !selectedContainer) {
+    if(selectedApp && !isSideStore && !isStikDebug && !selectedContainer) {
         selectedContainer = [LCSharedUtils findDefaultContainerWithBundleId:selectedApp];
     }
     NSString* runningLC = [LCSharedUtils getContainerUsingLCSchemeWithFolderName:selectedContainer];

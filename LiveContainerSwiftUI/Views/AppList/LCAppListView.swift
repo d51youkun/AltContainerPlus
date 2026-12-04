@@ -1702,6 +1702,13 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     // installed automatically on first launch, so the user never has to
     // install it by hand.
     func provisionBundledStikDebugIfNeeded() async {
+        // AltContainerPlus: when the embedded (framework) StikDebug is
+        // present, the guest provisioning is unnecessary — the builtin
+        // runs unsigned in-process instead.
+        if UserDefaults.stikDebugExist() {
+            UserDefaults.standard.set(true, forKey: "ACPStikDebugProvisioned")
+            return
+        }
         guard !UserDefaults.standard.bool(forKey: "ACPStikDebugProvisioned") else {
             return
         }
@@ -1726,6 +1733,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         // container so it can enable JIT right away.
         LCPairingFileSync.importFromGuests()
         LCPairingFileSync.placeIntoStikDebug()
+        // AltContainerPlus: the embedded StikDebug (unsigned, in-process)
+        // takes priority over a guest install of the same app.
+        if UserDefaults.stikDebugExist() {
+            LCUtils.openStikDebug(delegate: self)
+            return
+        }
         if let app = (sharedModel.apps + sharedModel.hiddenApps).first(where: { $0.bundleIdentifier == LCPairingFileSync.stikDebugBundleId }),
            let relativePath = app.appInfo.relativeBundlePath {
             await launchAppWithBundleId(bundleId: relativePath, container: nil)
@@ -1753,6 +1766,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
 
     func launchAppWithBundleId(bundleId : String, container : String?, openURL: String? = nil, forceJIT: Bool? = nil) async {
         if bundleId == "" {
+            return
+        }
+        // AltContainerPlus: route the embedded StikDebug through the same
+        // bundleIdOverride launch path as the builtin store.
+        if bundleId == "builtinStikDebug" && UserDefaults.stikDebugExist() {
+            LCUtils.openStikDebug(delegate: self, urlStr: openURL)
             return
         }
         var appFound : LCAppModel? = nil
@@ -2027,6 +2046,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
                         let urlString = "stikjit://enable-jit?bundle-id=\(multitaskPIDJITBundleId(for: app))&pid=\(pid)\(encodedStikDirect)"
                         let encodedStr = Data(urlString.utf8).base64EncodedString().addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
                         Task { _ = await openJITInAnotherLC(encodedURL: encodedStr, appToLaunch: app, errorMessage: "No free LiveContainer is available. Please either: \n(1)close one, \n(2)install a new one, \n(3)choose another method to enable JIT.") }
+                    } else if UserDefaults.stikDebugExist() {
+                        // AltContainerPlus: no guest StikDebug, but the
+                        // embedded one can take the request in-process.
+                        let urlString = "stikjit://enable-jit?bundle-id=\(Bundle.main.bundleIdentifier!)&pid=\(pid)\(encodedStikDirect)"
+                        LCUtils.openStikDebug(delegate: self, urlStr: urlString)
                     } else {
                         errorInfo = "StikDebug is not found. Please install it first and switch it to shared app."
                         errorShow = true
@@ -2102,6 +2126,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         }
         if LCPairingFileSync.importPairingFile(from: url) {
             LCPairingFileSync.placeIntoStikDebug()
+            LCPairingFileSync.placeIntoBuiltinStikDebug()
             successInfo = "lc.settings.importPairingFile.done".loc
             successShow = true
         } else {

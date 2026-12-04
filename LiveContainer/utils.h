@@ -80,6 +80,8 @@ void swizzle(Class class, SEL originalAction, SEL swizzledAction);
 + (NSString*)lcGuestAppId;
 + (bool)isSideStore;
 + (bool)sideStoreExist;
++ (bool)isStikDebug;
++ (bool)stikDebugExist;
 + (NSString*)lcLaunchURL;
 @end
 

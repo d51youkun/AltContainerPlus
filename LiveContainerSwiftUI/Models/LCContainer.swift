@@ -350,6 +350,11 @@ extension LCAppInfo {
                 container.resolvedContainerURL = LCPath.docPath.appendingPathComponent("SideStore")
                 return [container]
             }
+            if self is BuiltInStikDebugAppInfo {
+                let container = LCContainer(folderName: "", name: "StikDebug", isShared: false)
+                container.resolvedContainerURL = LCPath.docPath.appendingPathComponent("StikDebug")
+                return [container]
+            }
             
             var upgrade = false
             // upgrade

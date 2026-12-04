@@ -74,6 +74,9 @@ final class LCStorageManagementModel: ObservableObject {
         if UserDefaults.sideStoreExist() {
             allApps.append(LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared))
         }
+        if UserDefaults.stikDebugExist() {
+            allApps.append(LCAppModel(appInfo: BuiltInStikDebugAppInfo.shared))
+        }
 
         // Show per-app bundle usage only when every installed app has a reliable bundle path.
         let appItems = try await calculateAppItems(
@@ -91,7 +94,7 @@ final class LCStorageManagementModel: ObservableObject {
         sizesByCategory[.containers] = 0
                 
         for appItem in appItems {
-            if !(appItem.appModel.appInfo is BuiltInSideStoreAppInfo) {
+            if !(appItem.appModel.appInfo is BuiltInSideStoreAppInfo) && !(appItem.appModel.appInfo is BuiltInStikDebugAppInfo) {
                 sizesByCategory[.appBundle]! += appItem.bundleSize ?? 0
             }
             
@@ -189,7 +192,7 @@ final class LCStorageManagementModel: ObservableObject {
         }
         
         let totalSize: Int64
-        if input.appInfo is BuiltInSideStoreAppInfo {
+        if input.appInfo is BuiltInSideStoreAppInfo || input.appInfo is BuiltInStikDebugAppInfo {
             totalSize = containersSize
         } else {
             totalSize = (bundleSize ?? 0) + containersSize

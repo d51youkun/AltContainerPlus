@@ -1423,7 +1423,7 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
         
         // Apps whose bundle is missing (not installed / removed / stale entry) used to crash
         // on force unwraps further down. Fail with a normal error instead.
-        if !(appInfo is BuiltInSideStoreAppInfo) {
+        if !(appInfo is BuiltInSideStoreAppInfo) && !(appInfo is BuiltInStikDebugAppInfo) {
             guard let installedBundlePath = appInfo.bundlePath(),
                   FileManager.default.fileExists(atPath: installedBundlePath),
                   appInfo.bundleIdentifier() != nil else {
@@ -1453,6 +1453,11 @@ class LCAppModel: ObservableObject, Hashable, @unchecked Sendable {
         let jitEnabler = JITEnablerType(rawValue: LCUtils.appGroupUserDefault.integer(forKey: "LCJITEnablerType"))
         let supportsPIDJIT = jitEnabler == .StikJIT || jitEnabler == .StikJITLC || jitEnabler == .StosDebug || jitEnabler == .StosDebugLC
         if (appInfo.isJITNeeded || is32bit) && !supportsPIDJIT {
+            shouldMultitask = false
+        }
+        // AltContainerPlus: the embedded StikDebug has no LiveProcess
+        // handler; it only runs in classic in-process mode.
+        if appInfo is BuiltInStikDebugAppInfo {
             shouldMultitask = false
         }
 

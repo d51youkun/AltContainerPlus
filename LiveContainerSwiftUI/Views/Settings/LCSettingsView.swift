@@ -264,6 +264,7 @@ struct LCSettingsView: View {
                     Button("lc.settings.importPairingFile".loc) {
                         let imported = LCPairingFileSync.importFromGuests()
                         LCPairingFileSync.placeIntoStikDebug()
+                        LCPairingFileSync.placeIntoBuiltinStikDebug()
                         if imported {
                             successInfo = "lc.settings.importPairingFile.done".loc
                             successShow = true
@@ -579,6 +580,7 @@ struct LCSettingsView: View {
                 }
                 if LCPairingFileSync.importPairingFile(from: url) {
                     LCPairingFileSync.placeIntoStikDebug()
+                    LCPairingFileSync.placeIntoBuiltinStikDebug()
                     successInfo = "lc.settings.uploadPairingFile.done".loc
                     successShow = true
                 } else {

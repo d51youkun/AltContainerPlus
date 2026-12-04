@@ -397,6 +397,13 @@ extension LCUtils {
                     }
                 }
                 guard let appToLaunch else {
+                    // AltContainerPlus: fall back to the embedded StikDebug,
+                    // launched in-process with the same request URL.
+                    if UserDefaults.stikDebugExist() {
+                        onServerMessage?("JIT acquisition will continue in StikDebug.")
+                        LCUtils.openStikDebug(urlStr: launchURLStr)
+                        return false
+                    }
                     onServerMessage?("StikDebug is not installed in LiveContainer.")
                     return false
                 }
@@ -545,6 +552,19 @@ extension LCUtils {
         
         Task {
             try await sideStoreApp.runApp(bundleIdOverride: "builtinSideStore", urlStr: urlStr)
+        }
+    }
+    
+    // AltContainerPlus: launch the embedded StikDebug (framework-ized,
+    // dontSign) directly, seeding it with AltContainer's pairing file
+    // first so it can enable JIT right away.
+    static func openStikDebug(delegate: LCAppModelDelegate? = nil, urlStr: String? = nil) {
+        LCPairingFileSync.importFromGuests()
+        LCPairingFileSync.placeIntoBuiltinStikDebug()
+        let stikDebugApp = LCAppModel(appInfo: BuiltInStikDebugAppInfo.shared, delegate: delegate)
+        
+        Task {
+            try await stikDebugApp.runApp(bundleIdOverride: "builtinStikDebug", urlStr: urlStr)
         }
     }
 }

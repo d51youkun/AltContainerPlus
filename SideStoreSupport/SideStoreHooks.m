@@ -369,6 +369,108 @@ static void SSSeedPairingFileSync(void) {
     }
 }
 
+// AltContainerPlus: hooks for the embedded StikDebug. StikDebug is
+// framework-ized and run in-process with dontSign (the same principle
+// as the builtin store), so it must not load TweakLoader — the two
+// things it still needs are emulated here instead:
+//  - its app group containers (group.com.stik.sj is used for the icon
+//    cache and shared defaults; without a container the features
+//    silently degrade), mapped to a folder inside its own HOME, the
+//    same emulation the store gets above;
+//  - a way back to the container UI: a small floating escape button
+//    that terminates the process, like the store's escape button.
+@interface SDKEscapeButtonTarget : NSObject
+@end
+
+@implementation SDKEscapeButtonTarget
+
++ (instancetype)shared {
+    static SDKEscapeButtonTarget *shared = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        shared = [SDKEscapeButtonTarget new];
+    });
+    return shared;
+}
+
+- (void)sdk_escapeButtonTapped:(id)sender {
+    exit(0);
+}
+
+@end
+
+@implementation NSFileManager(StikDebugHooks)
+
+- (nullable NSURL *)sdk_containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier {
+    if ([groupIdentifier isEqualToString:@"group.com.stik.sj"] || [groupIdentifier isEqualToString:@"group.com.stik.stikdebug"]) {
+        NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"AppGroup/%@", groupIdentifier]];
+        [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        return [NSURL fileURLWithPath:dir isDirectory:YES];
+    }
+    if ([groupIdentifier isEqualToString:[NSClassFromString(@"LCSharedUtils") appGroupID]] && NSUserDefaults.lcAppGroupPath.length > 0) {
+        return [NSURL fileURLWithPath:NSUserDefaults.lcAppGroupPath isDirectory:YES];
+    }
+    return [self sdk_containerURLForSecurityApplicationGroupIdentifier:groupIdentifier];
+}
+
+@end
+
+static NSMutableDictionary<NSString *, UIButton *> *SDKEscapeButtons;
+static id SDKEscapeSceneObserver;
+
+static void SDKInstallEscapeButton(UIWindowScene *windowScene) {
+    NSString *identifier = windowScene.session.persistentIdentifier;
+    if (identifier.length == 0 || SDKEscapeButtons[identifier] != nil) {
+        return;
+    }
+    UIWindow *keyWindow = nil;
+    for (UIWindow *window in windowScene.windows) {
+        if (window.isKeyWindow) {
+            keyWindow = window;
+            break;
+        }
+    }
+    if (!keyWindow) {
+        keyWindow = windowScene.windows.firstObject;
+    }
+    if (!keyWindow) {
+        return;
+    }
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    button.backgroundColor = [UIColor colorWithWhite:0 alpha:0.45];
+    button.tintColor = UIColor.whiteColor;
+    button.layer.cornerRadius = 16;
+    [button setImage:[UIImage systemImageNamed:@"escape"] forState:UIControlStateNormal];
+    [button addTarget:SDKEscapeButtonTarget.shared action:@selector(sdk_escapeButtonTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [keyWindow addSubview:button];
+    [NSLayoutConstraint activateConstraints:@[
+        [button.widthAnchor constraintEqualToConstant:32],
+        [button.heightAnchor constraintEqualToConstant:32],
+        [button.leadingAnchor constraintEqualToAnchor:keyWindow.safeAreaLayoutGuide.leadingAnchor constant:10],
+        [button.topAnchor constraintEqualToAnchor:keyWindow.safeAreaLayoutGuide.topAnchor constant:54],
+    ]];
+    SDKEscapeButtons[identifier] = button;
+}
+
+void installStikDebugHooks(void) {
+    swizzle(NSFileManager.class, @selector(containerURLForSecurityApplicationGroupIdentifier:), @selector(sdk_containerURLForSecurityApplicationGroupIdentifier:));
+
+    if (!NSUserDefaults.isLiveProcess) {
+        SDKEscapeButtons = [NSMutableDictionary dictionary];
+        SDKEscapeSceneObserver =
+        [NSNotificationCenter.defaultCenter addObserverForName:UISceneDidActivateNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(NSNotification *notification) {
+            UIScene *scene = notification.object;
+            if ([scene isKindOfClass:UIWindowScene.class]) {
+                SDKInstallEscapeButton((UIWindowScene *)scene);
+            }
+        }];
+    }
+}
+
 void installSideStoreHooks(void) {
 
     SSSeedPairingFileSync();

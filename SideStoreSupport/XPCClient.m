@@ -19,6 +19,7 @@
 
 static LiveProcessSideStoreHandler* handler = nil;
 void installSideStoreHooks(void);
+void installStikDebugHooks(void);
 
 @implementation SideStoreClient
 
@@ -33,6 +34,12 @@ void installSideStoreHooks(void);
 }
 
 + (void)load {
+    // AltContainerPlus: the embedded StikDebug gets its own, much
+    // smaller hook set (app-group emulation + escape button).
+    if(NSUserDefaults.isStikDebug) {
+        installStikDebugHooks();
+        return;
+    }
     if(!NSUserDefaults.isSideStore) return;
     
     installSideStoreHooks();

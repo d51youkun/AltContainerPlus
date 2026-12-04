@@ -429,6 +429,9 @@ struct LCDataManagementView : View {
         if UserDefaults.sideStoreExist() {
             allApps.append(LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared))
         }
+        if UserDefaults.stikDebugExist() {
+            allApps.append(LCAppModel(appInfo: BuiltInStikDebugAppInfo.shared))
+        }
 
         var cleanedCount = 0
 

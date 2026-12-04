@@ -98,6 +98,25 @@ cp -r ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Metadata.app
 sed -i '' 's/8AltStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
 sed -i '' 's/8AltStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata
 
+# StikDebug (embedded with the same principle as the builtin store:
+# framework-ized and run in-process with dontSign, instead of being
+# provisioned as a signed guest app on first launch. The Lite build
+# keeps the guest provisioning from BundledApps; the full build does
+# not need the bundled IPA anymore, so drop it to save space.)
+mkdir -p tmp/stik
+cp ./Payload/LiveContainer.app/BundledApps/StikDebug.ipa tmp/stik/StikDebug.ipa
+rm -f ./Payload/LiveContainer.app/BundledApps/StikDebug.ipa
+cd tmp/stik
+unzip -q StikDebug.ipa
+cd ../..
+mv ./tmp/stik/Payload/StikDebug.app ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework
+./dylibify ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug.dylib
+rm ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug
+mv ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug.dylib ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug
+ldid -S"" ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/StikDebug
+cp ./.github/sidelc/LCAppInfo-StikDebug.plist ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework/LCAppInfo.plist
+rm -rf ./tmp/stik
+
 # AltWidgetExtension
 mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/PlugIns/AltWidgetExtension.appex ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.kdt.livecontainer.LiveWidget"  ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
