@@ -1,6 +1,6 @@
-# AltContainer 統合ストアアプリ（StoreApp）
+# StickContainer 統合ストアアプリ（StoreApp）
 
-AltContainer 8.1.0 の内蔵アプリ。StikStore を参考に、AltStore と
+StickContainer 8.2.0 の内蔵アプリ。StikStore を参考に、AltStore と
 StikDebug の公開資産から自前で構築した統合アプリで、1つで
 「ストア（署名・インストール・リフレッシュ）」と「JIT 有効化」を担う。
 

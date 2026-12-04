@@ -17,7 +17,7 @@ enum PairingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notFound:
-            return "ペアリングファイルが見つかりません。AltContainerの設定で取り込むか、このアプリの設定から読み込んでください。"
+            return "ペアリングファイルが見つかりません。StickContainerの設定で取り込むか、このアプリの設定から読み込んでください。"
         case .invalidFile:
             return "ペアリングファイルとして認識できませんでした。"
         }

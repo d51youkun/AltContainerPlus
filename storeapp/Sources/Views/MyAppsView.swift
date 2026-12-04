@@ -1,0 +1,297 @@
+//
+//  MyAppsView.swift
+//  StickContainer (integrated store) — StikStore "My Apps" port
+//
+//  REPLACES InstalledView.swift + JITView.swift (8.2.0). Installed
+//  apps come from installation_proxy; apps this store manages are
+//  grouped by signing method (Apple ID / imported certificate) and
+//  carry the green expiry pill, exactly like the StikStore shot.
+//  Refresh, uninstall and JIT all live on the rows now.
+//
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct MyAppsView: View {
+    @EnvironmentObject private var coordinator: InstallCoordinator
+    @EnvironmentObject private var accountStore: AccountStore
+    @EnvironmentObject private var importedStore: ImportedCertificateStore
+
+    @State private var apps: [DeviceLink.InstalledAppInfo] = []
+    @State private var isLoading = false
+    @State private var errorText: String?
+    @State private var searchText = ""
+    @State private var confirmUninstall: DeviceLink.InstalledAppInfo?
+    @State private var importingIPA = false
+    @State private var jitLog: [String] = []
+    @State private var jitBusyBundleID: String?
+
+    private var records: [String: RefreshRegistry.Record] {
+        Dictionary(uniqueKeysWithValues: RefreshRegistry.records().map { ($0.bundleID, $0) })
+    }
+
+    private func filtered(_ list: [DeviceLink.InstalledAppInfo]) -> [DeviceLink.InstalledAppInfo] {
+        guard !searchText.isEmpty else { return list }
+        return list.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText) ||
+            $0.bundleID.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var appleIDApps: [DeviceLink.InstalledAppInfo] {
+        filtered(apps.filter { records[$0.bundleID]?.method == SigningMethod.appleID.rawValue })
+    }
+
+    private var certificateApps: [DeviceLink.InstalledAppInfo] {
+        filtered(apps.filter { records[$0.bundleID]?.method == SigningMethod.importedCertificate.rawValue })
+    }
+
+    private var otherApps: [DeviceLink.InstalledAppInfo] {
+        filtered(apps.filter { records[$0.bundleID] == nil })
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    StatusHeaderView(
+                        title: "マイアプリ",
+                        leftPillText: headerPillText,
+                        leftPillIsWarning: (ExpiryCalculator.nearestDaysRemaining(importedStore: importedStore) ?? 99) <= 2
+                    )
+
+                    StikSearchField(text: $searchText, prompt: "検索")
+
+                    if let errorText {
+                        Text(errorText)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                    }
+
+                    appSection(title: "Apple IDで署名", apps: appleIDApps)
+                    appSection(title: "証明書で署名", apps: certificateApps)
+                    appSection(title: "その他のアプリ", apps: otherApps)
+
+                    if apps.isEmpty && !isLoading {
+                        Text("デバイス上のアプリを取得できていません。VPN（LocalDevVPN等）とペアリングを確認してください。")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    if !jitLog.isEmpty {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("JITログ")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                            StikCard {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    ForEach(Array(jitLog.enumerated()), id: \.offset) { _, line in
+                                        Text(line)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(14)
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+                .frame(maxWidth: 780)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color.stikBackground)
+            .refreshable { load() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { load() } label: {
+                        if isLoading { ProgressView() } else { Image(systemName: "arrow.clockwise") }
+                    }
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                FloatingPlusButton { importingIPA = true }
+                    .padding(.trailing, 22)
+                    .padding(.bottom, 100)
+            }
+            .task {
+                if apps.isEmpty { load() }
+            }
+            .fileImporter(isPresented: $importingIPA, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
+                if case .success(let url) = result {
+                    coordinator.prepareFromLocalIPA(url)
+                }
+            }
+            .sheet(isPresented: $coordinator.showDetail) {
+                AppDetailView()
+            }
+            .confirmationDialog(
+                "アンインストールしますか？",
+                isPresented: Binding(get: { confirmUninstall != nil }, set: { if !$0 { confirmUninstall = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("アンインストール", role: .destructive) {
+                    if let app = confirmUninstall { uninstall(app) }
+                    confirmUninstall = nil
+                }
+                Button("キャンセル", role: .cancel) { confirmUninstall = nil }
+            } message: {
+                Text(confirmUninstall?.name ?? "")
+            }
+        }
+    }
+
+    private var headerPillText: String? {
+        if let days = ExpiryCalculator.nearestDaysRemaining(importedStore: importedStore) {
+            return days > 0 ? "あと\(days)日" : "期限切れあり"
+        }
+        return accountStore.isSignedIn ? "サインイン中" : "未サインイン"
+    }
+
+    // MARK: Sections
+
+    @ViewBuilder
+    private func appSection(title: String, apps sectionApps: [DeviceLink.InstalledAppInfo]) -> some View {
+        if !sectionApps.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(sectionApps.count)個のアプリ")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 6)
+
+                StikCard {
+                    VStack(spacing: 0) {
+                        ForEach(Array(sectionApps.enumerated()), id: \.element.id) { index, app in
+                            if index > 0 {
+                                Divider().padding(.leading, 76)
+                            }
+                            appRow(app)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func appRow(_ app: DeviceLink.InstalledAppInfo) -> some View {
+        let record = records[app.bundleID]
+        return HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 12)
+                .fill(SettingsStore.accentColor.opacity(0.15))
+                .frame(width: 52, height: 52)
+                .overlay {
+                    Text(String(app.name.prefix(1)))
+                        .font(.title3.weight(.bold))
+                        .foregroundStyle(SettingsStore.accentColor)
+                }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(app.name)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                Text(app.version.isEmpty ? app.bundleID : "v\(app.version)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+            Spacer()
+            if jitBusyBundleID == app.bundleID {
+                ProgressView()
+            } else {
+                Button {
+                    enableJIT(for: app)
+                } label: {
+                    Image(systemName: "bolt.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(.orange)
+                        .frame(width: 34, height: 34)
+                        .background(Color.orange.opacity(0.13), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("JITを有効化")
+            }
+            if let record, let days = ExpiryCalculator.daysRemaining(for: record, importedStore: importedStore) {
+                ExpiryPill(daysRemaining: days)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .contextMenu {
+            if let record {
+                Button {
+                    coordinator.refresh(record: record, accountStore: accountStore, importedStore: importedStore)
+                } label: {
+                    Label("更新（リフレッシュ）", systemImage: "arrow.clockwise")
+                }
+                .disabled(coordinator.isWorking)
+            }
+            Button(role: .destructive) {
+                confirmUninstall = app
+            } label: {
+                Label("アンインストール", systemImage: "trash")
+            }
+        }
+    }
+
+    // MARK: Actions (logic carried over from InstalledView / JITView)
+
+    private func load() {
+        isLoading = true
+        errorText = nil
+        Task.detached(priority: .userInitiated) {
+            do {
+                let fetched = try DeviceLink.shared.installedApps()
+                await MainActor.run {
+                    apps = fetched
+                    isLoading = false
+                }
+            } catch {
+                await MainActor.run {
+                    errorText = error.localizedDescription
+                    isLoading = false
+                }
+            }
+        }
+    }
+
+    private func uninstall(_ app: DeviceLink.InstalledAppInfo) {
+        Task.detached(priority: .userInitiated) {
+            do {
+                try DeviceLink.shared.uninstall(bundleID: app.bundleID)
+                await MainActor.run {
+                    RefreshRegistry.remove(bundleID: app.bundleID)
+                    load()
+                }
+            } catch {
+                await MainActor.run { errorText = error.localizedDescription }
+            }
+        }
+    }
+
+    private func enableJIT(for app: DeviceLink.InstalledAppInfo) {
+        jitBusyBundleID = app.bundleID
+        errorText = nil
+        jitLog = ["\(app.name) のJITを有効化しています…"]
+        Task.detached(priority: .userInitiated) {
+            do {
+                try DeviceLink.shared.enableJIT(bundleID: app.bundleID) { line in
+                    Task { @MainActor in jitLog.append(line) }
+                }
+                await MainActor.run { jitBusyBundleID = nil }
+            } catch {
+                await MainActor.run {
+                    errorText = error.localizedDescription
+                    jitBusyBundleID = nil
+                }
+            }
+        }
+    }
+}

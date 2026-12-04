@@ -1,7 +1,7 @@
 #!/bin/bash
-# AltContainerPlus 8.1.0 (rebuild) packaging.
+# AltContainerPlus 8.2.0 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "AltContainer", version 8.1.0
+#   - host rebranded to "StickContainer", version 8.2.0
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -10,7 +10,7 @@
 #   - full package additionally embeds StikDebug (pinned 3.2.2)
 #
 # Usage: build_package.sh <archive.xcarchive> <packaging dir> <StoreApp.app> <output dir>
-# Produces: AltContainer-Lite.ipa (host + integrated store), AltContainer.ipa (+ StikDebug)
+# Produces: StickContainer-Lite.ipa (host + integrated store), StickContainer.ipa (+ StikDebug)
 set -x
 
 ARCHIVE="$1"
@@ -35,9 +35,9 @@ INFO_PLIST=Payload/LiveContainer.app/Info.plist
 PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
-$PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 8.1.0" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 8.1.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 8.2.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 8.2.0" "$INFO_PLIST"
 
 # Remove the SideStore support framework shipped in the archive: the
 # SideStore-based store is gone in 8.1.0 and nothing may load it.
@@ -54,7 +54,7 @@ ldid -S"" ./$FW/StoreApp
 cp "$PACKAGING_DIR/LCAppInfo-Store.plist" ./$FW/LCAppInfo.plist
 
 # package Lite (host + integrated store)
-zip -qry "$OUT_DIR/AltContainer-Lite.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
+zip -qry "$OUT_DIR/StickContainer-Lite.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 # Full package: add embedded StikDebug (pinned 3.2.2)
 wget -q https://github.com/StikDebug/StikDebug/releases/download/3.2.2/StikDebug-3.2.2.ipa -O StikDebug.ipa
@@ -68,6 +68,6 @@ mv ./$SFW/StikDebug.dylib ./$SFW/StikDebug
 ldid -S"" ./$SFW/StikDebug
 cp "$PACKAGING_DIR/LCAppInfo-StikDebug.plist" ./$SFW/LCAppInfo.plist
 
-zip -qry "$OUT_DIR/AltContainer.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
+zip -qry "$OUT_DIR/StickContainer.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 ls -la "$OUT_DIR"

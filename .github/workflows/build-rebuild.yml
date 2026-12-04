@@ -1,11 +1,11 @@
-name: Build Rebuild (8.1.0)
+name: Build Rebuild (8.2.0)
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build AltContainer 8.1.0 (rebuild)
+    name: Build StickContainer 8.2.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -81,19 +81,19 @@ jobs:
       - name: Package IPAs
         run: |
           bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$STORE_APP_PATH" "$PWD/out"
-      - name: Upload AltContainer.ipa
+      - name: Upload StickContainer.ipa
         uses: actions/upload-artifact@v7
         with:
-          name: AltContainer.ipa
-          path: out/AltContainer.ipa
-      - name: Upload AltContainer-Lite.ipa
+          name: StickContainer.ipa
+          path: out/StickContainer.ipa
+      - name: Upload StickContainer-Lite.ipa
         uses: actions/upload-artifact@v7
         with:
-          name: AltContainer-Lite.ipa
-          path: out/AltContainer-Lite.ipa
+          name: StickContainer-Lite.ipa
+          path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-8.1.0
+    name: Release rebuild-8.2.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -101,23 +101,23 @@ jobs:
     steps:
       - name: Checkout rebuild branch
         uses: actions/checkout@v6
-      - name: Download AltContainer.ipa
+      - name: Download StickContainer.ipa
         uses: actions/download-artifact@v8
         with:
-          name: AltContainer.ipa
-      - name: Download AltContainer-Lite.ipa
+          name: StickContainer.ipa
+      - name: Download StickContainer-Lite.ipa
         uses: actions/download-artifact@v8
         with:
-          name: AltContainer-Lite.ipa
-      - name: Publish prerelease rebuild-8.1.0
+          name: StickContainer-Lite.ipa
+      - name: Publish prerelease rebuild-8.2.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-8.1.0
-          name: AltContainer 8.1.0 (rebuild preview)
+          tag_name: rebuild-8.2.0
+          name: StickContainer 8.2.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/8.1.0.txt
+          body_path: release_notes/8.2.0.txt
           files: |
-            AltContainer.ipa
-            AltContainer-Lite.ipa
+            StickContainer.ipa
+            StickContainer-Lite.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

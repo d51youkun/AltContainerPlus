@@ -1,6 +1,6 @@
 //
 //  SettingsView.swift
-//  AltContainer integrated store
+//  StickContainer integrated store
 //
 //  All settings in Japanese: Apple ID account, pairing file,
 //  certificate import, anisette server, device target, theme
@@ -37,7 +37,15 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            VStack(spacing: 0) {
+                StatusHeaderView(
+                    title: "設定",
+                    leftPillText: accountStore.isSignedIn ? "サインイン中" : "未サインイン"
+                )
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+
+                Form {
                 // MARK: Account
                 Section {
                     if accountStore.isSignedIn {
@@ -111,7 +119,7 @@ struct SettingsView: View {
                 } header: {
                     Text("ペアリング")
                 } footer: {
-                    Text("通常はAltContainer本体が保持するペアリングファイルが自動で共有されます。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                    Text("通常はStickContainer本体が保持するペアリングファイルが自動で共有されます。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
                 }
 
                 // MARK: Device target
@@ -263,7 +271,7 @@ struct SettingsView: View {
                 } header: {
                     Text("ソース")
                 } footer: {
-                    Text("ソースの追加はストアタブの＋からもできます。")
+                    Text("ソースの追加は「見つける」タブの＋からもできます。")
                 }
 
                 // MARK: About
@@ -271,21 +279,23 @@ struct SettingsView: View {
                     HStack {
                         Text("名前")
                         Spacer()
-                        Text("AltContainer（統合ストア）")
+                        Text("StickContainer")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（AltContainer 8.1.0）")
+                        Text("1.0.0（StickContainer 8.2.0）")
                             .foregroundStyle(.secondary)
                     }
-                    Text("署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
+                    Text("StickContainerは、署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
+                }
+                .scrollContentBackground(.hidden)
             }
-            .navigationTitle("設定")
+            .background(Color.stikBackground)
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, UTType(filenameExtension: "mobiledevicepairing") ?? .data]) { result in
                 switch result {
                 case .success(let url):

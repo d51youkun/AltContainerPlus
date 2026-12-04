@@ -1,6 +1,6 @@
 //
 //  AltContainerStoreApp.swift
-//  AltContainer integrated store (rebuild 8.1.0)
+//  StickContainer integrated store (rebuild 8.2.0)
 //
 //  One built-in app that covers both roles the rebuild requires:
 //  the store (Apple ID / certificate-import signing, AltStore-format
@@ -76,29 +76,6 @@ struct AltContainerStoreApp: App {
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                         }
                     }
-                }
-        }
-    }
-}
-
-struct RootView: View {
-    var body: some View {
-        TabView {
-            StoreView()
-                .tabItem {
-                    Label("ストア", systemImage: "storefront")
-                }
-            InstalledView()
-                .tabItem {
-                    Label("インストール済み", systemImage: "square.grid.2x2")
-                }
-            JITView()
-                .tabItem {
-                    Label("JIT", systemImage: "bolt")
-                }
-            SettingsView()
-                .tabItem {
-                    Label("設定", systemImage: "gearshape")
                 }
         }
     }

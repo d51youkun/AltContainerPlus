@@ -1,0 +1,26 @@
+StickContainer 8.2.0（全面リビルド版・フェーズ3プレビュー）
+
+8.1.0の統合アプリに、StikStoreのUIをiPad向けに移植し、名前を「StickContainer」に改名しました。
+- アプリ名を変更：ホスト・内蔵統合アプリとも表示名は「StickContainer」（バンドルID・データ保存先は不変なので、8.1.0のデータはそのまま引き継がれます）
+- 内蔵アプリのUIをStikStore風に刷新：下部に浮いたピル型タブバー（マイアプリ／見つける／設定）、上部のステータスピル（残り日数・接続状態）、大きなタイトルと検索バー
+- マイアプリ：署名方式ごとのセクション分け、各アプリに有効期限ピル（あと◯日）を表示。更新（リフレッシュ）・アンインストール・JIT有効化は各アプリの操作から実行できます（JIT専用タブは廃止し、マイアプリに統合）
+- 見つける：ニュースカード＋ソースのアプリ一覧。iPadでは2〜3列のカードグリッド表示、GETボタンで入手。右下の＋ボタンからIPAファイルの取り込みも可能
+- 設定：ステータスヘッダを追加し、従来の全項目（Apple ID／ペアリング／デバイス接続／証明書インポート／anisette／テーマ／ソース）をそのまま収録
+- アイコンを新規作成（StikDebug／StikStore参考：青グラデーション＋白い買い物袋と棒）
+- 機能は8.1.0から不変：AltStore方式ログイン（リモートanisette）、Apple ID署名、証明書インポート署名、AltStore形式ソース、インストール/リフレッシュ、JIT有効化。SideStoreは含まれていません
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+
+このプレビューのIPA直接リンク:
+https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-8.2.0/StickContainer.ipa
+（StikDebugなしの軽量版: StickContainer-Lite.ipa）
+
+実機で試してほしいこと:
+1. アプリ一覧左上のストアアイコンから「StickContainer」を開く（新しいUIになっているか）
+2. 設定タブでApple IDにサインイン（2ファクタ認証コードの入力欄が出ます）
+3. 見つけるタブでアプリを「入手」→情報画面で「インストール」
+4. マイアプリで各アプリの期限ピル表示と、アプリの操作からJIT有効化
+うまくいかない場合は、設定タブのanisetteサーバーを「自動選択に戻す」か別のサーバー指定を試してください。
+
+注意: これはリビルドのフェーズ3プレビューです。現行の安定版は nightly（7.10.0）のままです。
