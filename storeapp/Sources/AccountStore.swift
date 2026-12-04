@@ -113,7 +113,7 @@ enum AltAPI {
 
     static func updateAppID(_ appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTAppID {
         try await withCheckedThrowingContinuation { continuation in
-            ALTAppleAPI.shared.updateAppID(appID, team: team, session: session) { updated, error in
+            ALTAppleAPI.shared.update(appID, team: team, session: session) { updated, error in
                 if let updated {
                     continuation.resume(returning: updated)
                 } else {
@@ -161,7 +161,7 @@ enum AltAPI {
 
     static func assignAppID(_ appID: ALTAppID, toGroups groups: [ALTAppGroup], team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            ALTAppleAPI.shared.assignAppID(appID, toGroups: groups, team: team, session: session) { _, error in
+            ALTAppleAPI.shared.assign(appID, to: groups, team: team, session: session) { _, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {

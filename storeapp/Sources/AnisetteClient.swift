@@ -194,8 +194,8 @@ final class AnisetteClient {
             deviceSerialNumber: "C02LKHBBFD57",
             deviceDescription: deviceDescription,
             date: Date(),
-            locale: Locale.current as NSLocale,
-            timeZone: TimeZone.current as NSTimeZone
+            locale: Locale.current,
+            timeZone: TimeZone.current
         )
     }
 

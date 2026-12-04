@@ -64,7 +64,7 @@ final class ImportedCertificateStore: ObservableObject {
     }
 
     /// The (certificate, profile) pair for signing, if imported.
-    func signingPair() -> (certificate: ALTCertificate, profile: ALTProvisioningProfile)? {
+    nonisolated func signingPair() -> (certificate: ALTCertificate, profile: ALTProvisioningProfile)? {
         guard let p12 = Keychain.data(forKey: Keys.p12),
               let password = Keychain.string(forKey: Keys.p12Password),
               let certificate = ALTCertificate(p12Data: p12, password: password),

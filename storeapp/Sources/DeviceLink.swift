@@ -355,7 +355,7 @@ final class DeviceLink {
 
             var fileHandle: OpaquePointer?
             try Self.check(
-                remotePath.withCString { afc_file_open(afc, $0, AfcFopenMode.AfcWr, &fileHandle) },
+                remotePath.withCString { afc_file_open(afc, $0, AfcFopenMode(rawValue: 4), &fileHandle) },
                 "ステージングファイルの作成に失敗しました"
             )
             guard let fileHandle else { throw DeviceError.notConnected }
