@@ -12,17 +12,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.6/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.7/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66386665,
+      "size": 66386662,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.6",
-      "versionDate": "2026-12-03T22:31:47Z",
+      "version": "7.5.7",
+      "versionDate": "2026-12-04T06:04:02Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.5.7",
+          "date": "2026-12-04T06:04:02Z",
+          "localizedDescription": "AltContainerPlus 7.5.7\nターミナルインストール（install.sh）を v3 に改訂し、AppleJr（E-Sign）の方式に揃えて分かりやすくしました。\n・進め方を1本道に統一しました：準備 → ペアリング → ダウンロード → インストール案内の4ステップを、短い案内だけで進めます。分岐や専門用語は表に出しません。\n・初回実行時に短いコマンドを登録します。次回からは a-Shell で「altcontainer」と打つだけで実行できます。\n・ペアリングは設定→プライバシーとセキュリティ→デベロッパモードの「Pair with AltContainer」から行います。ペアリングコードを大きく表示し、完了を自動で検知して次へ進みます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.7/AltContainer.ipa",
+          "size": 66386662,
+          "buildVersion": "7.5.7"
+        },
         {
           "version": "7.5.6",
           "date": "2026-12-03T22:31:47Z",
@@ -94,14 +102,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66381213,
           "buildVersion": "7.3.0"
-        },
-        {
-          "version": "7.2.2",
-          "date": "2026-12-03T09:43:41Z",
-          "localizedDescription": "AltContainerPlus 7.2.2\n・内蔵ストアの「リモートAltServer」セットアップで、設定アプリのデベロッパモードに「Pair with AltStore」が出てこない問題への対策：ペアリングの待ち受けを維持する継続バックグラウンドタスクの識別子がホスト側に未登録で、待ち受け開始自体が失敗していた可能性が高いため、ホストに識別子（com.rileytestut.AltStore.* など）を登録した",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66377797,
-          "buildVersion": "7.2.2"
         }
       ],
       "appPermissions": {
