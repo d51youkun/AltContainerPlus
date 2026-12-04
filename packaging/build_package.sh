@@ -77,8 +77,8 @@ ldid -S"" ./$FW/SideStore
 cp "$PACKAGING_DIR/LCAppInfo-SideStore.plist" ./$FW/LCAppInfo.plist
 
 # rebrand the built-in store to "AltContainer" and inject Japanese resources
-$PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" ./$FW/Info.plist
-$PLISTBUDDY -c "Set :CFBundleName AltContainer" ./$FW/Info.plist || true
+$PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" ./$FW/Info.plist || $PLISTBUDDY -c "Add :CFBundleDisplayName string AltContainer" ./$FW/Info.plist
+$PLISTBUDDY -c "Set :CFBundleName AltContainer" ./$FW/Info.plist || $PLISTBUDDY -c "Add :CFBundleName string AltContainer" ./$FW/Info.plist || true
 mkdir -p ./$FW/ja.lproj
 cp "$STORE_JA_DIR/Localizable.strings" ./$FW/ja.lproj/Localizable.strings
 
