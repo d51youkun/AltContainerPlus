@@ -80,71 +80,22 @@ jobs:
           path: altstore-ja
           submodules: recursive
 
-      - name: Get AltStore source revision
-        id: altstore_rev
-        run: echo "sha=$(git -C altstore-ja rev-parse HEAD)" >> $GITHUB_OUTPUT
-
-      # The builtin store only changes when classic-ja changes, so reuse
-      # the previously built IPA verbatim in that case instead of
-      # rebuilding AltStore from source every run (~9 minutes saved).
-      - name: Restore built AltStore IPA
-        id: altstore_ipa_cache
+      # The builtin store is the official AltStore 2.3.3 IPA (pinned),
+      # converted at packaging time by build_github.sh. The classic-ja
+      # checkout above is no longer built; it only supplies the ja.lproj
+      # resources that build_github.sh transplants into the store app.
+      - name: Restore official AltStore IPA
+        id: altstore_official_cache
         uses: actions/cache@v4
         with:
-          path: AltStoreFromSource.ipa
-          key: altstore-ipa-v1-${{ steps.altstore_rev.outputs.sha }}
+          path: AltStoreOfficial.ipa
+          key: altstore-official-2.3.3
 
-      # When the store did change, still build incrementally: restore
-      # the previous DerivedData so xcodebuild only recompiles what
-      # changed (patch-style) instead of starting from zero.
-      - name: Restore AltStore DerivedData
-        if: steps.altstore_ipa_cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: altstore-derived-data
-          key: altstore-dd-v1-${{ steps.altstore_rev.outputs.sha }}
-          restore-keys: |
-            altstore-dd-v1-
-
-      - name: Build AltStore IPA from source (classic-ja branch)
-        if: steps.altstore_ipa_cache.outputs.cache-hit != 'true'
+      - name: Download official AltStore 2.3.3 IPA
+        if: steps.altstore_official_cache.outputs.cache-hit != 'true'
         run: |
-          # Xcode 27 rejects deployment targets below 15.0 (e.g. Roxas is set
-          # to 12.0). Raise only the sub-15 targets in the checked-out sources;
-          # a blanket xcodebuild override would also lower targets that need
-          # to stay higher (AltStoreCore 16+, AltMarketplace 17.4+).
-          grep -rlE "IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\." altstore-ja --include=project.pbxproj --include=*.xcconfig | while read -r f; do
-            sed -i '' -E 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.[0-9]+/IPHONEOS_DEPLOYMENT_TARGET = 15.0/g' "$f"
-            echo "patched deployment target: $f"
-          done
-          # Xcode 27's linker rejects the prebuilt fat libcurl.a: its arm64
-          # slice starts at a 4-byte-aligned fat offset, so every member
-          # reads as "64-bit mach-o not 8-byte aligned" and is ignored,
-          # failing the link. Thin it to arm64 (the only arch built here);
-          # the thinned archive's members are properly aligned.
-          lipo altstore-ja/Dependencies/libcurl/libcurl.a -thin arm64 -output altstore-ja/Dependencies/libcurl/libcurl-arm64.a
-          mv altstore-ja/Dependencies/libcurl/libcurl-arm64.a altstore-ja/Dependencies/libcurl/libcurl.a
-          xcodebuild archive \
-            -workspace altstore-ja/AltStore.xcworkspace \
-            -scheme AltStore \
-            -sdk iphoneos \
-            -configuration Release \
-            -archivePath "$PWD/altstore-build/AltStore.xcarchive" \
-            -derivedDataPath "$PWD/altstore-derived-data" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            2>&1 | tee /tmp/altstore-build.log | tail -30
-          test -d "altstore-build/AltStore.xcarchive/Products/Applications/AltStore.app"
-          mkdir -p altstore-payload/Payload
-          cp -R "altstore-build/AltStore.xcarchive/Products/Applications/AltStore.app" altstore-payload/Payload/
-          (cd altstore-payload && zip -qry ../AltStoreFromSource.ipa Payload)
-          ls -la AltStoreFromSource.ipa
-
-      - name: Upload AltStore build log on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: altstore-build-log
-          path: /tmp/altstore-build.log
+          curl -fL -o AltStoreOfficial.ipa https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa
+          ls -la AltStoreOfficial.ipa
 
       - name: Create IPA
         run: |

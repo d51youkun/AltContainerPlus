@@ -1,0 +1,10 @@
+内蔵ストアを公式 AltStore 2.3.3 に切り替えました。
+・これまでの内蔵ストアはソースビルド版（2.3.1ベース）でしたが、公式の最新 2.3.3 をビルド時に組み込む方式に変更しました。
+・日本語表示はそのまま使えます（日本語リソースはビルド時に移植しています）。iPadレイアウトにも対応しています。
+・サインイン状態・ペアリング・データはこれまで通り引き継がれます。
+・端末上でAltStoreのIPAを取り込んで内蔵ストアを差し替える機能も引き続き使えます。
+
+インストール方法（ターミナル／a-Shell）
+・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：
+  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。

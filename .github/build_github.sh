@@ -61,25 +61,15 @@ mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 /usr/libexec/PlistBuddy -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" ./Payload/LiveContainer.app/Settings.bundle/Root.plist
 
-# download AltStore (latest from the official AltStore source; pinned fallback)
+# AltStore: the official 2.3.3 IPA, pinned (downloaded and cached by the
+# workflow; fetched directly here when this script runs outside CI).
 cd tmp
-ALTSTORE_URL=$(python3 -c "
-import json, urllib.request
-fallback = 'https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa'
-try:
-    req = urllib.request.Request('https://apps.altstore.io/', headers={'User-Agent': 'AltContainerPlus-CI'})
-    d = json.load(urllib.request.urlopen(req, timeout=30))
-    app = next(a for a in d['apps'] if a['bundleIdentifier'] == 'com.rileytestut.AltStore')
-    print(app['versions'][0]['downloadURL'])
-except Exception:
-    print(fallback)
-")
-if [ -f ../AltStoreFromSource.ipa ]; then
-  echo "AltStore IPA: built from source (d51youkun/AltStore ja branch)"
-  cp ../AltStoreFromSource.ipa AltStore.ipa
+if [ -f ../AltStoreOfficial.ipa ]; then
+  echo "AltStore IPA: official 2.3.3 (cached download)"
+  cp ../AltStoreOfficial.ipa AltStore.ipa
 else
-  echo "AltStore IPA: $ALTSTORE_URL"
-  wget -O AltStore.ipa "$ALTSTORE_URL"
+  echo "AltStore IPA: official 2.3.3 (direct download)"
+  wget -O AltStore.ipa "https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa"
 fi
 unzip AltStore.ipa
 cd ..
@@ -92,6 +82,14 @@ rm ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
 mv ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore.dylib ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
 ldid -S"" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/AltStore
 cp ./.github/sidelc/LCAppInfo.plist ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/
+
+# The official IPA is iPhone-only and ships no Japanese resources:
+# widen it to iPad and transplant the ja.lproj folders from the
+# classic-ja tree (the same two locations the on-device store
+# replacement transplants when a user installs an official IPA).
+/usr/libexec/PlistBuddy -c "Add :UIDeviceFamily:1 integer 2" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist
+cp -R ./altstore-ja/AltStore/ja.lproj ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/ja.lproj
+cp -R ./altstore-ja/AltStoreCore/ja.lproj ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Frameworks/AltStoreCore.framework/ja.lproj
 
 # copy intents
 cp ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Intents.intentdefinition ./Payload/LiveContainer.app/
