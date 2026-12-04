@@ -1,0 +1,17 @@
+AltContainer 8.0.0（全面リビルド版・プレビュー）
+
+土台から作り直した新しいAltContainerです。
+- コンテナ基盤は上流LiveContainer 3.8.0のクリーンコード
+- 内蔵ストアはSideStoreベースの自前ストア「AltContainer」（日本語化・表示名AltContainer）。Apple IDサインイン、署名、リフレッシュ、IPAインストール、ソース対応を内蔵ストアで完結
+- StikDebugを内蔵（JIT有効化）
+- ペアリングファイルはホストが保持し、内蔵ストアとStikDebugへ自動で共有（設定タブからアップロード、LL Pairのファイル取り込み対応）
+- UIは日本語、アクセントカラーは青がデフォルト
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+
+このプレビューのIPA直接リンク:
+https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-8.0.0/AltContainer.ipa
+（内蔵ストアのみの軽量版: AltContainer-Lite.ipa）
+
+注意: これはリビルドのフェーズ1プレビューです。現行の安定版は nightly（7.10.0）のままです。内蔵ストアからの本体リフレッシュなどは実機確認後に正式版へ切り替えます。
