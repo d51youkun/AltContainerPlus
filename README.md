@@ -155,3 +155,10 @@ IPA 内の `.app` の Info.plist（`CFBundleIcons`）と Assets.car からアイ
 
 **20. 将来の拡張性**
 脱獄なしで実現できるもの：コンテナ内ツール類（ファイル探索、IPA 解析、deb 注入の強化）、ペアリングと JIT の自動化の深化、内蔵ストア差し替えのような端末上変換、マルチウィンドウの改善など。iOS の制限で難しいもの：ゲストへのプッシュ通知、ゲストのアプリ拡張の登録、システム全体へのフック、常駐デーモン、JIT なしでの未署名コード実行など、サンドボックスとコード署名の根幹に触れる機能です。
+
+## 8.0.0 リビルド（rebuildブランチ）
+
+8.0.0は全面リビルド版です。土台は上流LiveContainer 3.8.0のクリーンコードで、内蔵ストアはSideStoreベースの自前ストア「AltContainer」（日本語化）に置き換え、StikDebugを内蔵しています。ペアリングファイルはホストが保持し、内蔵ストアとStikDebugへ自動共有されます。プレビューは rebuild-8.0.0 リリースから入手できます。現行の安定版は nightly（7.10.0）のままです。
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
