@@ -1,6 +1,6 @@
 #!/bin/bash
 # AltContainerPlus 8.0.0 (rebuild) packaging.
-# Mirrors upstream LiveContainer 3.8.0 .github/build_github.sh, with:
+# Mirrors upstream LiveContainer nightly (f7965ef) .github/build_github.sh, with:
 #   - host rebranded to "AltContainer", version 8.0.0
 #   - built-in store rebranded to "AltContainer" + ja.lproj injected
 #   - full package additionally embeds StikDebug (pinned 3.2.2)
@@ -37,7 +37,7 @@ $PLISTBUDDY -c "Set :CFBundleVersion 8.0.0" "$INFO_PLIST"
 
 # temporarily move sidestore support framework to tmp
 mkdir tmp
-mv Payload/LiveContainer.app/Frameworks/SideStore.framework ./tmp
+mv Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework ./tmp
 
 # put sidestore related keys into Info.plist and settings bundle (upstream)
 $PLISTBUDDY -c 'Add :ALTAppGroups array' "$INFO_PLIST"
@@ -83,16 +83,17 @@ mkdir -p ./$FW/ja.lproj
 cp "$STORE_JA_DIR/Localizable.strings" ./$FW/ja.lproj/Localizable.strings
 
 # restore the sidestore support framework
-mv ./tmp/SideStore.framework Payload/LiveContainer.app/Frameworks
+mv ./tmp/SideStoreSupport.framework Payload/LiveContainer.app/Frameworks
 
 # copy intents
 cp ./$FW/Intents.intentdefinition ./Payload/LiveContainer.app/ || true
 cp ./$FW/ViewApp.intentdefinition ./Payload/LiveContainer.app/ || true
 cp -r ./$FW/Metadata.appintents ./Payload/LiveContainer.app/Metadata.appintents || true
+sed -i '' 's/9SideStore20RefreshAllAppsIntentV/16SideStoreSupport20RefreshAllAppsIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata || true
+sed -i '' 's/9SideStore26RefreshAllAppsWidgetIntentV/16SideStoreSupport26RefreshAllAppsWidgetIntentV/g' ./Payload/LiveContainer.app/Metadata.appintents/extract.actionsdata || true
 
 # AltWidgetExtension -> LiveWidgetExtension
 mv ./$FW/PlugIns/AltWidgetExtension.appex ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
-cp -r ./$FW/Frameworks ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
 $PLISTBUDDY -c "Set :CFBundleIdentifier com.kdt.livecontainer.LiveWidget" ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
 $PLISTBUDDY -c "Set :CFBundleExecutable LiveWidgetExtension" ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
 mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
