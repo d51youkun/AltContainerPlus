@@ -258,6 +258,7 @@ struct StikCard<Content: View>: View {
 
 // MARK: - Expiry calculation
 
+@MainActor
 enum ExpiryCalculator {
     /// Free Apple ID provisioning lasts 7 days from the last refresh.
     static func daysRemaining(for record: RefreshRegistry.Record,
