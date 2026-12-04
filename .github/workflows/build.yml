@@ -57,6 +57,21 @@ jobs:
           file_to_build=`echo $file_to_build | awk '{$1=$1;print}'`
           echo "file_to_build=$file_to_build" >> $GITHUB_OUTPUT
           
+      # AltContainerPlus 7.9.0: the prebuilt minimuxer links against
+      # the C libimobiledevice family, which is built from pinned
+      # sources by .github/build_deps.sh into Vendor/imobiledevice
+      # (cached). Must run before the Archive step.
+      - name: Restore imobiledevice dependencies
+        id: imobiledevice_cache
+        uses: actions/cache@v4
+        with:
+          path: Vendor/imobiledevice
+          key: imobiledevice-ios-v1
+
+      - name: Build imobiledevice dependencies
+        if: steps.imobiledevice_cache.outputs.cache-hit != 'true'
+        run: sh .github/build_deps.sh
+
       # AltContainerPlus 7.9.0: minimuxer (SideStore's prebuilt,
       # release tag "build" of SideStore/minimuxer) is linked into
       # LiveContainerSwiftUI for host self-updates. The xcframework is
