@@ -610,7 +610,7 @@ struct LCSelfUpdateView: View {
             for target in targets {
                 guard let appID = appIDs[target.relativePath] else { continue }
                 let _: Bool = try await awaitCall { completion in
-                    api.assignAppID(appID, toAppGroup: group, team: team) { success, error in
+                    api.assign(appID, to: group, team: team) { success, error in
                         completion(success ? true : nil, error)
                     }
                 }
