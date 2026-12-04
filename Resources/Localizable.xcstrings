@@ -33799,6 +33799,74 @@
           }
         }
       }
+    },
+    "lc.settings.uploadPairingFile": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload Pairing File"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイルをアップロード"
+          }
+        }
+      }
+    },
+    "lc.settings.uploadPairingFile.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a pairing file created by LL Pair or a similar tool to use it as the builtin store's Remote AltServer pairing file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "LL Pairなどで作ったペアリングファイルを選ぶと、内蔵ストアのリモートAltServer用ペアリングとして設定されます"
+          }
+        }
+      }
+    },
+    "lc.settings.uploadPairingFile.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing file set. The builtin store will use it for its Remote AltServer pairing."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイルを設定しました。内蔵ストアのリモートAltServer用ペアリングとして使われます"
+          }
+        }
+      }
+    },
+    "lc.settings.uploadPairingFile.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That file could not be read as a pairing file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイルとして読み取れませんでした"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

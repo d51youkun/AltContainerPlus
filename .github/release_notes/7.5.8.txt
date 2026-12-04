@@ -1,0 +1,9 @@
+LL Pair（App Storeの無料アプリ「LL Pair: 開発者モード」）に対応しました。
+・LL Pairでペアリングして書き出したペアリングファイルを、共有シートや「ファイル」アプリからAltContainerで開くだけで取り込めるようになりました。
+・取り込んだペアリングファイルはAltContainerが保持し、内蔵ストアとStikDebugで使い回します。1回のペアリングで両方使えます。
+・ペアリングファイルかどうかを中身で判定するので、関係ないplistを取り込むことはありません。
+
+インストール方法（ターミナル／a-Shell）
+・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：
+  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。

@@ -121,6 +121,68 @@ enum LCPairingFileSync {
         }
     }
 
+    /// Whether the file at `url` is a pairing record, in either the
+    /// RemotePairing format (LL Pair, idevice, pymobiledevice3) or the
+    /// classic lockdown format. Used to avoid importing arbitrary plists
+    /// that merely happen to be shared to AltContainer.
+    static func isPairingRecord(at url: URL) -> Bool {
+        guard let data = try? Data(contentsOf: url),
+              let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
+              let dict = plist as? [String: Any] else {
+            return false
+        }
+        // RemotePairing record: a 32-byte Ed25519 public/private key pair.
+        if let pub = dict["public_key"] as? Data, pub.count == 32,
+           let priv = dict["private_key"] as? Data, priv.count == 32 {
+            return true
+        }
+        // Classic lockdown pairing record.
+        if dict["HostPrivateKey"] is Data, dict["DeviceCertificate"] is Data {
+            return true
+        }
+        return false
+    }
+
+    /// Imports a pairing record the user explicitly handed to AltContainer
+    /// (created by LL Pair or a similar tool, via the share sheet / Files,
+    /// or the upload button in Settings) into the pairing folder.
+    ///
+    /// An explicit import is the user's chosen pairing file, so it is
+    /// stamped as the newest and pinned: the builtin store's keychain sync
+    /// (SSSeedPairingFileSync) applies a pinned file even when the keychain
+    /// item carries a newer modification date, which makes the uploaded
+    /// file the one used for the store's Remote AltServer pairing.
+    /// Returns true when the file was imported.
+    @discardableResult
+    static func importPairingFile(from url: URL) -> Bool {
+        guard isPairingRecord(at: url) else {
+            return false
+        }
+        migrateIfNeeded()
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+            // storedPairingFile() only finds files whose name mentions
+            // "pairing"; normalize the name when the source does not.
+            var name = url.lastPathComponent
+            if !name.lowercased().contains("pairing") {
+                name = "pairing-" + name
+            }
+            let dest = storeDirectory.appendingPathComponent(name)
+            if fm.fileExists(atPath: dest.path) {
+                try fm.removeItem(at: dest)
+            }
+            try fm.copyItem(at: url, to: dest)
+            try? fm.setAttributes([.modificationDate: Date()], ofItemAtPath: dest.path)
+            LCUtils.appGroupUserDefault.set(Date().timeIntervalSince1970, forKey: "ACPPairingFileImportedAt")
+            LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFileName")
+            LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFilePinnedName")
+            return true
+        } catch {
+            return false
+        }
+    }
+
     /// Places AltContainer's stored pairing file into the StikDebug guest's
     /// Documents (only where it is missing), so StikDebug can use it right away.
     static func placeIntoStikDebug() {

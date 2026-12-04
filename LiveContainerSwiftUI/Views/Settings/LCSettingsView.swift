@@ -79,6 +79,7 @@ struct LCSettingsView: View {
     // AltContainerPlus: builtin store replacement from an IPA.
     @State private var storeImporterShow = false
     @State private var storeImporting = false
+    @State private var pairingUploaderShow = false
     @State private var storeOverrideActive = BuiltinStoreInstaller.isOverrideActive
     
     @State var store : Store = .Unknown
@@ -274,6 +275,15 @@ struct LCSettingsView: View {
                             errorShow = true
                         }
                     }
+                    // AltContainerPlus: upload a pairing file (e.g. created
+                    // by LL Pair) and make it the builtin store's Remote
+                    // AltServer pairing file.
+                    Button("lc.settings.uploadPairingFile".loc) {
+                        pairingUploaderShow = true
+                    }
+                    Text("lc.settings.uploadPairingFile.footer".loc)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
 
                     // AltContainerPlus: automatic JIT on launch.
                     Toggle(isOn: $autoJITOnLaunch) {
@@ -557,6 +567,23 @@ struct LCSettingsView: View {
                         errorShow = true
                     }
                     storeImporting = false
+                }
+            }
+            .fileImporter(isPresented: $pairingUploaderShow, allowedContentTypes: [.propertyList]) { result in
+                guard case .success(let url) = result else { return }
+                let didStartAccessing = url.startAccessingSecurityScopedResource()
+                defer {
+                    if didStartAccessing {
+                        url.stopAccessingSecurityScopedResource()
+                    }
+                }
+                if LCPairingFileSync.importPairingFile(from: url) {
+                    LCPairingFileSync.placeIntoStikDebug()
+                    successInfo = "lc.settings.uploadPairingFile.done".loc
+                    successShow = true
+                } else {
+                    errorInfo = "lc.settings.uploadPairingFile.invalid".loc
+                    errorShow = true
                 }
             }
             .alert("lc.common.error".loc, isPresented: Binding(get: { errorShow && !devScreenActive }, set: { errorShow = $0 })){

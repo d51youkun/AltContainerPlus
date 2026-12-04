@@ -278,8 +278,42 @@ static void SSSeedPairingFileSync(void) {
             bestDate = mtime;
         }
     }
+    // AltContainerPlus: a pairing file the user explicitly imported
+    // (e.g. created by LL Pair and uploaded in AltContainer's Settings)
+    // is pinned by name in the shared defaults. A pinned file wins over
+    // the date-based choice above and is applied to the keychain even
+    // when the keychain item looks newer, so the store's Remote
+    // AltServer pairing is exactly the file the user picked. The pin is
+    // cleared once the keychain holds the pinned content.
+    NSUserDefaults *sharedDefaults = nil;
+    BOOL hasPin = NO;
+    {
+        NSString *suiteName = [NSClassFromString(@"LCSharedUtils") appGroupID];
+        if (suiteName) {
+            sharedDefaults = [[NSUserDefaults alloc] initWithSuiteName:suiteName];
+        }
+        NSString *pinnedName = [sharedDefaults stringForKey:@"ACPPairingFilePinnedName"];
+        if (pinnedName.length) {
+            for (NSString *dirName in @[@"ペアリングファイル", @"AltContainerPairing"]) {
+                NSString *path = [[hostDocs stringByAppendingPathComponent:dirName] stringByAppendingPathComponent:pinnedName];
+                NSData *data = [NSData dataWithContentsOfFile:path];
+                if (!data) continue;
+                NSDictionary *plist = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+                if (![plist isKindOfClass:NSDictionary.class]) continue;
+                if (!plist[@"UDID"] && !plist[@"private_key"]) continue;
+                bestData = data;
+                bestDate = [NSDate date];
+                hasPin = YES;
+                break;
+            }
+            if (!hasPin) {
+                // The pinned file is gone or invalid; drop the stale pin.
+                [sharedDefaults removeObjectForKey:@"ACPPairingFilePinnedName"];
+            }
+        }
+    }
     if (!bestData) return;
-    
+
     // Replace the stored pairing file only when the synced one is
     // newer, so a pairing created by the store itself is never
     // clobbered by an older StikDebug file (and vice versa).
@@ -296,7 +330,15 @@ static void SSSeedPairingFileSync(void) {
         NSDictionary *item = (__bridge NSDictionary *)result;
         NSData *existing = item[(__bridge id)kSecValueData];
         NSDate *modified = item[(__bridge id)kSecAttrModificationDate];
-        if ([existing isEqualToData:bestData] || (modified && [bestDate compare:modified] != NSOrderedDescending)) {
+        if ([existing isEqualToData:bestData]) {
+            if (hasPin) {
+                [sharedDefaults removeObjectForKey:@"ACPPairingFilePinnedName"];
+            }
+            CFRelease(result);
+            return;
+        }
+        // A pinned (explicitly uploaded) file bypasses the date check.
+        if (!hasPin && modified && [bestDate compare:modified] != NSOrderedDescending) {
             CFRelease(result);
             return;
         }
@@ -307,6 +349,9 @@ static void SSSeedPairingFileSync(void) {
         };
         NSDictionary *update = @{ (__bridge id)kSecValueData: bestData };
         SecItemUpdate((__bridge CFDictionaryRef)search, (__bridge CFDictionaryRef)update);
+        if (hasPin) {
+            [sharedDefaults removeObjectForKey:@"ACPPairingFilePinnedName"];
+        }
         CFRelease(result);
         return;
     }
@@ -319,6 +364,9 @@ static void SSSeedPairingFileSync(void) {
         (__bridge id)kSecAttrAccessible: (__bridge id)kSecAttrAccessibleAfterFirstUnlock,
     };
     SecItemAdd((__bridge CFDictionaryRef)add, NULL);
+    if (hasPin) {
+        [sharedDefaults removeObjectForKey:@"ACPPairingFilePinnedName"];
+    }
 }
 
 void installSideStoreHooks(void) {

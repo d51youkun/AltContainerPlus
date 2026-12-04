@@ -279,6 +279,8 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
     @State var storeNoticeShow = false
     @State var storeNoticeInfo = ""
     @State var errorInfo = ""
+    @State var successShow = false
+    @State var successInfo = ""
     
     // ipa installing stuff
     @State var installprogressVisible = false
@@ -745,6 +747,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
             })
         } message: {
             Text(errorInfo)
+        }
+        .alert("lc.common.success".loc, isPresented: $successShow){
+            Button("lc.common.ok".loc, action: {
+            })
+        } message: {
+            Text(successInfo)
         }
         .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .tipa], multiple: false, callback: { fileUrls in
             Task { await startInstallApp(fileUrls[0]) }
@@ -2078,8 +2086,39 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
         return formatter.string(fromByteCount: bytes)
     }
     
+    /// Imports a pairing record shared from another app (e.g. LL Pair).
+    /// Falls back to the normal file handling when the file turns out
+    /// not to be a pairing record.
+    func handlePairingFile(url: URL) async {
+        let fm = FileManager.default
+        var didStartAccessing = false
+        if !fm.isReadableFile(atPath: url.path) {
+            didStartAccessing = url.startAccessingSecurityScopedResource()
+        }
+        defer {
+            if didStartAccessing {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        if LCPairingFileSync.importPairingFile(from: url) {
+            LCPairingFileSync.placeIntoStikDebug()
+            successInfo = "lc.settings.importPairingFile.done".loc
+            successShow = true
+        } else {
+            await installFromUrl(urlStr: url.absoluteString)
+        }
+    }
+
     func handleURL(url : URL) {
         if url.isFileURL {
+            // AltContainerPlus: a .plist handed over from another app
+            // (e.g. LL Pair) may be a pairing record rather than an app;
+            // import it as the shared pairing file instead of trying to
+            // install it.
+            if url.pathExtension.lowercased() == "plist" {
+                Task { await handlePairingFile(url: url) }
+                return
+            }
             Task { await installFromUrl(urlStr: url.absoluteString) }
             return
         }
