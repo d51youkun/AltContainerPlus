@@ -82,7 +82,12 @@ jobs:
           sh .github/prepare_dependencies.sh
       - name: Archive
         working-directory: upstream
-        run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty && exit ${PIPESTATUS[0]}
+        run: |
+          set +e
+          xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release > /tmp/archive-build.log 2>&1
+          code=$?
+          tail -40 /tmp/archive-build.log
+          if [ $code -ne 0 ]; then grep -n "error:" /tmp/archive-build.log | head -40; exit $code; fi
       - name: Package IPAs
         run: |
           bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$STORE_APP_PATH" "$PWD/out"

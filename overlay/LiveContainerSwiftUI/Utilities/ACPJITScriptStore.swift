@@ -52,7 +52,7 @@ enum ACPJITScriptStore {
         try? data.write(to: folderURL.appendingPathComponent(name), options: .atomic)
     }
 
-    private static func newestScriptURL() -> (url: URL, modified: Date)? {
+    private static func newestScriptURL() -> (url: URL, date: Date)? {
         migrateIfNeeded()
         let fm = FileManager.default
         guard let items = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles]) else {
@@ -73,7 +73,7 @@ enum ACPJITScriptStore {
         guard let best = newestScriptURL(), let data = try? Data(contentsOf: best.url) else {
             return nil
         }
-        return (best.url.lastPathComponent, data.base64EncodedString(), best.modified)
+        return (best.url.lastPathComponent, data.base64EncodedString(), best.date)
     }
 
     /// Name of the newest script, without reading its contents
