@@ -471,9 +471,37 @@ void installStikDebugHooks(void) {
     }
 }
 
+// AltContainerPlus: the on-device connection (Remote AltServer:
+// pairing file + LocalDevVPN) is what lets the builtin store install
+// and refresh apps — including AltContainer itself — without a
+// computer. AltStore ships with it turned off, so enable it the first
+// time the store launches, before the user has made an explicit
+// choice either way (an explicit off in the store's settings is
+// respected afterwards).
+static void SSEnsureRemoteAltServerPreferred(void) {
+    NSString *suiteName = nil;
+    id appGroups = [NSBundle.mainBundle objectForInfoDictionaryKey:@"ALTAppGroups"];
+    if ([appGroups isKindOfClass:NSArray.class]) {
+        for (id group in (NSArray *)appGroups) {
+            if ([group isKindOfClass:NSString.class] && [group containsString:@"group.com.rileytestut.AltStore"]) {
+                suiteName = group;
+                break;
+            }
+        }
+    }
+    if (!suiteName) {
+        suiteName = @"group.com.rileytestut.AltStore";
+    }
+    NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:suiteName];
+    if ([shared objectForKey:@"prefersRemoteAltServer"] == nil) {
+        [shared setBool:YES forKey:@"prefersRemoteAltServer"];
+    }
+}
+
 void installSideStoreHooks(void) {
 
     SSSeedPairingFileSync();
+    SSEnsureRemoteAltServerPreferred();
 
     swizzleClassMethod(NSBundle.class, @selector(baseAltStoreAppGroupID), @selector(hook_baseAltStoreAppGroupID));
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));

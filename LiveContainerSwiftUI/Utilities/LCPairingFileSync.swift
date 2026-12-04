@@ -14,6 +14,7 @@
 //
 
 import Foundation
+import Security
 
 enum LCPairingFileSync {
     static let stikDebugBundleId = "com.stik.stikdebug"
@@ -133,6 +134,7 @@ enum LCPairingFileSync {
             try? fm.setAttributes([.modificationDate: found.date], ofItemAtPath: dest.path)
             LCUtils.appGroupUserDefault.set(Date().timeIntervalSince1970, forKey: "ACPPairingFileImportedAt")
             LCUtils.appGroupUserDefault.set(dest.lastPathComponent, forKey: "ACPPairingFileName")
+            placeIntoBuiltinStoreKeychain()
             return true
         } catch {
             return false
@@ -195,9 +197,74 @@ enum LCPairingFileSync {
             LCUtils.appGroupUserDefault.set(Date().timeIntervalSince1970, forKey: "ACPPairingFileImportedAt")
             LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFileName")
             LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFilePinnedName")
+            placeIntoBuiltinStoreKeychain()
             return true
         } catch {
             return false
+        }
+    }
+
+    /// Writes AltContainer's stored pairing file directly into the
+    /// builtin store's keychain item (service
+    /// "com.rileytestut.AltStore.Local", account "devicePairingFile"),
+    /// so the file is placed the moment it is imported instead of only
+    /// when the store next launches. The store runs in this same app
+    /// (same keychain access groups), and its launch-time seed
+    /// (SSSeedPairingFileSync) remains as a backstop that keeps the
+    /// newest/pinned file applied. This is the pairing file AltStore
+    /// uses for its on-device (Remote AltServer) connections.
+    static func placeIntoBuiltinStoreKeychain() {
+        guard UserDefaults.sideStoreExist(),
+              let stored = storedPairingFile(),
+              let data = try? Data(contentsOf: stored) else {
+            return
+        }
+        // Mirror the store-side seed's acceptance rule (a plist carrying
+        // a lockdown UDID or an RP-pairing private_key).
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil),
+              let dict = plist as? [String: Any],
+              dict["UDID"] != nil || dict["private_key"] != nil else {
+            return
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "com.rileytestut.AltStore.Local",
+            kSecAttrAccount as String: "devicePairingFile",
+        ]
+        // Same protection as the store-side seed: never clobber a newer
+        // keychain item (e.g. a pairing the store created itself) with an
+        // older stored file. A pinned (explicitly imported) file always
+        // wins, and clears the pin once applied.
+        let pinnedName = LCUtils.appGroupUserDefault.string(forKey: "ACPPairingFilePinnedName")
+        let isPinned = pinnedName != nil && pinnedName == stored.lastPathComponent
+        var readQuery = query
+        readQuery[kSecReturnData as String] = true
+        readQuery[kSecReturnAttributes as String] = true
+        readQuery[kSecMatchLimit as String] = kSecMatchLimitOne
+        var item: CFTypeRef?
+        if SecItemCopyMatching(readQuery as CFDictionary, &item) == errSecSuccess,
+           let itemDict = item as? [String: Any] {
+            if let existing = itemDict[kSecValueData as String] as? Data, existing == data {
+                if isPinned {
+                    LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPairingFilePinnedName")
+                }
+                return
+            }
+            if !isPinned,
+               let modified = itemDict[kSecAttrModificationDate as String] as? Date,
+               modificationDate(of: stored) <= modified {
+                return
+            }
+        }
+        let update: [String: Any] = [kSecValueData as String: data]
+        if SecItemUpdate(query as CFDictionary, update as CFDictionary) == errSecItemNotFound {
+            var add = query
+            add[kSecValueData as String] = data
+            add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
+            SecItemAdd(add as CFDictionary, nil)
+        }
+        if isPinned {
+            LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPairingFilePinnedName")
         }
     }
 

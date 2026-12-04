@@ -487,6 +487,15 @@ struct LCSettingsView: View {
                         Label("lc.settings.builtinStore.replace".loc, systemImage: "square.and.arrow.down")
                     }
                     .disabled(storeImporting)
+                    // AltContainerPlus: deep-link into the store's
+                    // add-source flow with AltContainer's own source, so
+                    // the store can install/refresh AltContainer itself
+                    // (on-device, via the pairing file + LocalDevVPN).
+                    Button {
+                        LCUtils.openSideStore(urlStr: "altstore-classic://source?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FAltContainerPlus%2Freleases%2Fdownload%2Fnightly%2Fapps_altcontainerplus.json")
+                    } label: {
+                        Label("lc.settings.builtinStore.addSource".loc, systemImage: "plus.circle")
+                    }
                     if storeOverrideActive {
                         Button(role: .destructive) {
                             do {
@@ -878,12 +887,13 @@ struct LCSettingsView: View {
                 }
                 
                 // AltStore Classic keeps its keychain p12 encrypted with an
-                // EMPTY password; the "signingCertificatePassword" item is
-                // actually the certificate's machine identifier (used when
-                // re-encrypting copies embedded into resigned apps), not the
-                // p12 password. Storing it as the password makes every later
-                // signing fail validation (lc.signer.latestCertificateInvalid).
-                // Probe the candidates and keep the one that opens the p12.
+                // EMPTY password (AltSign's p12Data() uses ""); the
+                // "signingCertificatePassword" item is actually the
+                // certificate's machine identifier (used when re-encrypting
+                // copies embedded into resigned apps), not the p12 password.
+                // Probe the candidates and keep the one that opens the p12;
+                // if none does, the data is unusable — say so instead of
+                // silently storing it and failing at guest launch later.
                 var password: String? = nil
                 for candidate in ["", storedPassword] {
                     if let teamId = LCUtils.getCertTeamId(withKeyData: data, password: candidate), !teamId.isEmpty {
@@ -892,7 +902,33 @@ struct LCSettingsView: View {
                     }
                 }
                 
-                onSideStoreCertificateCallback(certificateData: data, password: password ?? storedPassword)
+                guard let password else {
+                    errorInfo = "lc.settings.invalidCertError".loc
+                    errorShow = true
+                    return
+                }
+                
+                onSideStoreCertificateCallback(certificateData: data, password: password)
+                
+                // AltContainerPlus: verify the import for real. A
+                // certificate can be perfectly readable yet unusable for
+                // JIT-less signing — in particular when no provisioning
+                // profile installed on the device covers it (for example
+                // when it differs from the certificate this app itself
+                // was signed with), guests signed with it fail the
+                // kernel's signature check at launch
+                // (lc.signer.latestCertificateInvalidErr). Run the same
+                // test-sign + validation the diagnostics page uses and
+                // report the actual result now, not at guest launch.
+                LCUtils.validateJITLessSetup { success, error in
+                    if success {
+                        successInfo = "lc.jitlessSetup.success".loc
+                        successShow = true
+                    } else {
+                        errorInfo = error?.localizedDescription ?? "lc.signer.latestCertificateInvalidErr".loc
+                        errorShow = true
+                    }
+                }
                 
                 return
             }
