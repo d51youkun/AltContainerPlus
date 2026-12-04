@@ -12,17 +12,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.7/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.8/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66386662,
+      "size": 66393383,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.7",
-      "versionDate": "2026-12-04T06:04:02Z",
+      "version": "7.5.8",
+      "versionDate": "2026-12-04T08:28:33Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.5.8",
+          "date": "2026-12-04T08:28:33Z",
+          "localizedDescription": "AltContainerPlus 7.5.8\nLL Pair（App Storeの無料アプリ「LL Pair: 開発者モード」）に対応しました。\n・LL Pairでペアリングして書き出したペアリングファイルを、共有シートや「ファイル」アプリからAltContainerで開くだけで取り込めるようになりました。\n・取り込んだペアリングファイルはAltContainerが保持し、内蔵ストアとStikDebugで使い回します。1回のペアリングで両方使えます。\n・ペアリングファイルかどうかを中身で判定するので、関係ないplistを取り込むことはありません。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.8/AltContainer.ipa",
+          "size": 66393383,
+          "buildVersion": "7.5.8"
+        },
         {
           "version": "7.5.7",
           "date": "2026-12-04T06:04:02Z",
@@ -94,14 +102,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66384657,
           "buildVersion": "7.4.0"
-        },
-        {
-          "version": "7.3.0",
-          "date": "2026-12-03T09:49:34Z",
-          "localizedDescription": "AltContainerPlus 7.3.0\n・JITの自動有効化を追加（設定→JIT→「開いた瞬間にJITを自動有効化」）：アプリに取り込んだJITスクリプトは「AltContainer JIT」フォルダにも自動保存され、起動時はその中の最新のスクリプトを自動で使う。有効化の確認シートもスキップされる\n・複数のLiveContainerの表示名をAppNest2/3からAltContainerPlus2/3に変更（中身のIDは今までのインストールと一致させたまま）\n・内蔵ストアのリモートペアリング対策（ホストへの継続バックグラウンドタスク識別子の登録）は7.2.2で対応済み",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66381213,
-          "buildVersion": "7.3.0"
         }
       ],
       "appPermissions": {
