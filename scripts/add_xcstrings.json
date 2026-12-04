@@ -1,0 +1,34 @@
+{
+  "acp.pairing.header": {
+    "en": "Pairing File",
+    "ja": "ペアリングファイル"
+  },
+  "acp.pairing.stored": {
+    "en": "Stored file",
+    "ja": "保存中のファイル"
+  },
+  "acp.pairing.none": {
+    "en": "No pairing file stored yet. Import one created by LL Pair or a similar tool.",
+    "ja": "ペアリングファイルはまだ保存されていません。LL Pairなどで作成したファイルを取り込んでください。"
+  },
+  "acp.pairing.upload": {
+    "en": "Import Pairing File",
+    "ja": "ペアリングファイルをアップロード"
+  },
+  "acp.pairing.footer": {
+    "en": "The stored pairing file is shared with the built-in store and StikDebug. The built-in store uses it for on-device signing, refresh and installation.",
+    "ja": "保存したペアリングファイルは内蔵ストアとStikDebugに共有されます。内蔵ストアは端末上での署名・リフレッシュ・インストールに使います。"
+  },
+  "acp.pairing.imported": {
+    "en": "Pairing file imported.",
+    "ja": "ペアリングファイルを取り込みました。"
+  },
+  "acp.pairing.invalid": {
+    "en": "This file is not a pairing file.",
+    "ja": "ペアリングファイルではないため取り込めませんでした。"
+  },
+  "acp.store.addSource": {
+    "en": "Add AltContainer Source to Built-in Store",
+    "ja": "内蔵ストアにAltContainerのソースを追加"
+  }
+}
