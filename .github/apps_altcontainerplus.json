@@ -5,17 +5,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.8/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.6.0/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66393383,
+      "size": 66383416,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.8",
-      "versionDate": "2026-12-04T08:28:33Z",
+      "version": "7.6.0",
+      "versionDate": "2026-12-04T08:37:40Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.6.0",
+          "date": "2026-12-04T08:37:40Z",
+          "localizedDescription": "AltContainerPlus 7.6.0\n内蔵ストアを公式 AltStore 2.3.3 に切り替えました。\n・これまでの内蔵ストアはソースビルド版（2.3.1ベース）でしたが、公式の最新 2.3.3 をビルド時に組み込む方式に変更しました。\n・日本語表示はそのまま使えます（日本語リソースはビルド時に移植しています）。iPadレイアウトにも対応しています。\n・サインイン状態・ペアリング・データはこれまで通り引き継がれます。\n・端末上でAltStoreのIPAを取り込んで内蔵ストアを差し替える機能も引き続き使えます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.6.0/AltContainer.ipa",
+          "size": 66383416,
+          "buildVersion": "7.6.0"
+        },
         {
           "version": "7.5.8",
           "date": "2026-12-04T08:28:33Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66385542,
           "buildVersion": "7.4.1"
-        },
-        {
-          "version": "7.4.0",
-          "date": "2026-12-03T10:20:02Z",
-          "localizedDescription": "AltContainerPlus 7.4.0\n・ペアリングの統一：StikDebugでペアリングしたファイルはAltContainerが自動で取り込み（設定タブにファイル名と日時を表示）、内蔵AltStoreを開いた時に新しい方へ自動で同期されるようになった。StikDebug側にも自動で配置されるので、1回のペアリングでStikDebugとAltStoreの両方が使える\n・内蔵ストアの「戻る」ボタンがLiveProcess（マルチタスク）モードでも出るようになった。今まではクラシックモードでしか付いていなかった",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66384657,
-          "buildVersion": "7.4.0"
         }
       ],
       "appPermissions": {
