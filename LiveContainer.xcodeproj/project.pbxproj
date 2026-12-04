@@ -1357,7 +1357,11 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
-			};
+			
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Vendor/imobiledevice/lib",
+				);};
 			name = Debug;
 		};
 		17413FC02D9C0BAE00F3F928 /* Release */ = {
@@ -1400,7 +1404,11 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 				VERSIONING_SYSTEM = "apple-generic";
 				VERSION_INFO_PREFIX = "";
-			};
+			
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(PROJECT_DIR)/Vendor/imobiledevice/lib",
+				);};
 			name = Release;
 		};
 		174140412D9C0D0000F3F928 /* Debug */ = {
