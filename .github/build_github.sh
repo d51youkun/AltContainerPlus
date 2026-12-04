@@ -88,6 +88,10 @@ cp ./.github/sidelc/LCAppInfo.plist ./Payload/LiveContainer.app/Frameworks/SideS
 # classic-ja tree (the same two locations the on-device store
 # replacement transplants when a user installs an official IPA).
 /usr/libexec/PlistBuddy -c "Add :UIDeviceFamily:1 integer 2" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist
+# AltContainerPlus: rebrand the builtin store's display name (bundle ID
+# and internal names are unchanged for compatibility).
+/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AltContainer" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist
+/usr/libexec/PlistBuddy -c "Set :CFBundleName AltContainer" ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Info.plist
 cp -R ./altstore-ja/AltStore/ja.lproj ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/ja.lproj
 cp -R ./altstore-ja/AltStoreCore/ja.lproj ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework/Frameworks/AltStoreCore.framework/ja.lproj
 

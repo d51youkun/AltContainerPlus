@@ -81,6 +81,12 @@ struct LCSettingsView: View {
     @State private var storeImporting = false
     @State private var pairingUploaderShow = false
     @State private var storeOverrideActive = BuiltinStoreInstaller.isOverrideActive
+    // AltContainerPlus: the builtin store's own view of its Remote
+    // AltServer prerequisites, snapshotted by SideStoreSupport into
+    // the shared defaults at every store launch (ACPBuiltinStoreStatus).
+    @State private var storeStatusRemoteAltServer: Bool?
+    @State private var storeStatusPairingText: String?
+    @State private var storeStatusSourcesText: String?
     
     @State var store : Store = .Unknown
     
@@ -481,6 +487,30 @@ struct LCSettingsView: View {
                         Text(BuiltinStoreInstaller.currentStoreDescription)
                             .foregroundStyle(.secondary)
                     }
+                    // AltContainerPlus: the store's own view of its
+                    // Remote AltServer prerequisites (snapshotted at
+                    // the last store launch), so a failed refresh can
+                    // be diagnosed without guessing.
+                    if UserDefaults.sideStoreExist() {
+                        HStack {
+                            Text("lc.settings.builtinStore.status.remoteAltServer".loc)
+                            Spacer()
+                            Text(storeStatusRemoteAltServer.map { $0 ? "lc.settings.builtinStore.status.on".loc : "lc.settings.builtinStore.status.off".loc } ?? "—")
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("lc.settings.builtinStore.status.pairingFile".loc)
+                            Spacer()
+                            Text(storeStatusPairingText ?? "—")
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            Text("lc.settings.builtinStore.status.sources".loc)
+                            Spacer()
+                            Text(storeStatusSourcesText ?? "—")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     Button {
                         storeImporterShow = true
                     } label: {
@@ -664,6 +694,7 @@ struct LCSettingsView: View {
         }
         .navigationViewStyle(StackNavigationViewStyle())
         .onAppear() {
+            reloadBuiltinStoreStatus()
             if !isViewAppeared {
                 guard sharedModel.selectedTab == .settings, let link = sharedModel.deepLink else { return }
                 sharedModel.deepLink = nil
@@ -678,6 +709,41 @@ struct LCSettingsView: View {
         }
     }
     
+    // AltContainerPlus: reads the builtin store status snapshot that
+    // SideStoreSupport writes to the shared defaults at store launch.
+    func reloadBuiltinStoreStatus() {
+        guard let status = LCUtils.appGroupUserDefault.dictionary(forKey: "ACPBuiltinStoreStatus") else {
+            storeStatusRemoteAltServer = nil
+            storeStatusPairingText = nil
+            storeStatusSourcesText = nil
+            return
+        }
+        storeStatusRemoteAltServer = status["prefersRemoteAltServer"] as? Bool
+        if let exists = status["pairingExists"] as? Bool {
+            if exists {
+                var text = "lc.settings.builtinStore.status.present".loc
+                let size = (status["pairingSize"] as? NSNumber)?.intValue ?? 0
+                text += " (\(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)))"
+                if let modified = (status["pairingModified"] as? NSNumber)?.doubleValue {
+                    let formatter = DateFormatter()
+                    formatter.dateStyle = .short
+                    formatter.timeStyle = .short
+                    text += " · " + formatter.string(from: Date(timeIntervalSince1970: modified))
+                }
+                storeStatusPairingText = text
+            } else {
+                storeStatusPairingText = "lc.settings.builtinStore.status.missing".loc
+            }
+        } else {
+            storeStatusPairingText = nil
+        }
+        if let count = (status["sourcesCount"] as? NSNumber)?.intValue {
+            storeStatusSourcesText = "\(count)"
+        } else {
+            storeStatusSourcesText = nil
+        }
+    }
+
     func openGitHub() {
         UIApplication.shared.open(URL(string: "https://github.com/LiveContainer/LiveContainer")!)
     }

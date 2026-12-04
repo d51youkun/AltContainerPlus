@@ -9,6 +9,7 @@
 #include "XPCServer.h"
 #import <sys/sysctl.h>
 #import <Security/Security.h>
+#import <CoreData/CoreData.h>
 @import UserNotifications;
 @import UIKit;
 
@@ -498,10 +499,211 @@ static void SSEnsureRemoteAltServerPreferred(void) {
     }
 }
 
+// MARK: - AltContainerPlus 7.8.1: layout guard, store sources, store status
+
+// The builtin source's URL, as replaced by the altStoreSourceURL hook
+// above (Source.altStoreSourceURL). DatabaseManager.prepareDatabase
+// force-resets the builtin source record to this URL at every launch.
+static NSString *const ACPBuiltinSourceURLString = @"https://github.com/d51youkun/AltContainerPlus/releases/download/1.0/apps_ss_lc.json";
+static NSString *const ACPAltContainerSourceURLString = @"https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json";
+
+// (A) Browse tab crash: the official AltStore binary does not have the
+// NaN guards the classic-ja source build had in
+// AppCardCollectionViewCell.makeLayout. A source screenshot with a
+// pathological aspect ratio (e.g. a 0x0 size) makes the computed
+// contentWidth NaN, the carousel group's contentInsets.leading becomes
+// NaN, and UICollectionViewCompositionalLayout throws ("This group
+// cannot fit even a single item"), leaving Browse unusable. Sanitize
+// at the setter instead: any non-finite inset component becomes 0,
+// which reproduces the source-level guard's effect for any caller.
+static NSDirectionalEdgeInsets ACPSanitizedEdgeInsets(NSDirectionalEdgeInsets insets) {
+    if (!isfinite(insets.top)) insets.top = 0;
+    if (!isfinite(insets.leading)) insets.leading = 0;
+    if (!isfinite(insets.bottom)) insets.bottom = 0;
+    if (!isfinite(insets.trailing)) insets.trailing = 0;
+    return insets;
+}
+
+@implementation NSCollectionLayoutItem (ACPLayoutGuard)
+
+- (void)acp_setContentInsets:(NSDirectionalEdgeInsets)insets {
+    [self acp_setContentInsets:ACPSanitizedEdgeInsets(insets)];
+}
+
+@end
+
+@implementation NSCollectionLayoutSection (ACPLayoutGuard)
+
+- (void)acp_setContentInsets:(NSDirectionalEdgeInsets)insets {
+    [self acp_setContentInsets:ACPSanitizedEdgeInsets(insets)];
+}
+
+@end
+
+// Snapshot of the builtin store's own view of the Remote AltServer
+// prerequisites, written to the shared (app group) defaults so
+// AltContainer's Settings tab can show it under "Built-in Store".
+// sourcesCount is only known once a managed object context is at
+// hand (see ACPSetupStoreSources); when nil, the previous value is
+// preserved.
+static void ACPWriteBuiltinStoreStatus(NSNumber *sourcesCount) {
+    @try {
+        NSMutableDictionary *status = [NSMutableDictionary dictionary];
+        NSUserDefaults *storeDefaults = [[NSUserDefaults alloc] initWithSuiteName:@"group.com.rileytestut.AltStore"];
+        status[@"prefersRemoteAltServer"] = @([storeDefaults boolForKey:@"prefersRemoteAltServer"]);
+        NSDictionary *query = @{
+            (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+            (__bridge id)kSecAttrService: @"com.rileytestut.AltStore.Local",
+            (__bridge id)kSecAttrAccount: @"devicePairingFile",
+            (__bridge id)kSecReturnData: @YES,
+            (__bridge id)kSecReturnAttributes: @YES,
+            (__bridge id)kSecMatchLimit: (__bridge id)kSecMatchLimitOne,
+        };
+        CFTypeRef result = NULL;
+        if (SecItemCopyMatching((__bridge CFDictionaryRef)query, &result) == errSecSuccess && result) {
+            NSDictionary *item = (__bridge NSDictionary *)result;
+            NSData *data = item[(__bridge id)kSecValueData];
+            status[@"pairingExists"] = @YES;
+            status[@"pairingSize"] = @(data.length);
+            NSDate *modified = item[(__bridge id)kSecAttrModificationDate];
+            if (modified) {
+                status[@"pairingModified"] = @(modified.timeIntervalSince1970);
+            }
+            CFRelease(result);
+        } else {
+            status[@"pairingExists"] = @NO;
+        }
+        NSString *suiteName = [NSClassFromString(@"LCSharedUtils") appGroupID];
+        if (!suiteName) {
+            return;
+        }
+        NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:suiteName];
+        if (sourcesCount) {
+            status[@"sourcesCount"] = sourcesCount;
+        } else {
+            NSNumber *oldCount = [shared dictionaryForKey:@"ACPBuiltinStoreStatus"][@"sourcesCount"];
+            if (oldCount) {
+                status[@"sourcesCount"] = oldCount;
+            }
+        }
+        status[@"updatedAt"] = @([NSDate date].timeIntervalSince1970);
+        [shared setObject:status forKey:@"ACPBuiltinStoreStatus"];
+    } @catch (NSException *exception) {
+        NSLog(@"[ACP] failed to write builtin store status: %@", exception);
+    }
+}
+
+static IMP ACPOriginalSetSourceURL = NULL;
+static SEL ACPSetSourceURLSelector = NULL;
+
+// Runs on the builtin source's managed object context (prepareDatabase
+// calls setSourceURL: from inside its performAndWait). One-time setup
+// (flag in the shared defaults, so a source the user deliberately
+// re-adds or removes afterwards is left alone):
+//  - remove the official AltStore source (apps.altstore.io): its
+//    "AltStore" entry is the store app, which does not exist as an
+//    installed app inside the container, so updating it can only fail
+//    partway and burn App ID registrations (AltStore + its widget).
+//  - register the AltContainer source, so AltContainer itself is
+//    listed in the store and can be installed/refreshed from My Apps.
+// Every launch, the current source count is snapshotted for Settings.
+static void ACPSetupStoreSources(id builtinSource) {
+    NSManagedObjectContext *context = [builtinSource valueForKey:@"managedObjectContext"];
+    if (!context) {
+        return;
+    }
+    [context performBlockAndWait:^{
+        @try {
+            NSFetchRequest *request = [[NSFetchRequest alloc] initWithEntityName:@"Source"];
+            NSArray *sources = [context executeFetchRequest:request error:nil] ?: @[];
+            NSString *suiteName = [NSClassFromString(@"LCSharedUtils") appGroupID];
+            NSUserDefaults *shared = suiteName ? [[NSUserDefaults alloc] initWithSuiteName:suiteName] : nil;
+            BOOL setupDone = [shared boolForKey:@"ACPStoreSourceSetupDone"];
+            BOOL hasOurs = NO;
+            for (id source in sources) {
+                NSURL *url = [source valueForKey:@"sourceURL"];
+                if ([url.absoluteString isEqualToString:ACPAltContainerSourceURLString]) {
+                    hasOurs = YES;
+                }
+                if (!setupDone && source != builtinSource &&
+                    [url.host isEqualToString:@"apps.altstore.io"]) {
+                    [context deleteObject:source];
+                }
+            }
+            if (!setupDone && !hasOurs) {
+                id source = [NSEntityDescription insertNewObjectForEntityForName:@"Source"
+                                                            inManagedObjectContext:context];
+                [source setValue:@"AltContainer" forKey:@"name"];
+                NSError *error = nil;
+                ((BOOL (*)(id, SEL, NSURL *, NSError **))ACPOriginalSetSourceURL)(
+                    source, ACPSetSourceURLSelector,
+                    [NSURL URLWithString:ACPAltContainerSourceURLString], &error);
+            }
+            if (context.hasChanges) {
+                [context save:nil];
+            }
+            if (!setupDone) {
+                [shared setBool:YES forKey:@"ACPStoreSourceSetupDone"];
+            }
+            NSUInteger count = [context countForFetchRequest:request error:nil];
+            if (count != NSNotFound) {
+                ACPWriteBuiltinStoreStatus(@(count));
+            }
+        } @catch (NSException *exception) {
+            NSLog(@"[ACP] store source setup failed: %@", exception);
+        }
+    }];
+}
+
+// The Swift original is `setSourceURL(_:) throws`, which bridges to
+// ObjC as returning BOOL with an NSError out-parameter — and
+// prepareDatabase calls it with try!, so the hook must faithfully
+// propagate the original's return value.
+static BOOL ACPHookSetSourceURL(id self, SEL _cmd, NSURL *url, NSError **error) {
+    BOOL result = YES;
+    if (ACPOriginalSetSourceURL) {
+        result = ((BOOL (*)(id, SEL, NSURL *, NSError **))ACPOriginalSetSourceURL)(self, _cmd, url, error);
+    }
+    if ([url.absoluteString isEqualToString:ACPBuiltinSourceURLString]) {
+        ACPSetupStoreSources(self);
+    }
+    return result;
+}
+
 void installSideStoreHooks(void) {
 
     SSSeedPairingFileSync();
     SSEnsureRemoteAltServerPreferred();
+
+    // (A) Compositional layout NaN guard (see ACPLayoutGuard above).
+    if (class_getInstanceMethod(NSCollectionLayoutItem.class, @selector(setContentInsets:))) {
+        swizzle(NSCollectionLayoutItem.class, @selector(setContentInsets:), @selector(acp_setContentInsets:));
+    }
+    if (class_getInstanceMethod(NSCollectionLayoutSection.class, @selector(setContentInsets:))) {
+        swizzle(NSCollectionLayoutSection.class, @selector(setContentInsets:), @selector(acp_setContentInsets:));
+    }
+
+    // (E) Store source setup + status snapshot, piggybacking on the
+    // builtin source's setSourceURL: (called by prepareDatabase at
+    // every launch with a valid context). Selector spelling differs
+    // between the throwing (Swift `throws`) and plain forms; try both.
+    {
+        Class sourceClass = PrivClass(Source);
+        Method method = class_getInstanceMethod(sourceClass, NSSelectorFromString(@"setSourceURL:error:"));
+        if (method) {
+            ACPSetSourceURLSelector = NSSelectorFromString(@"setSourceURL:error:");
+        } else {
+            method = class_getInstanceMethod(sourceClass, NSSelectorFromString(@"setSourceURL:"));
+            if (method) {
+                ACPSetSourceURLSelector = NSSelectorFromString(@"setSourceURL:");
+            }
+        }
+        if (method) {
+            ACPOriginalSetSourceURL = method_getImplementation(method);
+            method_setImplementation(method, (IMP)ACPHookSetSourceURL);
+        }
+    }
+    ACPWriteBuiltinStoreStatus(nil);
 
     swizzleClassMethod(NSBundle.class, @selector(baseAltStoreAppGroupID), @selector(hook_baseAltStoreAppGroupID));
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));

@@ -4,97 +4,41 @@
       "beta": false,
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
-      "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.0/AltContainer.ipa",
+      "developerName": "AltContainerチーム",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 67133362,
+      "size": 79632073,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.8.0",
-      "versionDate": "2026-12-04T09:48:38Z",
+      "version": "5.1.2",
+      "versionDate": "2026-11-30T13:12:04Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
         {
-          "version": "7.8.0",
-          "date": "2026-12-04T09:48:38Z",
-          "localizedDescription": "AltContainerPlus 7.8.0\n内蔵 AltStore まわりの3点を直しました。\n\n1. ペアリングファイルの自動配置を確実にしました\n・AltContainer にペアリングファイルを読み込ませた（共有シート／設定のアップロード／ゲストからの自動取り込み）時点で、内蔵 AltStore のキーチェーン（devicePairingFile）へその場で配置するようになりました。ストアの起動を待つ必要はありません。\n・ストア側の新しいペアリングを古いファイルで上書きしない保護と、明示的に取り込んだファイル（ピン留め）の優先はこれまで通りです。ストア起動時の同期も引き続き行われます。\n\n2. 内蔵 AltStore からの証明書インポートを正直にしました\n・これまでは、読み込めただけで「成功」になっていましたが、実際にはその証明書で署名したゲストが起動時に「コード署名が無効です」で落ちることがありました。\n・インポート直後に、診断ページと同じテスト署名＋検証をその場で実行し、結果をそのまま表示するようになりました。合格すればそのまま JIT レス署名に使えます。\n・証明書が開けない場合は保存せず、エラーで知らせます。\n・補足：端末にプロファイルが無い証明書（例：AltContainer 自身の署名に使われたものとは別の証明書）で署名すると、iOS の署名検証を通りません。下の3の手順で AltContainer 自身を内蔵ストアから入れ直すと、その証明書が端末に登録され、JIT レス署名も通るようになります。\n\n3. 内蔵 AltStore から AltContainer 自身をリフレッシュできるようにしました\n・内蔵ストアの「Remote AltServer」（端末内接続）を初回起動時に自動で有効化しました（ストアの設定で明示的にオフにした場合はそちらを尊重します）。ペアリング配置（1）と LocalDevVPN で、PC なしのインストール／リフレッシュが通る前提を揃えました。\n・設定タブの「内蔵ストア」欄に「内蔵ストアにAltContainerのソースを追加」ボタンを追加しました。押すと内蔵ストアのソース追加画面が開きます。\n・初回だけ必要な手順：LocalDevVPN に接続 → 上のボタンからソースを追加 → 内蔵ストアの「参照」から AltContainer をインストール（上書きでOK）。これで AltContainer が内蔵ストアの管理対象になり、以降は内蔵ストアの「マイアプリ」からリフレッシュできます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.0/AltContainer.ipa",
-          "size": 67133362,
-          "buildVersion": "7.8.0"
+          "version": "5.1.2",
+          "date": "2026-11-30T13:12:04Z",
+          "localizedDescription": "AltContainerPlus 5.1.2\n・AltStoreのソースから「アップデート」として上書きできるよう、バージョン表記を揃えた更新（機能変更なし）",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 79632073,
+          "buildVersion": "5.1.2"
         },
         {
-          "version": "7.7.0",
-          "date": "2026-12-04T09:25:47Z",
-          "localizedDescription": "AltContainerPlus 7.7.0\nStikDebug を「本当の内蔵」に切り替えました。\n・これまでの StikDebug は、初回起動時にゲストアプリとして自動インストールする方式でした。そのため JIT レス署名の対象になり、証明書まわりのエラーや手間が出ていました。\n・7.7.0 からは内蔵 AltStore と同じ原理で、StikDebug 本体をフレームワーク化して AltContainer のプロセス内で直接実行します。署名は不要（dontSign）で、証明書が無くても起動します。\n・アプリ一覧の StikDebug ボタンからは内蔵版が優先して起動します。ゲスト版 StikDebug が入っている場合も、内蔵版が優先されます（Lite 版では従来どおりゲスト版を自動インストールします）。\n・ペアリングファイルはこれまで通り AltContainer と自動で共有されます。内蔵版で作ったペアリングファイルも AltContainer 側に取り込まれます。\n・内蔵版 StikDebug はクラシックモード（同一プロセス）でのみ動作します。マルチタスク表示には対応していません。\n・内蔵版の中で左上に表示される小さなボタン（脱出アイコン）を押すと、AltContainer の画面に戻ります。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.7.0/AltContainer.ipa",
-          "size": 67129608,
-          "buildVersion": "7.7.0"
+          "version": "5.1.1",
+          "date": "2026-11-30T12:56:59Z",
+          "localizedDescription": "AltContainerPlus 5.1.1\n・内蔵AltStoreとのApp Group設定を揃え、連携を安定化",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 79632161,
+          "buildVersion": "4.4.0"
         },
         {
-          "version": "7.6.0",
-          "date": "2026-12-04T08:37:40Z",
-          "localizedDescription": "AltContainerPlus 7.6.0\n内蔵ストアを公式 AltStore 2.3.3 に切り替えました。\n・これまでの内蔵ストアはソースビルド版（2.3.1ベース）でしたが、公式の最新 2.3.3 をビルド時に組み込む方式に変更しました。\n・日本語表示はそのまま使えます（日本語リソースはビルド時に移植しています）。iPadレイアウトにも対応しています。\n・サインイン状態・ペアリング・データはこれまで通り引き継がれます。\n・端末上でAltStoreのIPAを取り込んで内蔵ストアを差し替える機能も引き続き使えます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.6.0/AltContainer.ipa",
-          "size": 66383416,
-          "buildVersion": "7.6.0"
-        },
-        {
-          "version": "7.5.8",
-          "date": "2026-12-04T08:28:33Z",
-          "localizedDescription": "AltContainerPlus 7.5.8\nLL Pair（App Storeの無料アプリ「LL Pair: 開発者モード」）に対応しました。\n・LL Pairでペアリングして書き出したペアリングファイルを、共有シートや「ファイル」アプリからAltContainerで開くだけで取り込めるようになりました。\n・取り込んだペアリングファイルはAltContainerが保持し、内蔵ストアとStikDebugで使い回します。1回のペアリングで両方使えます。\n・ペアリングファイルかどうかを中身で判定するので、関係ないplistを取り込むことはありません。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.8/AltContainer.ipa",
-          "size": 66393383,
-          "buildVersion": "7.5.8"
-        },
-        {
-          "version": "7.5.7",
-          "date": "2026-12-04T06:04:02Z",
-          "localizedDescription": "AltContainerPlus 7.5.7\nターミナルインストール（install.sh）を v3 に改訂し、AppleJr（E-Sign）の方式に揃えて分かりやすくしました。\n・進め方を1本道に統一しました：準備 → ペアリング → ダウンロード → インストール案内の4ステップを、短い案内だけで進めます。分岐や専門用語は表に出しません。\n・初回実行時に短いコマンドを登録します。次回からは a-Shell で「altcontainer」と打つだけで実行できます。\n・ペアリングは設定→プライバシーとセキュリティ→デベロッパモードの「Pair with AltContainer」から行います。ペアリングコードを大きく表示し、完了を自動で検知して次へ進みます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.7/AltContainer.ipa",
-          "size": 66386662,
-          "buildVersion": "7.5.7"
-        },
-        {
-          "version": "7.5.6",
-          "date": "2026-12-03T22:31:47Z",
-          "localizedDescription": "AltContainerPlus 7.5.6\nターミナルインストール（install.sh）を v2 に改訂しました。\n・ペアリングファイルの用意を、Mac / PC での pymobiledevice3 案内から、iOS のデベロッパモードのペアリング（E-Sign と同じ方式）に変更しました。a-Shell 上でペアリングホストを開始し、設定→プライバシーとセキュリティ→デベロッパモードで表示される6桁コードを入力すると、ペアリングファイルが Documents に保存されます。\n・取得したペアリングファイルは AltContainer が保持し、内蔵ストア・StikDebug と使い回します。\n・ソース取得に失敗したときの案内に、a-Shell では curl を同時に1つしか実行できない旨を追記しました。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行すると最新のAltContainer.ipaをダウンロードできます：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.6/AltContainer.ipa",
-          "size": 66386665,
-          "buildVersion": "7.5.6"
-        },
-        {
-          "version": "7.5.5",
-          "date": "2026-12-03T22:13:51Z",
-          "localizedDescription": "AltContainerPlus 7.5.5\n設定→JITレスの「AltStoreから証明書をインポート」が表示されない問題を修正しました。\n・内蔵ストアがあるのに、ホストのインストール元（E-Sign等）によっては証明書インポートの選択肢が消えていました。内蔵ストアが存在すれば常に表示するようにしました。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行すると最新のAltContainer.ipaをダウンロードできます：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。ペアリングファイルはAltContainerが保持して使い回します。",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.5/AltContainer.ipa",
-          "size": 66386659,
-          "buildVersion": "7.5.5"
-        },
-        {
-          "version": "7.5.4",
-          "date": "2026-12-03T14:26:38Z",
-          "localizedDescription": "AltContainerPlus 7.5.4\nE-Sign向けのアプリソースを追加しました。\n・E-SignのApp Sourceに次のURLを追加すると、AltContainerをE-Signからインストール・リフレッシュできます：https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esign.json\n・中身はAltStore用ソースと同じで、新ビルドが出ると自動で最新を指します",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.4/AltContainer.ipa",
-          "size": 66386958,
-          "buildVersion": "7.5.4"
-        },
-        {
-          "version": "7.5.3",
-          "date": "2026-12-03T12:24:27Z",
-          "localizedDescription": "AltContainerPlus 7.5.3\n起動時のコード署名エラーを修正しました。\n・JIT（StikDebug）で起動するアプリはJITレス署名が要らないのに、証明書の署名エラーで起動が止まってしまう問題を修正。JITで起動する場合は署名エラーを無視して起動します（JITレスで起動する場合は今まで通り署名が必要です）\n・7.5.2の変更（ソースのダウンロード先をバージョン固定化）も含みます",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.3/AltContainer.ipa",
-          "size": 66386950,
-          "buildVersion": "7.5.3"
-        },
-        {
-          "version": "7.5.2",
-          "date": "2026-12-03T12:12:39Z",
-          "localizedDescription": "AltContainerPlus 7.5.2\nソースからの更新で「ダウンロードしたバージョンがソースの指定と一致しない」エラーが出る問題への対策です。\n・各バージョンのIPAをバージョン固定のダウンロードURLで公開するようにしました。ソースのキャッシュが少し古くても誤ったバージョンを掴まなくなるので、今後は更新時の「バージョンが一致しない」エラーが起きにくくなります\n・7.5.1のJITレス証明書インポートの修正も含まれています（7.5.1を飛ばした方も、この版で証明書エラーが直ります）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.2/AltContainer.ipa",
-          "size": 66385705,
-          "buildVersion": "7.5.2"
+          "version": "5.1.0",
+          "date": "2026-11-30T12:19:33Z",
+          "localizedDescription": "AltContainerPlus 5.1.0\n・内蔵ストアを、日本語化したAltStore（フォークのソースからビルド）に置き換え。大半の画面が日本語で表示されるように\n・StikDebugを同梱し、初回起動で自動インストール",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
+          "size": 79632147,
+          "buildVersion": "4.4.0"
         }
       ],
       "appPermissions": {
