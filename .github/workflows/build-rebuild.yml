@@ -1,14 +1,14 @@
-name: Build Rebuild (8.3.0)
+name: Build Rebuild (8.4.0)
 
 on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "8.3.0"
+  ACP_VERSION: "8.4.0"
 
 jobs:
   build:
-    name: Build StickContainer 8.3.0 (rebuild)
+    name: Build StickContainer 8.4.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -31,7 +31,9 @@ jobs:
         working-directory: upstream
         run: |
           git apply ../acp/patches/0001-altcontainerplus-core.patch
+          git apply ../acp/patches/0002-jit-auto.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
+          cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift LiveContainerSwiftUI/Models/
           python3 ../acp/scripts/merge_xcstrings.py Resources/Localizable.xcstrings ../acp/scripts/add_xcstrings.json
@@ -96,7 +98,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-8.3.0
+    name: Release rebuild-8.4.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -112,20 +114,20 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: StickContainer-Lite.ipa
-      - name: Publish prerelease rebuild-8.3.0
+      - name: Publish prerelease rebuild-8.4.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-8.3.0
-          name: StickContainer 8.3.0 (rebuild preview)
+          tag_name: rebuild-8.4.0
+          name: StickContainer 8.4.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/8.3.0.txt
+          body_path: release_notes/8.4.0.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Update published sources to this release
-        # From 8.3.0 the public sources (apps_altcontainerplus.json /
+        # From 8.4.0 the public sources (apps_altcontainerplus.json /
         # apps_esign.json, served from the nightly release assets)
         # describe "StickContainer" and point at the newest rebuild
         # release, so users can update entirely from the source in

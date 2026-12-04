@@ -1,0 +1,139 @@
+diff --git a/LiveContainerSwiftUI/Models/LCAppModel.swift b/LiveContainerSwiftUI/Models/LCAppModel.swift
+index b7dbc37..f76df94 100644
+--- a/LiveContainerSwiftUI/Models/LCAppModel.swift
++++ b/LiveContainerSwiftUI/Models/LCAppModel.swift
+@@ -112,6 +112,19 @@ class LCAppModel: ObservableObject, Hashable {
+         }
+     }
+     
++    /// StickContainer: the script to actually use for a launch.
++    /// The app's own script wins; otherwise, when auto JIT is on,
++    /// the newest script in the shared JIT scripts folder.
++    var effectiveJITLaunchScript: String? {
++        if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
++            return scriptData
++        }
++        if ACPJITScriptStore.autoJITEnabled {
++            return ACPJITScriptStore.newestScript()?.base64
++        }
++        return nil
++    }
++    
+     @Published var uiSelected32BitEmulator : String {
+         didSet {
+             appInfo.selected32BitEmulator = uiSelected32BitEmulator
+@@ -351,6 +364,18 @@ class LCAppModel: ObservableObject, Hashable {
+ #if targetEnvironment(simulator)
+         jitNeeded = false
+ #endif
++        // StickContainer: once an app is launched with JIT using a
++        // script, remember it — the script and the JIT-needed flag
++        // persist in the app's LCAppInfo, so every later launch
++        // enables JIT automatically with no manual step.
++        if jitNeeded, let scriptData = effectiveJITLaunchScript, !scriptData.isEmpty {
++            if jitLaunchScriptJs != scriptData {
++                jitLaunchScriptJs = scriptData
++            }
++            if !uiIsJITNeeded {
++                uiIsJITNeeded = true
++            }
++        }
+         if jitNeeded {
+             if multitask, #available(iOS 17.4, *) {
+                 try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+@@ -364,7 +389,7 @@ class LCAppModel: ObservableObject, Hashable {
+                             return
+                         }
+                         Task {
+-                            if let scriptData = self.jitLaunchScriptJs, !scriptData.isEmpty {
++                            if let scriptData = self.effectiveJITLaunchScript, !scriptData.isEmpty {
+                                 await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: scriptData, appName: self.appInfo.displayName())
+                             } else {
+                                 await self.delegate?.jitLaunch(withPID: pidNumber.intValue, withScript: nil, appName: self.appInfo.displayName())
+@@ -375,7 +400,7 @@ class LCAppModel: ObservableObject, Hashable {
+                 }
+             } else {
+                 // Non-multitask JIT flow remains unchanged
+-                if let scriptData = jitLaunchScriptJs, !scriptData.isEmpty {
++                if let scriptData = effectiveJITLaunchScript, !scriptData.isEmpty {
+                     await delegate?.jitLaunch(withScript: scriptData, appName: self.appInfo.displayName(), classicMode: classicMode)
+                 } else {
+                     await delegate?.jitLaunch(appName: self.appInfo.displayName(), classicMode: classicMode)
+diff --git a/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift b/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
+index 79ceb28..c5fa5f9 100644
+--- a/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/AppSettings/LCAppSettingsView.swift
+@@ -183,6 +183,8 @@ struct LCAppSettingsView: View {
+                                     let data = try Data(contentsOf: url)
+                                     // Store the Base64-encoded string of the file content
+                                     model.jitLaunchScriptJs = data.base64EncodedString()
++                                    // StickContainer: keep a copy in the shared JIT scripts folder.
++                                    ACPJITScriptStore.saveScript(data: data, fileName: url.lastPathComponent)
+                                 } catch {
+                                     errorInfo = "Failed to read file: \(error.localizedDescription)"
+                                     errorShow = true
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+index e33b67f..28c2835 100644
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -1091,10 +1091,16 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                 return
+             }
+         }
+-        guard let result = await jitAlert.open(), result else {
+-            UserDefaults.standard.removeObject(forKey: "selected")
+-            enableJITTask.cancel()
+-            return
++        if ACPJITScriptStore.autoJITEnabled {
++            // StickContainer: auto JIT - wait for the enabler to
++            // finish, then launch right away without the sheet.
++            _ = await enableJITTask.value
++        } else {
++            guard let result = await jitAlert.open(), result else {
++                UserDefaults.standard.removeObject(forKey: "selected")
++                enableJITTask.cancel()
++                return
++            }
+         }
+         LCSharedUtils.launchToGuestApp(withClassicMode: classicMode)
+ 
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index 627abd9..a62e630 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -73,6 +73,8 @@ struct LCSettingsView: View {
+     @State private var isViewAppeared = false
+ 
+     @State private var pairingImporterPresented = false
++
++    @AppStorage("ACPAutoJITOnLaunch", store: LCUtils.appGroupUserDefault) var autoJITOnLaunch = false
+     
+     let storeName = LCUtils.getStoreName()
+     
+@@ -337,6 +339,26 @@ struct LCSettingsView: View {
+                     }
+                 }
+ 
++                Section {
++                    Toggle(isOn: $autoJITOnLaunch) {
++                        Text("lc.settings.autoJIT".loc)
++                    }
++                    if autoJITOnLaunch, let scriptName = ACPJITScriptStore.newestScriptName() {
++                        HStack {
++                            Text("lc.settings.autoJIT.script".loc)
++                            Spacer()
++                            Text(scriptName)
++                                .foregroundStyle(.gray)
++                                .lineLimit(1)
++                                .truncationMode(.middle)
++                        }
++                    }
++                } header: {
++                    Text("JIT")
++                } footer: {
++                    Text("lc.settings.autoJIT.footer".loc)
++                }
++
+                 Section {
+                     HStack {
+                         Image("GitHub")

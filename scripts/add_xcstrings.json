@@ -30,5 +30,17 @@
   "acp.store.open": {
     "en": "Open the Integrated Store (StickContainer)",
     "ja": "統合ストア（StickContainer）を開く"
+  },
+  "lc.settings.autoJIT": {
+    "en": "Auto-enable JIT on Open",
+    "ja": "開いた瞬間にJITを自動有効化"
+  },
+  "lc.settings.autoJIT.script": {
+    "en": "Script to Use (Newest)",
+    "ja": "使うスクリプト（最新のもの）"
+  },
+  "lc.settings.autoJIT.footer": {
+    "en": "Uses the newest JIT script in the JITスクリプト folder and skips the enable-JIT confirmation sheet. Scripts imported for an app are also saved into that folder automatically. Once an app has been launched with JIT, its script is remembered and JIT is enabled automatically on every later launch.",
+    "ja": "「JITスクリプト」フォルダ内の最新のJITスクリプトを自動で使い、有効化の確認シートもスキップします。アプリに取り込んだスクリプトは、このフォルダにも自動で保存されます。一度JITで起動したアプリはスクリプトが記録され、次回以降は自動でJITが有効化されます。"
   }
 }

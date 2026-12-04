@@ -6,7 +6,10 @@
 //  apps come from installation_proxy; apps this store manages are
 //  grouped by signing method (Apple ID / imported certificate) and
 //  carry the green expiry pill, exactly like the StikStore shot.
-//  Refresh, uninstall and JIT all live on the rows now.
+//  Refresh and uninstall live on the rows. JIT is NOT here: its
+//  targets are the container's guest apps, and it is handled by
+//  the host (auto-JIT records + JIT scripts), not for apps
+//  installed on the device (8.4.0).
 //
 
 import SwiftUI
@@ -23,8 +26,6 @@ struct MyAppsView: View {
     @State private var searchText = ""
     @State private var confirmUninstall: DeviceLink.InstalledAppInfo?
     @State private var importingIPA = false
-    @State private var jitLog: [String] = []
-    @State private var jitBusyBundleID: String?
 
     private var records: [String: RefreshRegistry.Record] {
         Dictionary(uniqueKeysWithValues: RefreshRegistry.records().map { ($0.bundleID, $0) })
@@ -76,25 +77,6 @@ struct MyAppsView: View {
                         Text("デバイス上のアプリを取得できていません。VPN（LocalDevVPN等）とペアリングを確認してください。")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
-                    }
-
-                    if !jitLog.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("JITログ")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            StikCard {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    ForEach(Array(jitLog.enumerated()), id: \.offset) { _, line in
-                                        Text(line)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(14)
-                            }
-                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -202,21 +184,6 @@ struct MyAppsView: View {
                     .lineLimit(1)
             }
             Spacer()
-            if jitBusyBundleID == app.bundleID {
-                ProgressView()
-            } else {
-                Button {
-                    enableJIT(for: app)
-                } label: {
-                    Image(systemName: "bolt.fill")
-                        .font(.system(size: 15))
-                        .foregroundStyle(.orange)
-                        .frame(width: 34, height: 34)
-                        .glassCircle(tint: Color.orange.opacity(0.30))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("JITを有効化")
-            }
             if let record, let days = ExpiryCalculator.daysRemaining(for: record, importedStore: importedStore) {
                 ExpiryPill(daysRemaining: days)
             }
@@ -272,25 +239,6 @@ struct MyAppsView: View {
                 }
             } catch {
                 await MainActor.run { errorText = error.localizedDescription }
-            }
-        }
-    }
-
-    private func enableJIT(for app: DeviceLink.InstalledAppInfo) {
-        jitBusyBundleID = app.bundleID
-        errorText = nil
-        jitLog = ["\(app.name) のJITを有効化しています…"]
-        Task.detached(priority: .userInitiated) {
-            do {
-                try DeviceLink.shared.enableJIT(bundleID: app.bundleID) { line in
-                    Task { @MainActor in jitLog.append(line) }
-                }
-                await MainActor.run { jitBusyBundleID = nil }
-            } catch {
-                await MainActor.run {
-                    errorText = error.localizedDescription
-                    jitBusyBundleID = nil
-                }
             }
         }
     }

@@ -1,7 +1,7 @@
 #!/bin/bash
-# AltContainerPlus 8.3.0 (rebuild) packaging.
+# AltContainerPlus 8.4.0 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 8.3.0
+#   - host rebranded to "StickContainer", version 8.4.0
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 8.3.0" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 8.3.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 8.4.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 8.4.0" "$INFO_PLIST"
 
 # Remove the SideStore support framework shipped in the archive: the
 # SideStore-based store is gone in 8.1.0 and nothing may load it.

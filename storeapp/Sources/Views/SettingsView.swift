@@ -285,7 +285,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickContainer 8.3.0）")
+                        Text("1.0.0（StickContainer 8.4.0）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickContainerは、署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
