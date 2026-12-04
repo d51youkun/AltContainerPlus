@@ -12,96 +12,48 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "AltContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.3/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.1/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66386950,
+      "size": 67140174,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.5.3",
-      "versionDate": "2026-12-03T12:24:27Z",
+      "version": "7.8.1",
+      "versionDate": "2026-12-04T10:28:21Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
         {
-          "version": "7.5.3",
-          "date": "2026-12-03T12:24:27Z",
-          "localizedDescription": "AltContainerPlus 7.5.3\n起動時のコード署名エラーを修正しました。\n・JIT（StikDebug）で起動するアプリはJITレス署名が要らないのに、証明書の署名エラーで起動が止まってしまう問題を修正。JITで起動する場合は署名エラーを無視して起動します（JITレスで起動する場合は今まで通り署名が必要です）\n・7.5.2の変更（ソースのダウンロード先をバージョン固定化）も含みます",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.3/AltContainer.ipa",
-          "size": 66386950,
-          "buildVersion": "7.5.3"
+          "version": "7.8.1",
+          "date": "2026-12-04T10:28:21Z",
+          "localizedDescription": "AltContainerPlus 7.8.1\n内蔵ストアの「見つける」クラッシュ修正と、リフレッシュ失敗の切り分け・対策です。\n\n1. 「見つける」（Browse）タブのクラッシュを修正しました\n・内蔵ストアで「見つける」を開くと例外ダイアログが出て使えない問題がありました。ソース内のスクリーンショット情報（縦横比が異常なもの）が原因で、カルーセルのレイアウト計算が壊れていました。\n・ストア側のレイアウト値に異常値が入らないよう、実行時にサニタイズするガードを追加しました。「見つける」からAltContainerのインストールまで進めるようになります。\n\n2. 内蔵ストアのソースをAltContainerソースに置き換えました\n・内蔵ストアの初回起動時に、公式AltStoreソースを外し、AltContainerのソースを登録済みにします（初回のみ。あとから手動で追加し直したソースはそのまま残ります）。\n・これにより、マイアプリの「AltStore」エントリの更新で公式AltStoreが届くことはなくなり、無駄なApp ID登録（AltStore本体＋ウィジェット分）も発生しなくなります。AltContainer本体は、登録されたソースからインストールするとマイアプリに並び、そこから更新・リフレッシュできます。\n\n3. 設定タブに「内蔵ストアの状態」表示を追加しました\n・設定タブの「内蔵ストア」欄で、ストアから見た (1) リモートAltServerのオン/オフ、(2) ペアリングファイルの有無・サイズ・保存日時、(3) 登録済みソース数、を確認できるようになりました（内蔵ストアを最後に開いた時点の状態です）。\n・リフレッシュが失敗したときは、まずここが全部そろっているか確認してください。ペアリングが「なし」の場合は、AltContainerの設定からペアリングファイルをアップロードし直してください。\n\n4. 内蔵ストアの表示名を変更しました\n・内蔵ストアの表示名「AltStore」を「AltContainer」に、ソース内の開発者名を「AltContainerチーム」に変更しました（内部のID類は互換のため変更していません）。\n\n5. リフレッシュ失敗について\n・接続やペアリングの段階は通るようになりましたが、インストール段階で失敗する場合は、内蔵ストアの「設定 → エラーログ」に残る詳細（IdeviceError の内容）が原因特定に必要です。失敗した直後のエラーログを送ってもらえると、的確に直せます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.1/AltContainer.ipa",
+          "size": 67140174,
+          "buildVersion": "7.8.1"
         },
         {
-          "version": "7.5.2",
-          "date": "2026-12-03T12:12:39Z",
-          "localizedDescription": "AltContainerPlus 7.5.2\nソースからの更新で「ダウンロードしたバージョンがソースの指定と一致しない」エラーが出る問題への対策です。\n・各バージョンのIPAをバージョン固定のダウンロードURLで公開するようにしました。ソースのキャッシュが少し古くても誤ったバージョンを掴まなくなるので、今後は更新時の「バージョンが一致しない」エラーが起きにくくなります\n・7.5.1のJITレス証明書インポートの修正も含まれています（7.5.1を飛ばした方も、この版で証明書エラーが直ります）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.2/AltContainer.ipa",
-          "size": 66385705,
-          "buildVersion": "7.5.2"
-        },
-        {
-          "version": "7.5.1",
-          "date": "2026-12-03T11:39:09Z",
-          "localizedDescription": "AltContainerPlus 7.5.1\nJITレスモードの証明書エラーを修正しました。\n・内蔵AltStoreから証明書を取り込む際、パスワードの扱いが誤っていて署名の検証に失敗する問題を修正（「コード署名が無効です」「lc.signer.latestCertificateInvalid」エラー）\n・更新後は、設定→JITレスで「AltStoreから証明書をインポート」をもう一度押してから、JITレス診断のテストを実行してください",
+          "version": "5.1.2",
+          "date": "2026-11-30T13:12:04Z",
+          "localizedDescription": "AltContainerPlus 5.1.2\n・AltStoreのソースから「アップデート」として上書きできるよう、バージョン表記を揃えた更新（機能変更なし）",
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66385699,
-          "buildVersion": "7.5.1"
+          "size": 79632073,
+          "buildVersion": "5.1.2"
         },
         {
-          "version": "7.4.1",
-          "date": "2026-12-03T10:33:24Z",
-          "localizedDescription": "AltContainerPlus 7.4.1\n・フォルダ名を分かりやすく変更：JITスクリプトの保存先は「JITスクリプト」フォルダに、ペアリングファイルの保存先は「ペアリングファイル」フォルダに。今までのフォルダの中身は初回起動時に自動で引っ越すので、そのまま使える",
+          "version": "5.1.1",
+          "date": "2026-11-30T12:56:59Z",
+          "localizedDescription": "AltContainerPlus 5.1.1\n・内蔵AltStoreとのApp Group設定を揃え、連携を安定化",
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66385542,
-          "buildVersion": "7.4.1"
+          "size": 79632161,
+          "buildVersion": "4.4.0"
         },
         {
-          "version": "7.4.0",
-          "date": "2026-12-03T10:20:02Z",
-          "localizedDescription": "AltContainerPlus 7.4.0\n・ペアリングの統一：StikDebugでペアリングしたファイルはAltContainerが自動で取り込み（設定タブにファイル名と日時を表示）、内蔵AltStoreを開いた時に新しい方へ自動で同期されるようになった。StikDebug側にも自動で配置されるので、1回のペアリングでStikDebugとAltStoreの両方が使える\n・内蔵ストアの「戻る」ボタンがLiveProcess（マルチタスク）モードでも出るようになった。今まではクラシックモードでしか付いていなかった",
+          "version": "5.1.0",
+          "date": "2026-11-30T12:19:33Z",
+          "localizedDescription": "AltContainerPlus 5.1.0\n・内蔵ストアを、日本語化したAltStore（フォークのソースからビルド）に置き換え。大半の画面が日本語で表示されるように\n・StikDebugを同梱し、初回起動で自動インストール",
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66384657,
-          "buildVersion": "7.4.0"
-        },
-        {
-          "version": "7.3.0",
-          "date": "2026-12-03T09:49:34Z",
-          "localizedDescription": "AltContainerPlus 7.3.0\n・JITの自動有効化を追加（設定→JIT→「開いた瞬間にJITを自動有効化」）：アプリに取り込んだJITスクリプトは「AltContainer JIT」フォルダにも自動保存され、起動時はその中の最新のスクリプトを自動で使う。有効化の確認シートもスキップされる\n・複数のLiveContainerの表示名をAppNest2/3からAltContainerPlus2/3に変更（中身のIDは今までのインストールと一致させたまま）\n・内蔵ストアのリモートペアリング対策（ホストへの継続バックグラウンドタスク識別子の登録）は7.2.2で対応済み",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66381213,
-          "buildVersion": "7.3.0"
-        },
-        {
-          "version": "7.2.2",
-          "date": "2026-12-03T09:43:41Z",
-          "localizedDescription": "AltContainerPlus 7.2.2\n・内蔵ストアの「リモートAltServer」セットアップで、設定アプリのデベロッパモードに「Pair with AltStore」が出てこない問題への対策：ペアリングの待ち受けを維持する継続バックグラウンドタスクの識別子がホスト側に未登録で、待ち受け開始自体が失敗していた可能性が高いため、ホストに識別子（com.rileytestut.AltStore.* など）を登録した",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66377797,
-          "buildVersion": "7.2.2"
-        },
-        {
-          "version": "7.2.1",
-          "date": "2026-12-02T22:08:59Z",
-          "localizedDescription": "AltContainerPlus 7.2.1\n・内蔵ストアのIPA差し替えが失敗する問題を修正（変換時に実行ファイルのdylib化が実際には行われておらず、差し替えたストアが起動できなかった）。変換できたかどうかを機械的に検証してから有効化するようになった\n・通常のインストール操作でAltStoreのIPAを選んだ場合も、ゲストアプリとしてではなく内蔵ストアへの差し替えとして処理するようになった（それ以外のIPAは通常通りインストールされる）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66377787,
-          "buildVersion": "7.2.1"
-        },
-        {
-          "version": "7.2.0",
-          "date": "2026-12-02T12:24:51Z",
-          "localizedDescription": "AltContainerPlus 7.2.0\n・内蔵ストアをAltStoreのIPAから差し替えられるようになった（設定→「内蔵ストア」）。内蔵ストアは自分自身をアップデートできないため、新しいAltStoreのIPAを取り込むと、iPadレイアウト化と日本語化を自動で行って内蔵ストアと置き換える。サインイン状態・ペアリング・データはそのまま引き継がれる。標準の内蔵ストアに戻すこともできる\n・内蔵ストアに「AltStore 2.3.3アップデート」の案内が引き続き出ていた問題を修正（今度こそ消える）\n・ホスト設定の「内蔵のAltStoreから証明書をインポート」が「証明書が見つかりません」になる問題を修正\n・ソースやブラウズで内蔵ストアが落ちる問題への対策を強化",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66373176,
-          "buildVersion": "7.2.0"
-        },
-        {
-          "version": "7.1.0",
-          "date": "2026-12-02T11:50:55Z",
-          "localizedDescription": "AltContainerPlus 7.1.0\n・内蔵ストアに「AltStore 2.3.3アップデート」の案内が出なくなる（ストア自身はコンテナ内から更新できず、案内自体がAltServerでの手動再インストールを求めるものだったため。内蔵ストアの更新は引き続きAltContainerのアップデートで届く。他のアプリのアップデート表示は今まで通り）\n・ソースやブラウズで内蔵ストアが落ちる問題への対策を強化（レイアウト計算に異常な値が入っても落ちないようガードを追加）",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66357268,
-          "buildVersion": "7.1.0"
+          "size": 79632147,
+          "buildVersion": "4.4.0"
         }
       ],
       "appPermissions": {
