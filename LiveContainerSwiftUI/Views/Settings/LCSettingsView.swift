@@ -565,6 +565,20 @@ struct LCSettingsView: View {
                     Text("lc.settings.builtinStore.footer".loc)
                 }
 
+                // AltContainerPlus 7.9.0: self-update via minimuxer,
+                // without going through the builtin store.
+                Section {
+                    NavigationLink {
+                        LCSelfUpdateView()
+                    } label: {
+                        Label("lc.selfUpdate.title".loc, systemImage: "arrow.down.circle")
+                    }
+                } header: {
+                    Text("lc.selfUpdate.section".loc)
+                } footer: {
+                    Text("lc.selfUpdate.sectionFooter".loc)
+                }
+
                 Section {
                     Text(LCUtils.getVersionInfo())
                         .foregroundStyle(.gray)

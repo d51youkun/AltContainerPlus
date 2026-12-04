@@ -34019,6 +34019,454 @@
           }
         }
       }
+    },
+    "lc.selfUpdate.section": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Self Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本体の更新"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.sectionFooter": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update AltContainer itself directly, without the builtin store."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内蔵ストアを使わず、AltContainer本体を直接更新します。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update AltContainer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerを更新"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.intro": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainer installs an update over itself using the device's installation service (the SideStore approach), through the pairing file and the LocalDevVPN tunnel. The builtin store is not involved."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainerがペアリングファイルとLocalDevVPNトンネルを使って、端末のインストールサービスへ直接更新を入れます（SideStore方式）。内蔵ストアは使いません。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.prereq": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prerequisites"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前提チェック"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.pairing": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pairing File"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ペアリングファイル"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.connection": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device Connection (VPN Tunnel)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末への接続（VPNトンネル）"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.recheck": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check Again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再確認"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.install": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.pickSigned": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a Signed IPA and Install"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名済みIPAを選んでインストール"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.downloadLatest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download the Latest AltContainer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新のAltContainerをダウンロード"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.signingNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only an IPA already signed for this device (e.g. in E-Sign or AltStore) can be installed. The downloaded IPA is unsigned: sign it in E-Sign etc. first, then install it from the button above."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールできるのは、この端末向けに署名済みのIPA（E-SignやAltStoreで署名したもの）だけです。ダウンロードしたIPAは未署名なので、先にE-Signなどで署名してから上のボタンで入れてください。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.log": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Log"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ログ"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logReading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the IPA..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPAを読み込んでいます..."
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logReadFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the selected file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選んだファイルを読めませんでした。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logTarget": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target: %@ (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "対象: %@（%@）"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logStartFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not start the installation service connection"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールサービスへの接続を開始できませんでした"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logUploading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploading the IPA to the device..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPAを端末へ送っています..."
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSelfWarning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing over AltContainer itself: the app will close while installing. This is expected."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainer本体への上書きです。インストール中にアプリが終了します（正常です）。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logInstalling": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installing..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールしています..."
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install request completed."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストール要求が完了しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logInstallFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Install failed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インストールに失敗しました"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logFetchingSource": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching the source..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソースを取得しています..."
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSourceParseFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the source."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ソースを読めませんでした。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDownloading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading AltContainer %@..."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AltContainer %@ をダウンロードしています..."
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDownloaded": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存しました: %@"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logUnsignedNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This IPA is unsigned. Sign it in E-Sign etc., then use \"Pick a Signed IPA and Install\"."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このIPAは未署名です。E-Signなどで署名してから「署名済みIPAを選んでインストール」で入れてください。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDownloadFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download failed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードに失敗しました"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

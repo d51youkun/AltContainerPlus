@@ -15,3 +15,6 @@ lc-resources/
 # Local SDKs and docs
 sdks/
 doc/
+
+# AltContainerPlus: minimuxer.xcframework is fetched by CI into Vendor/
+Vendor/
