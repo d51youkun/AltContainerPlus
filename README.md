@@ -158,7 +158,7 @@ IPA 内の `.app` の Info.plist（`CFBundleIcons`）と Assets.car からアイ
 
 ## リビルド版「StickContainer」（rebuildブランチ）
 
-リビルド版は全面作り直しです。土台は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコードで、内蔵アプリはAltStore（AltSign）＋StikDebug（idevice）を組み合わせた自前の統合アプリです。8.2.0で表示名を「StickContainer」に改名し、内蔵アプリのUIにStikStoreのデザインをiPad向けに移植しました（ピル型タブバー、ステータスピル、期限ピル）。ペアリングファイルはホストが保持し、内蔵アプリとStikDebugへ自動共有されます。プレビューは rebuild-8.2.0 リリースから入手できます。現行の安定版は nightly（7.10.0）のままです。
+リビルド版は全面作り直しです。土台は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコードで、内蔵アプリはAltStore（AltSign）＋StikDebug（idevice）を組み合わせた自前の統合アプリ「StickContainer」です。UIはStikStoreのデザインをiPad向けに移植し、8.3.0でLiquid Glassマテリアルを採用しました。ペアリングファイルはホストが保持し、内蔵アプリとStikDebugへ自動共有されます。最新版は rebuild-8.3.0 リリースから入手でき、公開ソース（StickContainer）にも最新版として掲載されるため、内蔵アプリのソースからそのまま更新できます。
 
 インストール（ターミナル）:
 curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh

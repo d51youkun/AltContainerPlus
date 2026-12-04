@@ -16,7 +16,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.stikBackground.ignoresSafeArea()
+            GlassPageBackground()
 
             Group {
                 switch selection {

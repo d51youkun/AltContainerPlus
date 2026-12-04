@@ -56,7 +56,7 @@ struct BrowseView: View {
                 .frame(maxWidth: 1180)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color.stikBackground)
+            .background(GlassPageBackground())
             .refreshable { await sourceStore.refresh() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {

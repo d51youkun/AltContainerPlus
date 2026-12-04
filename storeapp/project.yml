@@ -2,7 +2,7 @@ name: StoreApp
 options:
   bundleIdPrefix: com.altcontainer
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "26.0"
   createIntermediateGroups: true
 packages:
   ZIPFoundation:
@@ -39,4 +39,9 @@ targets:
         SWIFT_VERSION: "5.0"
         ENABLE_BITCODE: NO
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
-        OTHER_LDFLAGS: "$(SRCROOT)/Vendor/idevice/libidevice_ffi.a -framework Security -framework SystemConfiguration -liconv -lresolv"
+        # -ObjC is REQUIRED: AltSign is linked as a static archive and
+        # its Objective-C categories (ALTAppleAPI+Authentication,
+        # NSError+ALTErrors, NSFileManager+Apps) live in category-only
+        # object files that the linker otherwise never pulls in, which
+        # caused an unrecognized-selector crash on sign-in.
+        OTHER_LDFLAGS: "-ObjC $(SRCROOT)/Vendor/idevice/libidevice_ffi.a -framework Security -framework SystemConfiguration -liconv -lresolv"

@@ -140,6 +140,9 @@ struct AppDetailView: View {
                             .disabled(coordinator.isWorking || !canInstall)
                         }
                     }
+                    .scrollContentBackground(.hidden)
+                    .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
+                    .background(GlassPageBackground())
                 } else {
                     ProgressView("読み込んでいます…")
                 }

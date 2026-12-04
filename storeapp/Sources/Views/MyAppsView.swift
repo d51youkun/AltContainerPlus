@@ -102,7 +102,7 @@ struct MyAppsView: View {
                 .frame(maxWidth: 780)
                 .frame(maxWidth: .infinity)
             }
-            .background(Color.stikBackground)
+            .background(GlassPageBackground())
             .refreshable { load() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -212,7 +212,7 @@ struct MyAppsView: View {
                         .font(.system(size: 15))
                         .foregroundStyle(.orange)
                         .frame(width: 34, height: 34)
-                        .background(Color.orange.opacity(0.13), in: Circle())
+                        .glassCircle(tint: Color.orange.opacity(0.30))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("JITを有効化")

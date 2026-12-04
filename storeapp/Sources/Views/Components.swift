@@ -4,8 +4,10 @@
 //
 //  Shared building blocks ported from the StikStore screenshots:
 //  top status pills, large title header, floating pill tab bar,
-//  expiry pill, GET pill button and white card rows. iPad: content
-//  is width-capped and centered; the tab bar floats centered.
+//  expiry pill, GET pill button and card rows. Since 8.3.0 every
+//  surface uses the Liquid Glass material (glassEffect) over a soft
+//  blue gradient backdrop, which keeps text readable on iPad where
+//  the previous flat white-on-gray rendering looked washed out.
 //
 
 import SwiftUI
@@ -13,12 +15,63 @@ import SwiftUI
 // MARK: - Colors (StikStore palette)
 
 extension Color {
-    /// Very light gray page background.
-    static let stikBackground = Color(red: 0.945, green: 0.945, blue: 0.965)
+    /// Fallback flat page background (behind the gradient).
+    static let stikBackground = Color(red: 0.93, green: 0.945, blue: 0.985)
     /// Light green used by the status / expiry pills.
     static let stikPillGreen = Color(red: 0.885, green: 0.965, blue: 0.90)
-    static let stikPillGreenText = Color(red: 0.13, green: 0.62, blue: 0.28)
-    static let stikDotGreen = Color(red: 0.25, green: 0.78, blue: 0.38)
+    static let stikPillGreenText = Color(red: 0.10, green: 0.52, blue: 0.24)
+    static let stikDotGreen = Color(red: 0.16, green: 0.68, blue: 0.30)
+}
+
+// MARK: - Liquid Glass helpers
+
+extension View {
+    /// Liquid Glass capsule (status pills, expiry pills, segments).
+    func glassCapsule(tint: Color? = nil) -> some View {
+        let glass: Glass = tint.map { .regular.tint($0) } ?? .regular
+        return glassEffect(glass, in: Capsule())
+    }
+
+    /// Liquid Glass circle (floating + button, round icon buttons).
+    func glassCircle(tint: Color? = nil) -> some View {
+        let glass: Glass = tint.map { .regular.tint($0) } ?? .regular
+        return glassEffect(glass, in: Circle())
+    }
+
+    /// Liquid Glass rounded rectangle (cards, search field).
+    func glassRounded(_ cornerRadius: CGFloat, tint: Color? = nil) -> some View {
+        let glass: Glass = tint.map { .regular.tint($0) } ?? .regular
+        return glassEffect(glass, in: RoundedRectangle(cornerRadius: cornerRadius))
+    }
+}
+
+/// Page backdrop: a soft blue-white gradient plus two blurred
+/// accent blobs, so the Liquid Glass surfaces have color to refract
+/// and foreground text keeps strong contrast everywhere.
+struct GlassPageBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.965, green: 0.98, blue: 1.0),
+                    Color(red: 0.905, green: 0.94, blue: 0.995),
+                    Color(red: 0.94, green: 0.95, blue: 0.99)
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+            Circle()
+                .fill(SettingsStore.accentColor.opacity(0.18))
+                .frame(width: 460, height: 460)
+                .blur(radius: 100)
+                .offset(x: 300, y: -340)
+            Circle()
+                .fill(Color(red: 0.30, green: 0.72, blue: 0.95).opacity(0.15))
+                .frame(width: 420, height: 420)
+                .blur(radius: 100)
+                .offset(x: -300, y: 420)
+        }
+        .ignoresSafeArea()
+    }
 }
 
 // MARK: - Status pills header
@@ -38,12 +91,14 @@ struct StatusHeaderView: View {
                 if let leftPillText {
                     StatusPill(text: leftPillText,
                                dotColor: leftPillIsWarning ? .orange : .stikDotGreen,
-                               textColor: leftPillIsWarning ? .orange : .stikPillGreenText)
+                               textColor: leftPillIsWarning ? .orange : .stikPillGreenText,
+                               tint: leftPillIsWarning ? Color.orange.opacity(0.35) : Color.stikPillGreen.opacity(0.55))
                 }
                 Spacer()
                 StatusPill(text: connected ? "接続中" : "未接続",
                            dotColor: connected ? .stikDotGreen : .gray,
-                           textColor: connected ? .stikPillGreenText : .secondary)
+                           textColor: connected ? .stikPillGreenText : .secondary,
+                           tint: connected ? Color.stikPillGreen.opacity(0.55) : Color.gray.opacity(0.25))
             }
             Text(title)
                 .font(.system(size: 32, weight: .bold))
@@ -63,6 +118,7 @@ struct StatusPill: View {
     let text: String
     let dotColor: Color
     let textColor: Color
+    var tint: Color = Color.stikPillGreen.opacity(0.55)
 
     var body: some View {
         HStack(spacing: 6) {
@@ -73,13 +129,9 @@ struct StatusPill: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(textColor)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
-        .background(Color.stikPillGreen, in: Capsule())
-        .overlay {
-            Capsule().stroke(Color.white, lineWidth: 1.5)
-        }
-        .shadow(color: .black.opacity(0.06), radius: 4, y: 2)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 7)
+        .glassCapsule(tint: tint)
     }
 }
 
@@ -98,14 +150,14 @@ struct ExpiryPill: View {
                 .font(.system(size: 13, weight: .semibold))
         }
         .foregroundStyle(foreground)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(background, in: Capsule())
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .glassCapsule(tint: background.opacity(0.6))
     }
 
     private var foreground: Color {
-        if daysRemaining <= 0 { return Color(red: 0.80, green: 0.22, blue: 0.18) }
-        if daysRemaining <= 2 { return Color(red: 0.85, green: 0.50, blue: 0.10) }
+        if daysRemaining <= 0 { return Color(red: 0.75, green: 0.18, blue: 0.15) }
+        if daysRemaining <= 2 { return Color(red: 0.80, green: 0.45, blue: 0.06) }
         return .stikPillGreenText
     }
 
@@ -128,8 +180,8 @@ struct GetPillButton: View {
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(SettingsStore.accentColor)
                 .padding(.horizontal, 20)
-                .padding(.vertical, 7)
-                .background(SettingsStore.accentColor.opacity(0.14), in: Capsule())
+                .padding(.vertical, 8)
+                .glassCapsule(tint: SettingsStore.accentColor.opacity(0.30))
         }
         .buttonStyle(.plain)
     }
@@ -157,9 +209,9 @@ struct StikSearchField: View {
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(Color(red: 0.905, green: 0.905, blue: 0.925), in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 13)
+        .padding(.vertical, 10)
+        .glassRounded(16)
     }
 }
 
@@ -187,8 +239,8 @@ enum StickTab: Int, CaseIterable {
     }
 }
 
-/// White capsule tab bar floating above the bottom edge, centered,
-/// ~360pt wide — the StikStore signature element.
+/// Liquid Glass capsule tab bar floating above the bottom edge,
+/// centered, ~360pt wide — the StikStore signature element.
 struct FloatingTabBar: View {
     @Binding var selection: StickTab
 
@@ -211,8 +263,8 @@ struct FloatingTabBar: View {
                     .padding(.vertical, 8)
                     .background {
                         if selection == tab {
-                            RoundedRectangle(cornerRadius: 24)
-                                .fill(SettingsStore.accentColor.opacity(0.13))
+                            Capsule()
+                                .fill(SettingsStore.accentColor.opacity(0.16))
                         }
                     }
                 }
@@ -221,8 +273,7 @@ struct FloatingTabBar: View {
         }
         .padding(6)
         .frame(width: 360)
-        .background(Color.white, in: Capsule())
-        .shadow(color: .black.opacity(0.13), radius: 16, y: 6)
+        .glassCapsule()
     }
 }
 
@@ -237,22 +288,20 @@ struct FloatingPlusButton: View {
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(SettingsStore.accentColor)
                 .frame(width: 54, height: 54)
-                .background(SettingsStore.accentColor.opacity(0.16), in: Circle())
-                .shadow(color: .black.opacity(0.10), radius: 8, y: 3)
+                .glassCircle(tint: SettingsStore.accentColor.opacity(0.28))
         }
         .buttonStyle(.plain)
     }
 }
 
-// MARK: - White card container
+// MARK: - Glass card container
 
 struct StikCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
         content
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 20))
-            .shadow(color: .black.opacity(0.05), radius: 8, y: 3)
+            .glassRounded(24)
     }
 }
 

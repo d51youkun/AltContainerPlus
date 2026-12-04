@@ -1,0 +1,24 @@
+StickContainer 8.3.0（全面リビルド版・フェーズ4プレビュー）
+
+8.2.0の実機フィードバックを受けた修正版です。
+- サインインでクラッシュする問題を修正：AltSignの認証メソッド（カテゴリ実装）が静的リンク時に取り込まれていなかったのが原因で、リンク設定に -ObjC を追加しました
+- 内蔵アプリのUIにLiquid Glassマテリアルを採用：ピル型タブバー、ステータスピル、カード、検索欄、GETボタン、＋ボタンをガラス質感に作り直し、背景も淡いブルーのグラデーションに変更して、iPadで読みやすくしました
+- 内蔵アプリの「戻る」ボタンを削除（StikDebug側の終了ボタンは従来通り）
+- 公開ソースを「StickContainer」に切替：ソースの最新版がこの8.3.0を指すようになり、今後は新しいバージョンが出たら内蔵アプリのソースからそのまま更新できます（リリース時にソースJSONが自動更新される仕組みを組み込みました）
+- 機能は従来通り：AltStore方式ログイン（リモートanisette）、Apple ID署名、証明書インポート署名、AltStore形式ソース、インストール/リフレッシュ、JIT有効化。SideStoreは含まれていません
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+
+このプレビューのIPA直接リンク:
+https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-8.3.0/StickContainer.ipa
+（StikDebugなしの軽量版: StickContainer-Lite.ipa）
+
+実機で試してほしいこと:
+1. アプリ一覧左上のストアアイコンから「StickContainer」を開く（Liquid Glassの見た目になっているか、戻るボタンが無いか）
+2. 設定タブでApple IDにサインイン（クラッシュせず、2ファクタ認証コードの入力欄が出るか）
+3. 見つけるタブでソースの最新版が「StickContainer 8.3.0」として表示され、更新できるか
+4. マイアプリで各アプリの期限ピル表示と、アプリの操作からJIT有効化
+うまくいかない場合は、設定タブのanisetteサーバーを「自動選択に戻す」か別のサーバー指定を試してください。
+
+注意: これはリビルドのフェーズ4プレビューです。nightlyリリース自体（7.10.0のIPA）は変更していません（更新したのはソースJSONのアセットのみです）。
