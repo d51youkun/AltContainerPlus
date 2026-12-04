@@ -543,10 +543,10 @@ static NSDirectionalEdgeInsets ACPSanitizedEdgeInsets(NSDirectionalEdgeInsets in
 // Snapshot of the builtin store's own view of the Remote AltServer
 // prerequisites, written to the shared (app group) defaults so
 // AltContainer's Settings tab can show it under "Built-in Store".
-// sourcesCount is only known once a managed object context is at
-// hand (see ACPSetupStoreSources); when nil, the previous value is
-// preserved.
-static void ACPWriteBuiltinStoreStatus(NSNumber *sourcesCount) {
+// sourcesCount / lastStoreError are only known once a managed object
+// context is at hand (see ACPStoreManagementForContext); when nil,
+// the previous value is preserved.
+static void ACPWriteBuiltinStoreStatus(NSNumber *sourcesCount, NSString *lastStoreError) {
     @try {
         NSMutableDictionary *status = [NSMutableDictionary dictionary];
         NSUserDefaults *storeDefaults = [[NSUserDefaults alloc] initWithSuiteName:@"group.com.rileytestut.AltStore"];
@@ -578,13 +578,16 @@ static void ACPWriteBuiltinStoreStatus(NSNumber *sourcesCount) {
             return;
         }
         NSUserDefaults *shared = [[NSUserDefaults alloc] initWithSuiteName:suiteName];
+        NSDictionary *old = [shared dictionaryForKey:@"ACPBuiltinStoreStatus"];
         if (sourcesCount) {
             status[@"sourcesCount"] = sourcesCount;
-        } else {
-            NSNumber *oldCount = [shared dictionaryForKey:@"ACPBuiltinStoreStatus"][@"sourcesCount"];
-            if (oldCount) {
-                status[@"sourcesCount"] = oldCount;
-            }
+        } else if (old[@"sourcesCount"]) {
+            status[@"sourcesCount"] = old[@"sourcesCount"];
+        }
+        if (lastStoreError) {
+            status[@"lastStoreError"] = lastStoreError;
+        } else if (old[@"lastStoreError"]) {
+            status[@"lastStoreError"] = old[@"lastStoreError"];
         }
         status[@"updatedAt"] = @([NSDate date].timeIntervalSince1970);
         [shared setObject:status forKey:@"ACPBuiltinStoreStatus"];
@@ -593,29 +596,96 @@ static void ACPWriteBuiltinStoreStatus(NSNumber *sourcesCount) {
     }
 }
 
+// Formats the store's most recent LoggedError (including the
+// underlying idevice FFI error chain that OnDeviceError stores under
+// NSUnderlyingErrorKey) into one short line for the status snapshot,
+// so a failed install/refresh can be diagnosed from AltContainer's
+// Settings instead of digging through the store's Error Log.
+static NSString *ACPFormatLoggedError(id loggedError) {
+    NSString *domain = [loggedError valueForKey:@"domain"];
+    NSNumber *code = [loggedError valueForKey:@"code"];
+    NSMutableString *text = [NSMutableString stringWithFormat:@"%@ (%@)", domain ?: @"?", code ?: @"?"];
+    id userInfo = [loggedError valueForKey:@"userInfo"];
+    id underlying = [userInfo isKindOfClass:NSDictionary.class] ? userInfo[NSUnderlyingErrorKey] : nil;
+    int depth = 0;
+    while ([underlying isKindOfClass:NSError.class] && depth < 4) {
+        NSError *error = (NSError *)underlying;
+        [text appendFormat:@" -> %@ (%ld)", error.domain, (long)error.code];
+        id subCode = error.userInfo[@"subCode"];
+        if (subCode) {
+            [text appendFormat:@" subCode=%@", subCode];
+        }
+        NSString *message = error.userInfo[NSLocalizedDescriptionKey];
+        if ([message isKindOfClass:NSString.class] && message.length) {
+            [text appendFormat:@": %@", message];
+        }
+        underlying = error.userInfo[NSUnderlyingErrorKey];
+        depth++;
+    }
+    if (text.length > 280) {
+        return [text substringToIndex:280];
+    }
+    return text;
+}
+
+// Refreshes the context-dependent parts of the status snapshot
+// (source count + most recent store error) from any store context.
+static void ACPRefreshStoreStatusFromContext(NSManagedObjectContext *context) {
+    NSFetchRequest *sourceRequest = [[NSFetchRequest alloc] initWithEntityName:@"Source"];
+    NSUInteger count = [context countForFetchRequest:sourceRequest error:nil];
+    NSString *lastError = nil;
+    NSFetchRequest *errorRequest = [[NSFetchRequest alloc] initWithEntityName:@"LoggedError"];
+    errorRequest.sortDescriptors = @[[NSSortDescriptor sortDescriptorWithKey:@"date" ascending:NO]];
+    errorRequest.fetchLimit = 1;
+    NSArray *errors = [context executeFetchRequest:errorRequest error:nil];
+    if (errors.count) {
+        lastError = ACPFormatLoggedError(errors.firstObject);
+    }
+    ACPWriteBuiltinStoreStatus(count != NSNotFound ? @(count) : nil, lastError);
+}
+
 static IMP ACPOriginalSetSourceURL = NULL;
 static SEL ACPSetSourceURLSelector = NULL;
 
-// Runs on the builtin source's managed object context (prepareDatabase
-// calls setSourceURL: from inside its performAndWait). One-time setup
-// (flag in the shared defaults, so a source the user deliberately
-// re-adds or removes afterwards is left alone):
+// The store-side management pass, run on any context of the store's
+// database that contains the builtin source. Returns YES when the
+// builtin source was found (i.e. this is the store's database).
+// One-time setup (flag in the shared defaults, so a source the user
+// deliberately re-adds or removes afterwards is left alone):
 //  - remove the official AltStore source (apps.altstore.io): its
 //    "AltStore" entry is the store app, which does not exist as an
 //    installed app inside the container, so updating it can only fail
 //    partway and burn App ID registrations (AltStore + its widget).
 //  - register the AltContainer source, so AltContainer itself is
 //    listed in the store and can be installed/refreshed from My Apps.
-// Every launch, the current source count is snapshotted for Settings.
-static void ACPSetupStoreSources(id builtinSource) {
-    NSManagedObjectContext *context = [builtinSource valueForKey:@"managedObjectContext"];
-    if (!context) {
-        return;
-    }
+// Record migration (idempotent, every pass):
+//  - the self StoreApp record is created by the store itself with
+//    hardcoded name "AltStore" / developerName "Riley Testut"
+//    (StoreApp.makeAltStoreApp), so rewrite those two fields on the
+//    existing record to the AltContainer branding.
+// The 7.8.1 version of this pass hung off Source.setSourceURL:, but
+// that is a Swift extension method called intra-module, so it is
+// statically dispatched and an ObjC swizzle never fires for it; the
+// triggers below (NSManagedObjectContext save: and, as a fallback,
+// the setSourceURL: swizzle) use genuinely dynamic dispatch.
+static BOOL ACPStoreManagementForContext(NSManagedObjectContext *context) {
+    __block BOOL found = NO;
     [context performBlockAndWait:^{
         @try {
             NSFetchRequest *request = [[NSFetchRequest alloc] initWithEntityName:@"Source"];
             NSArray *sources = [context executeFetchRequest:request error:nil] ?: @[];
+            id builtinSource = nil;
+            for (id source in sources) {
+                NSURL *url = [source valueForKey:@"sourceURL"];
+                if ([url.absoluteString isEqualToString:ACPBuiltinSourceURLString]) {
+                    builtinSource = source;
+                    break;
+                }
+            }
+            if (!builtinSource) {
+                return;
+            }
+            found = YES;
             NSString *suiteName = [NSClassFromString(@"LCSharedUtils") appGroupID];
             NSUserDefaults *shared = suiteName ? [[NSUserDefaults alloc] initWithSuiteName:suiteName] : nil;
             BOOL setupDone = [shared boolForKey:@"ACPStoreSourceSetupDone"];
@@ -630,7 +700,7 @@ static void ACPSetupStoreSources(id builtinSource) {
                     [context deleteObject:source];
                 }
             }
-            if (!setupDone && !hasOurs) {
+            if (!setupDone && !hasOurs && ACPOriginalSetSourceURL) {
                 id source = [NSEntityDescription insertNewObjectForEntityForName:@"Source"
                                                             inManagedObjectContext:context];
                 [source setValue:@"AltContainer" forKey:@"name"];
@@ -639,21 +709,83 @@ static void ACPSetupStoreSources(id builtinSource) {
                     source, ACPSetSourceURLSelector,
                     [NSURL URLWithString:ACPAltContainerSourceURLString], &error);
             }
+            // Self-record rebrand migration.
+            NSFetchRequest *appRequest = [[NSFetchRequest alloc] initWithEntityName:@"StoreApp"];
+            appRequest.predicate = [NSPredicate predicateWithFormat:@"bundleIdentifier == %@", @"com.rileytestut.AltStore"];
+            for (id app in [context executeFetchRequest:appRequest error:nil] ?: @[]) {
+                if ([[app valueForKey:@"developerName"] isEqualToString:@"Riley Testut"]) {
+                    [app setValue:@"AltContainerチーム" forKey:@"developerName"];
+                }
+                if ([[app valueForKey:@"name"] isEqualToString:@"AltStore"]) {
+                    [app setValue:@"AltContainer" forKey:@"name"];
+                }
+            }
             if (context.hasChanges) {
                 [context save:nil];
             }
             if (!setupDone) {
                 [shared setBool:YES forKey:@"ACPStoreSourceSetupDone"];
             }
-            NSUInteger count = [context countForFetchRequest:request error:nil];
-            if (count != NSNotFound) {
-                ACPWriteBuiltinStoreStatus(@(count));
-            }
+            ACPRefreshStoreStatusFromContext(context);
         } @catch (NSException *exception) {
-            NSLog(@"[ACP] store source setup failed: %@", exception);
+            NSLog(@"[ACP] store management failed: %@", exception);
         }
     }];
+    return found;
 }
+
+static BOOL ACPManagementDoneThisLaunch = NO;
+static BOOL ACPInContextSaveHook = NO;
+
+// Trigger for the management pass: NSManagedObjectContext save: is
+// ObjC and dynamically dispatched, and prepareDatabase saves a
+// context containing the builtin Source at every store launch.
+static void ACPHandleContextSave(NSManagedObjectContext *context) {
+    if (ACPInContextSaveHook) {
+        return;
+    }
+    BOOL hasSource = NO;
+    BOOL hasLoggedError = NO;
+    for (NSManagedObject *object in context.registeredObjects) {
+        NSString *entityName = object.entity.name;
+        if ([entityName isEqualToString:@"Source"]) {
+            hasSource = YES;
+        } else if ([entityName isEqualToString:@"LoggedError"]) {
+            hasLoggedError = YES;
+        }
+        if (hasSource && hasLoggedError) {
+            break;
+        }
+    }
+    if (!hasSource && !hasLoggedError) {
+        return;
+    }
+    ACPInContextSaveHook = YES;
+    if (hasSource && !ACPManagementDoneThisLaunch) {
+        ACPManagementDoneThisLaunch = ACPStoreManagementForContext(context);
+    } else {
+        [context performBlockAndWait:^{
+            @try {
+                ACPRefreshStoreStatusFromContext(context);
+            } @catch (NSException *exception) {
+                NSLog(@"[ACP] store status refresh failed: %@", exception);
+            }
+        }];
+    }
+    ACPInContextSaveHook = NO;
+}
+
+@implementation NSManagedObjectContext (ACPStoreHooks)
+
+- (BOOL)acp_save:(NSError **)error {
+    BOOL saved = [self acp_save:error];
+    if (saved) {
+        ACPHandleContextSave(self);
+    }
+    return saved;
+}
+
+@end
 
 // The Swift original is `setSourceURL(_:) throws`, which bridges to
 // ObjC as returning BOOL with an NSError out-parameter — and
@@ -664,8 +796,12 @@ static BOOL ACPHookSetSourceURL(id self, SEL _cmd, NSURL *url, NSError **error) 
     if (ACPOriginalSetSourceURL) {
         result = ((BOOL (*)(id, SEL, NSURL *, NSError **))ACPOriginalSetSourceURL)(self, _cmd, url, error);
     }
-    if ([url.absoluteString isEqualToString:ACPBuiltinSourceURLString]) {
-        ACPSetupStoreSources(self);
+    if ([url.absoluteString isEqualToString:ACPBuiltinSourceURLString] &&
+        !ACPManagementDoneThisLaunch) {
+        NSManagedObjectContext *context = [self valueForKey:@"managedObjectContext"];
+        if (context) {
+            ACPManagementDoneThisLaunch = ACPStoreManagementForContext(context);
+        }
     }
     return result;
 }
@@ -703,7 +839,12 @@ void installSideStoreHooks(void) {
             method_setImplementation(method, (IMP)ACPHookSetSourceURL);
         }
     }
-    ACPWriteBuiltinStoreStatus(nil);
+    // (E) Primary trigger: NSManagedObjectContext save: (dynamically
+    // dispatched, unlike the Swift setSourceURL: above).
+    if (class_getInstanceMethod(NSManagedObjectContext.class, @selector(save:))) {
+        swizzle(NSManagedObjectContext.class, @selector(save:), @selector(acp_save:));
+    }
+    ACPWriteBuiltinStoreStatus(nil, nil);
 
     swizzleClassMethod(NSBundle.class, @selector(baseAltStoreAppGroupID), @selector(hook_baseAltStoreAppGroupID));
     swizzleClassMethod(NSBundle.class, @selector(appbundleIdentifier), @selector(hook_appbundleIdentifier));

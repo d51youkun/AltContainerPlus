@@ -34003,6 +34003,22 @@
           }
         }
       }
+    },
+    "lc.settings.builtinStore.status.lastError": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last Store Error"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ストアの直近エラー"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

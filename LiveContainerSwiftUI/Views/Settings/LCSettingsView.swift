@@ -87,6 +87,7 @@ struct LCSettingsView: View {
     @State private var storeStatusRemoteAltServer: Bool?
     @State private var storeStatusPairingText: String?
     @State private var storeStatusSourcesText: String?
+    @State private var storeStatusLastErrorText: String?
     
     @State var store : Store = .Unknown
     
@@ -510,6 +511,15 @@ struct LCSettingsView: View {
                             Text(storeStatusSourcesText ?? "—")
                                 .foregroundStyle(.secondary)
                         }
+                        if let storeStatusLastErrorText {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("lc.settings.builtinStore.status.lastError".loc)
+                                Text(storeStatusLastErrorText)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
                     }
                     Button {
                         storeImporterShow = true
@@ -716,6 +726,7 @@ struct LCSettingsView: View {
             storeStatusRemoteAltServer = nil
             storeStatusPairingText = nil
             storeStatusSourcesText = nil
+            storeStatusLastErrorText = nil
             return
         }
         storeStatusRemoteAltServer = status["prefersRemoteAltServer"] as? Bool
@@ -742,6 +753,7 @@ struct LCSettingsView: View {
         } else {
             storeStatusSourcesText = nil
         }
+        storeStatusLastErrorText = status["lastStoreError"] as? String
     }
 
     func openGitHub() {

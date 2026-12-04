@@ -94,7 +94,7 @@ int checkCert(NSData *key,
     
     if (!zSignAsset.InitSimple(strPKeyFileData, (int)[key length], nil, 0, strPassword)) {
         ZLog::logs.clear();
-        completionHandler(2, nil, nil, @"Unable to initialize certificate. Please check your password.");
+        completionHandler(2, nil, nil, @"Unable to read the certificate (unsupported PKCS#12 format or wrong password).");
         return -1;
     }
     
@@ -160,6 +160,9 @@ int checkCert(NSData *key,
     [request setHTTPBody:[NSData dataWithBytes:der length:len]];
     [request setValue:@"application/ocsp-request" forHTTPHeaderField:@"Content-Type"];
     [request setValue:@"application/ocsp-response" forHTTPHeaderField:@"Accept"];
+    // AltContainerPlus: never let a slow/blocked OCSP responder hang
+    // the certificate check indefinitely.
+    request.timeoutInterval = 20;
     
     OPENSSL_free(der);
     if (aia) {
@@ -225,6 +228,37 @@ int checkCert(NSData *key,
             return;
         }
     }];
+
+    // AltContainerPlus: report the locally-extractable facts (Team ID
+    // from the subject OU, and the expiration date) immediately,
+    // without waiting for the OCSP network round-trip. Previously the
+    // completion handler only ever fired from the OCSP response path,
+    // so a hanging OCSP request left the JIT-less diagnosis stuck on
+    // "checking" with Team ID "unknown" even though the certificate
+    // itself parsed fine — making "cannot read the certificate"
+    // indistinguishable from "certificate team != app team". Status
+    // -1 keeps the caller in its "checking" state; the OCSP verdict
+    // follows through the same handler when the response arrives.
+    {
+        NSString *earlyOU = nil;
+        X509_NAME *subjectName = X509_get_subject_name(cert);
+        int ouIndex = X509_NAME_get_index_by_NID(subjectName, NID_organizationalUnitName, -1);
+        if (ouIndex >= 0) {
+            X509_NAME_ENTRY *entry = X509_NAME_get_entry(subjectName, ouIndex);
+            ASN1_STRING *ouString = X509_NAME_ENTRY_get_data(entry);
+            earlyOU = @((const char *)ASN1_STRING_get0_data(ouString));
+        }
+        NSDate *earlyExpiry = nil;
+        ASN1_TIME *notAfter = X509_get_notAfter(cert);
+        if (notAfter) {
+            NSString *fullDateString = [NSString stringWithFormat:@"20%s", notAfter->data];
+            NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
+            formatter.dateFormat = @"yyyyMMddHHmmss'Z'";
+            formatter.timeZone = [NSTimeZone timeZoneWithAbbreviation:@"UTC"];
+            earlyExpiry = [formatter dateFromString:fullDateString];
+        }
+        completionHandler(-1, earlyExpiry, earlyOU, nil);
+    }
 
     [task resume];
     return 1;
