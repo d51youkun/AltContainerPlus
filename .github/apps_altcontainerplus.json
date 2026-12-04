@@ -5,17 +5,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.6.0/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.7.0/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 66383416,
+      "size": 67129608,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.6.0",
-      "versionDate": "2026-12-04T08:37:40Z",
+      "version": "7.7.0",
+      "versionDate": "2026-12-04T09:25:47Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.7.0",
+          "date": "2026-12-04T09:25:47Z",
+          "localizedDescription": "AltContainerPlus 7.7.0\nStikDebug を「本当の内蔵」に切り替えました。\n・これまでの StikDebug は、初回起動時にゲストアプリとして自動インストールする方式でした。そのため JIT レス署名の対象になり、証明書まわりのエラーや手間が出ていました。\n・7.7.0 からは内蔵 AltStore と同じ原理で、StikDebug 本体をフレームワーク化して AltContainer のプロセス内で直接実行します。署名は不要（dontSign）で、証明書が無くても起動します。\n・アプリ一覧の StikDebug ボタンからは内蔵版が優先して起動します。ゲスト版 StikDebug が入っている場合も、内蔵版が優先されます（Lite 版では従来どおりゲスト版を自動インストールします）。\n・ペアリングファイルはこれまで通り AltContainer と自動で共有されます。内蔵版で作ったペアリングファイルも AltContainer 側に取り込まれます。\n・内蔵版 StikDebug はクラシックモード（同一プロセス）でのみ動作します。マルチタスク表示には対応していません。\n・内蔵版の中で左上に表示される小さなボタン（脱出アイコン）を押すと、AltContainer の画面に戻ります。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.7.0/AltContainer.ipa",
+          "size": 67129608,
+          "buildVersion": "7.7.0"
+        },
         {
           "version": "7.6.0",
           "date": "2026-12-04T08:37:40Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
           "size": 66385699,
           "buildVersion": "7.5.1"
-        },
-        {
-          "version": "7.4.1",
-          "date": "2026-12-03T10:33:24Z",
-          "localizedDescription": "AltContainerPlus 7.4.1\n・フォルダ名を分かりやすく変更：JITスクリプトの保存先は「JITスクリプト」フォルダに、ペアリングファイルの保存先は「ペアリングファイル」フォルダに。今までのフォルダの中身は初回起動時に自動で引っ越すので、そのまま使える",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66385542,
-          "buildVersion": "7.4.1"
         }
       ],
       "appPermissions": {
