@@ -5,17 +5,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "d51youkun / LiveContainer Team",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.7.0/AltContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.0/AltContainer.ipa",
       "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動・アイコン書き出し対応のLiveContainerPlusフォークです。",
       "name": "AltContainer",
-      "size": 67129608,
+      "size": 67133362,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#7D5AF6",
-      "version": "7.7.0",
-      "versionDate": "2026-12-04T09:25:47Z",
+      "version": "7.8.0",
+      "versionDate": "2026-12-04T09:48:38Z",
       "versionDescription": "・LiveContainerベースのアプリコンテナ（完全日本語化、iPad最適化、AltStore／StikDebug内蔵）",
       "versions": [
+        {
+          "version": "7.8.0",
+          "date": "2026-12-04T09:48:38Z",
+          "localizedDescription": "AltContainerPlus 7.8.0\n内蔵 AltStore まわりの3点を直しました。\n\n1. ペアリングファイルの自動配置を確実にしました\n・AltContainer にペアリングファイルを読み込ませた（共有シート／設定のアップロード／ゲストからの自動取り込み）時点で、内蔵 AltStore のキーチェーン（devicePairingFile）へその場で配置するようになりました。ストアの起動を待つ必要はありません。\n・ストア側の新しいペアリングを古いファイルで上書きしない保護と、明示的に取り込んだファイル（ピン留め）の優先はこれまで通りです。ストア起動時の同期も引き続き行われます。\n\n2. 内蔵 AltStore からの証明書インポートを正直にしました\n・これまでは、読み込めただけで「成功」になっていましたが、実際にはその証明書で署名したゲストが起動時に「コード署名が無効です」で落ちることがありました。\n・インポート直後に、診断ページと同じテスト署名＋検証をその場で実行し、結果をそのまま表示するようになりました。合格すればそのまま JIT レス署名に使えます。\n・証明書が開けない場合は保存せず、エラーで知らせます。\n・補足：端末にプロファイルが無い証明書（例：AltContainer 自身の署名に使われたものとは別の証明書）で署名すると、iOS の署名検証を通りません。下の3の手順で AltContainer 自身を内蔵ストアから入れ直すと、その証明書が端末に登録され、JIT レス署名も通るようになります。\n\n3. 内蔵 AltStore から AltContainer 自身をリフレッシュできるようにしました\n・内蔵ストアの「Remote AltServer」（端末内接続）を初回起動時に自動で有効化しました（ストアの設定で明示的にオフにした場合はそちらを尊重します）。ペアリング配置（1）と LocalDevVPN で、PC なしのインストール／リフレッシュが通る前提を揃えました。\n・設定タブの「内蔵ストア」欄に「内蔵ストアにAltContainerのソースを追加」ボタンを追加しました。押すと内蔵ストアのソース追加画面が開きます。\n・初回だけ必要な手順：LocalDevVPN に接続 → 上のボタンからソースを追加 → 内蔵ストアの「参照」から AltContainer をインストール（上書きでOK）。これで AltContainer が内蔵ストアの管理対象になり、以降は内蔵ストアの「マイアプリ」からリフレッシュできます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.0/AltContainer.ipa",
+          "size": 67133362,
+          "buildVersion": "7.8.0"
+        },
         {
           "version": "7.7.0",
           "date": "2026-12-04T09:25:47Z",
@@ -87,14 +95,6 @@
           "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.5.2/AltContainer.ipa",
           "size": 66385705,
           "buildVersion": "7.5.2"
-        },
-        {
-          "version": "7.5.1",
-          "date": "2026-12-03T11:39:09Z",
-          "localizedDescription": "AltContainerPlus 7.5.1\nJITレスモードの証明書エラーを修正しました。\n・内蔵AltStoreから証明書を取り込む際、パスワードの扱いが誤っていて署名の検証に失敗する問題を修正（「コード署名が無効です」「lc.signer.latestCertificateInvalid」エラー）\n・更新後は、設定→JITレスで「AltStoreから証明書をインポート」をもう一度押してから、JITレス診断のテストを実行してください",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "size": 66385699,
-          "buildVersion": "7.5.1"
         }
       ],
       "appPermissions": {
