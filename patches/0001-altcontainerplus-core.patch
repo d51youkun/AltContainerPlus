@@ -1,5 +1,5 @@
 diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
-index d3f17e0..178eb64 100644
+index aba3061..bf1401c 100644
 --- a/LiveContainer/LCBootstrap.m
 +++ b/LiveContainer/LCBootstrap.m
 @@ -1,3 +1,4 @@
@@ -7,7 +7,7 @@ index d3f17e0..178eb64 100644
  #import "FoundationPrivate.h"
  #import "LCMachOUtils.h"
  #import "LCSharedUtils.h"
-@@ -32,6 +33,8 @@ bool isLiveProcess = false;
+@@ -33,6 +34,8 @@ bool isLiveProcess = false;
  bool isSharedBundle = false;
  bool isSideStore = false;
  bool sideStoreExist = false;
@@ -16,7 +16,7 @@ index d3f17e0..178eb64 100644
  
  @implementation NSUserDefaults(LiveContainer)
  + (instancetype)lcUserDefaults {
-@@ -72,6 +75,12 @@ bool sideStoreExist = false;
+@@ -73,6 +76,12 @@ bool sideStoreExist = false;
  + (bool)sideStoreExist {
      return sideStoreExist;
  }
@@ -29,8 +29,8 @@ index d3f17e0..178eb64 100644
  
  + (NSString*)lcGuestAppId {
      return lcGuestAppId;
-@@ -251,12 +260,42 @@ static void *getAppEntryPoint(void *handle) {
-     return (void *)header + entryoff;
+@@ -329,12 +338,42 @@ NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], cha
+     return nil;
  }
  
 +// AltContainerPlus: the embedded StikDebug has no way back to the
@@ -73,7 +73,7 @@ index d3f17e0..178eb64 100644
  #if !TARGET_OS_SIMULATOR
          if(@available(iOS 26.0 ,*))  {
              return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
-@@ -278,7 +317,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -356,7 +395,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
      NSURL *appGroupFolder = nil;
      
      NSString *bundlePath = 0;
@@ -84,7 +84,7 @@ index d3f17e0..178eb64 100644
          bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
      } else if (isLiveProcess) {
          bundlePath = [[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
-@@ -420,7 +461,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -498,7 +539,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
          }
      }
      
@@ -95,7 +95,7 @@ index d3f17e0..178eb64 100644
          if(isLiveProcess) {
              newHomePath = [lcUserDefaults stringForKey:@"specifiedSideStoreContainerPath"];;
              [lcUserDefaults removeObjectForKey:@"specifiedSideStoreContainerPath"];
-@@ -641,6 +684,14 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -724,6 +767,14 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
      }
  
      // Go!
@@ -109,8 +109,8 @@ index d3f17e0..178eb64 100644
 +    }
      NSLog(@"[LCBootstrap] jumping to main %p", appMain);
      int ret;
- #if is32BitSupported
-@@ -741,8 +792,10 @@ int LiveContainerMain(int argc, char *argv[]) {
+     if(!is32bit) {
+@@ -820,8 +871,10 @@ int LiveContainerMain(int argc, char *argv[]) {
      
      if(isLiveProcess) {
          sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreApp.framework"]];
@@ -121,7 +121,7 @@ index d3f17e0..178eb64 100644
      }
  
      if([lcUserDefaults boolForKey:@"LCOpenSideStore"] || [selectedApp isEqualToString:@"builtinSideStore"]) {
-@@ -752,8 +805,12 @@ int LiveContainerMain(int argc, char *argv[]) {
+@@ -831,8 +884,12 @@ int LiveContainerMain(int argc, char *argv[]) {
              [lcUserDefaults setBool:NO forKey:@"LCOpenSideStore"];
          }
      }
@@ -136,10 +136,10 @@ index d3f17e0..178eb64 100644
      }
      NSString* runningLC = [LCSharedUtils getContainerUsingLCSchemeWithFolderName:selectedContainer];
 diff --git a/LiveContainer/utils.h b/LiveContainer/utils.h
-index 6bfe322..e3322ab 100644
+index 665eeeb..e75f34e 100644
 --- a/LiveContainer/utils.h
 +++ b/LiveContainer/utils.h
-@@ -44,6 +44,8 @@ static inline void swizzle(Class class, SEL originalAction, SEL swizzledAction)
+@@ -48,6 +48,8 @@ static inline void swizzleClassMethod(Class class, SEL originalAction, SEL swizz
  + (NSString*)lcGuestAppId;
  + (bool)isSideStore;
  + (bool)sideStoreExist;
@@ -149,10 +149,10 @@ index 6bfe322..e3322ab 100644
  @end
  
 diff --git a/LiveContainerSwiftUI/Models/LCAppInfo.m b/LiveContainerSwiftUI/Models/LCAppInfo.m
-index ff6b366..29740e4 100644
+index 0bdd099..b70ae27 100644
 --- a/LiveContainerSwiftUI/Models/LCAppInfo.m
 +++ b/LiveContainerSwiftUI/Models/LCAppInfo.m
-@@ -544,7 +544,8 @@ uint32_t dyld_get_sdk_version(const struct mach_header* mh);
+@@ -642,7 +642,8 @@
      if(_info[@"fixLocalNotification"] != nil) {
          return [_info[@"fixLocalNotification"] boolValue];
      } else {
@@ -163,7 +163,7 @@ index ff6b366..29740e4 100644
  }
  
 diff --git a/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift b/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
-index 6f695ef..b7a841a 100644
+index 63ba439..c298a33 100644
 --- a/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
 +++ b/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
 @@ -517,10 +517,24 @@ extension LCUtils {
@@ -193,10 +193,10 @@ index 6f695ef..b7a841a 100644
 +    }
  }
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-index 7da3240..fbf92d2 100644
+index 231835d..52dc4bf 100644
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-@@ -220,22 +220,29 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+@@ -214,22 +214,29 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
              .navigationTitle("lc.appList.myApps".loc)
              .toolbar {
                  ToolbarItem(placement: .topBarLeading) {
@@ -240,7 +240,7 @@ index 7da3240..fbf92d2 100644
                          }
                      }
                  }
-@@ -484,6 +491,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+@@ -485,6 +492,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
          
      }
      func onAppear() {
@@ -253,7 +253,7 @@ index 7da3240..fbf92d2 100644
          for app in sharedModel.apps {
              app.delegate = self
          }
-@@ -1032,6 +1045,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+@@ -1010,6 +1023,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
          if appFound == nil && bundleId == "builtinSideStore" {
              appFound = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared)
          }
@@ -265,10 +265,10 @@ index 7da3240..fbf92d2 100644
          if isFoundAppLocked && !sharedModel.isHiddenAppUnlocked {
              do {
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-index 9347d96..e6ef87b 100644
+index 4b8483f..e64ce4b 100644
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-@@ -75,6 +75,8 @@ struct LCSettingsView: View {
+@@ -71,6 +71,8 @@ struct LCSettingsView: View {
      @EnvironmentObject private var sharedModel : SharedModel
      
      @State private var isViewAppeared = false
@@ -277,7 +277,7 @@ index 9347d96..e6ef87b 100644
      
      let storeName = LCUtils.getStoreName()
      
-@@ -278,6 +280,58 @@ struct LCSettingsView: View {
+@@ -283,6 +285,58 @@ struct LCSettingsView: View {
                      }
                  }
                  
@@ -336,7 +336,7 @@ index 9347d96..e6ef87b 100644
                  Section {
                      HStack {
                          Image("GitHub")
-@@ -585,6 +639,13 @@ struct LCSettingsView: View {
+@@ -582,6 +636,13 @@ struct LCSettingsView: View {
          UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
      }
      
