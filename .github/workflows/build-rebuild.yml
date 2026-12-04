@@ -1,0 +1,76 @@
+name: Build Rebuild (8.0.0)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build AltContainer 8.0.0 (rebuild)
+    runs-on: macos-26
+    env:
+      scheme: LiveContainer
+      archive_path: archive
+    steps:
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: '26.2'
+      - name: Checkout rebuild branch (packaging assets)
+        uses: actions/checkout@v6
+        with:
+          path: acp
+      - name: Clone upstream LiveContainer 3.8.0
+        run: |
+          git clone --depth 1 --branch 3.8.0 --recurse-submodules https://github.com/LiveContainer/LiveContainer.git upstream
+      - name: Apply AltContainerPlus patch and overlay
+        working-directory: upstream
+        run: |
+          git apply ../acp/patches/0001-altcontainerplus-core.patch
+          cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
+          cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
+          python3 ../acp/scripts/merge_xcstrings.py Resources/Localizable.xcstrings ../acp/scripts/add_xcstrings.json
+      - name: Archive
+        working-directory: upstream
+        run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty && exit ${PIPESTATUS[0]}
+      - name: Package IPAs
+        run: |
+          bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive/Products/Applications/LiveContainer.app" "$PWD/acp/packaging" "$PWD/acp/overlay/store-ja" "$PWD/out"
+      - name: Upload AltContainer.ipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: AltContainer.ipa
+          path: out/AltContainer.ipa
+      - name: Upload AltContainer-Lite.ipa
+        uses: actions/upload-artifact@v7
+        with:
+          name: AltContainer-Lite.ipa
+          path: out/AltContainer-Lite.ipa
+
+  release:
+    name: Release rebuild-8.0.0
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    needs: [build]
+    steps:
+      - name: Checkout rebuild branch
+        uses: actions/checkout@v6
+      - name: Download AltContainer.ipa
+        uses: actions/download-artifact@v8
+        with:
+          name: AltContainer.ipa
+      - name: Download AltContainer-Lite.ipa
+        uses: actions/download-artifact@v8
+        with:
+          name: AltContainer-Lite.ipa
+      - name: Publish prerelease rebuild-8.0.0
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: rebuild-8.0.0
+          name: AltContainer 8.0.0 (rebuild preview)
+          prerelease: true
+          body_path: release_notes/8.0.0.txt
+          files: |
+            AltContainer.ipa
+            AltContainer-Lite.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
