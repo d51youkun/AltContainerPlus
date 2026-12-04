@@ -11,6 +11,9 @@
 #include "../LiveContainer/LCSharedUtils.h"
 #include "Utilities/LCUtils.h"
 #include "Utilities/unarchive.h"
+#include "SelfUpdate/LCAppleAuth.h"
+#include "SelfUpdate/LCAppleDeveloperAPI.h"
+#include "SelfUpdate/LCSelfUpdateStore.h"
 #include <CoreLocation/CoreLocation.h>
 #include "../MultitaskSupport/AppSceneViewController.h"
 #include "../MultitaskSupport/DecoratedAppSceneViewController.h"

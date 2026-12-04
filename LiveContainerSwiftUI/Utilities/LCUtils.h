@@ -33,6 +33,15 @@ uint32_t dyld_get_sdk_version(const struct mach_header* mh);
 
 
 + (NSProgress *)signAppBundleWithZSign:(NSURL *)path completionHandler:(void (^)(BOOL success, NSError *error))completionHandler;
+// AltContainerPlus 7.10.0: self-update signing with provisioning
+// profiles (see ZSigner.signWithAppPath:cert:pass:profiles:).
++ (NSProgress *)signAppBundleForSelfUpdate:(NSURL *)path certData:(NSData *)certData password:(NSString *)password profiles:(NSDictionary<NSString *, NSData *> *)profiles completionHandler:(void (^)(BOOL success, NSError *error))completionHandler;
+// AltContainerPlus 7.10.0: CSR + PKCS#12 helpers for self-update.
++ (BOOL)generateSelfUpdateCSR:(NSString **)csrPEM privateKeyPEM:(NSString **)privateKeyPEM;
++ (NSData *)selfUpdateP12WithCertificateData:(NSData *)certificateData privateKeyPEM:(NSString *)privateKeyPEM;
+// AltContainerPlus 7.10.0: zip a folder (e.g. a Payload parent) into
+// IPA data, using PassKitCore's PKZipArchiver like archiveIPA does.
++ (NSData *)zipDataForFolder:(NSURL *)folderURL;
 + (NSProgress *)signFilesWithZSignWithURLs:(NSArray<NSURL*>*)urls completionHandler:(void (^)(BOOL success, NSError *error))completionHandler;
 + (NSString*)getCertTeamIdWithKeyData:(NSData*)keyData password:(NSString*)password;
 + (int)validateCertificateWithCompletionHandler:(void(^)(int status, NSDate *expirationDate, NSString *organizationalUnitName, NSString *error))completionHandler;

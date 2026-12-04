@@ -267,6 +267,11 @@ int checkCert(NSData *key,
 @implementation ZSigner
 + (NSProgress*)signMachOPathArr:(NSArray<NSString*>*)machoPathArr bundleId:(NSString *)bundleId cert:(NSData *)key
                             pass:(NSString *)pass completionHandler:(void(^)(BOOL success, NSError *error))completionHandler {
+    return [self signMachOPathArr:machoPathArr bundleId:bundleId cert:key pass:pass provisionData:nil completionHandler:completionHandler];
+}
+
++ (NSProgress*)signMachOPathArr:(NSArray<NSString*>*)machoPathArr bundleId:(NSString *)bundleId cert:(NSData *)key
+                            pass:(NSString *)pass provisionData:(NSData *)provisionData completionHandler:(void(^)(BOOL success, NSError *error))completionHandler {
     NSProgress* progress = [NSProgress progressWithTotalUnitCount:(int64_t)machoPathArr.count];
     ZLog::logs.clear();
     dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
@@ -275,7 +280,7 @@ int checkCert(NSData *key,
         const char* strPassword = [pass cStringUsingEncoding:NSUTF8StringEncoding];
         string strBundleId(bundleId.UTF8String);
 
-        bool ret = pSignAsset->InitSimple(strPKeyFileData, (int)[key length], nil, 0, strPassword);
+        bool ret = pSignAsset->InitSimple(strPKeyFileData, (int)[key length], [provisionData bytes], (int)[provisionData length], strPassword);
         if (!ret) {
             delete pSignAsset;
             NSError* initError = [NSError errorWithDomain:@"Failed to Sign" code:-1 userInfo:@{
@@ -370,6 +375,229 @@ int checkCert(NSData *key,
     }
     
     return [ZSigner signMachOPathArr:filesToSign bundleId:bundleId cert:key pass:pass completionHandler:completionHandler];
+}
+
+// AltContainerPlus 7.10.0: enumerate the signable Mach-O files of an
+// app bundle (same rule as signWithAppPath: regular files and symlinks
+// whose target is a 64-bit Mach-O).
++ (NSArray<NSString *> *)machoFilesInAppPath:(NSString *)appPath {
+    NSURL* bundleURL = [NSURL fileURLWithPath:appPath];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    NSDirectoryEnumerator *enumerator = [fm enumeratorAtURL:bundleURL includingPropertiesForKeys:@[NSURLIsRegularFileKey, NSURLIsSymbolicLinkKey] options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
+    NSMutableArray* filesToSign = [NSMutableArray new];
+    NSError* error;
+    for (NSURL *fileURL in enumerator) {
+        NSNumber *isRegularFile = nil;
+        NSNumber *isSymlink = nil;
+        [fileURL getResourceValue:&isRegularFile forKey:NSURLIsRegularFileKey error:&error];
+        [fileURL getResourceValue:&isSymlink forKey:NSURLIsSymbolicLinkKey error:&error];
+        if (![isRegularFile boolValue] && ![isSymlink boolValue]) {
+            continue;
+        }
+        if(!is_64bit_macho(fileURL.path.UTF8String)) {
+            continue;
+        }
+        [filesToSign addObject:fileURL.path];
+    }
+    return filesToSign;
+}
+
++ (NSProgress*)signWithAppPath:(NSString *)appPath cert:(NSData *)key pass:(NSString *)pass profiles:(NSDictionary<NSString *, NSData *> *)profiles completionHandler:(void (^)(BOOL success, NSError *error))completionHandler {
+    NSFileManager *fm = [NSFileManager defaultManager];
+
+    // Embed each provisioning profile into its bundle first, so the
+    // installed bundle is sealed around the final profile bytes.
+    for (NSString *relativeBundlePath in profiles) {
+        NSString *bundlePath = relativeBundlePath.length ? [appPath stringByAppendingPathComponent:relativeBundlePath] : appPath;
+        NSString *profilePath = [bundlePath stringByAppendingPathComponent:@"embedded.mobileprovision"];
+        if (![profiles[relativeBundlePath] writeToFile:profilePath atomically:YES]) {
+            completionHandler(NO, [NSError errorWithDomain:@"Failed to Sign" code:-1 userInfo:@{
+                NSLocalizedDescriptionKey: [NSString stringWithFormat:@"Failed to write embedded.mobileprovision for %@", relativeBundlePath.length ? relativeBundlePath : @"main app"]
+            }]);
+            return nil;
+        }
+    }
+
+    // Group the Mach-O files by their owning bundle: the innermost
+    // .app/.appex ancestor (the main app itself is ""). A bundle's
+    // executable is signed with that bundle's profile entitlements;
+    // libraries inside it carry no entitlements either way.
+    NSArray<NSString *> *files = [self machoFilesInAppPath:appPath];
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *groups = [NSMutableDictionary new];
+    for (NSString *file in files) {
+        NSString *relative = [file substringFromIndex:appPath.length];
+        NSArray<NSString *> *components = [relative pathComponents];
+        NSString *owner = @"";
+        NSMutableArray<NSString *> *prefix = [NSMutableArray new];
+        for (NSString *component in components) {
+            [prefix addObject:component];
+            if ([component hasSuffix:@".appex"]) {
+                owner = [NSString pathWithComponents:prefix];
+                break;
+            }
+        }
+        if (!groups[owner]) {
+            groups[owner] = [NSMutableArray new];
+        }
+        [groups[owner] addObject:file];
+    }
+
+    // The bundle ID each group's CodeDirectory should claim: the one in
+    // that bundle's own Info.plist.
+    NSString *mainBundleId = nil;
+    {
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:[appPath stringByAppendingPathComponent:@"Info.plist"]];
+        mainBundleId = info[@"CFBundleIdentifier"] ?: @"";
+    }
+    NSMutableDictionary<NSString *, NSString *> *groupBundleIds = [NSMutableDictionary new];
+    for (NSString *owner in groups) {
+        NSString *infoPath = owner.length ? [[appPath stringByAppendingPathComponent:owner] stringByAppendingPathComponent:@"Info.plist"]
+                                          : [appPath stringByAppendingPathComponent:@"Info.plist"];
+        NSDictionary *info = [NSDictionary dictionaryWithContentsOfFile:infoPath];
+        groupBundleIds[owner] = info[@"CFBundleIdentifier"] ?: mainBundleId;
+    }
+
+    NSProgress *overall = [NSProgress progressWithTotalUnitCount:(int64_t)files.count];
+    [self signProfileGroups:groups.allKeys index:0 groups:groups groupBundleIds:groupBundleIds cert:key pass:pass profiles:profiles overall:overall completionHandler:completionHandler];
+    return overall;
+}
+
++ (void)signProfileGroups:(NSArray<NSString *> *)owners index:(NSUInteger)index
+                   groups:(NSDictionary<NSString *, NSArray<NSString *> *> *)groups
+           groupBundleIds:(NSDictionary<NSString *, NSString *> *)groupBundleIds
+                     cert:(NSData *)key pass:(NSString *)pass
+                 profiles:(NSDictionary<NSString *, NSData *> *)profiles
+                  overall:(NSProgress *)overall
+        completionHandler:(void (^)(BOOL success, NSError *error))completionHandler {
+    if (index >= owners.count) {
+        completionHandler(YES, nil);
+        return;
+    }
+    NSString *owner = owners[index];
+    NSProgress *groupProgress = [self signMachOPathArr:groups[owner] bundleId:groupBundleIds[owner] cert:key pass:pass provisionData:profiles[owner] completionHandler:^(BOOL success, NSError *error) {
+        if (!success) {
+            completionHandler(NO, error);
+            return;
+        }
+        [self signProfileGroups:owners index:index + 1 groups:groups groupBundleIds:groupBundleIds cert:key pass:pass profiles:profiles overall:overall completionHandler:completionHandler];
+    }];
+    [overall addChild:groupProgress withPendingUnitCount:(int64_t)groups[owner].count];
+}
+
++ (BOOL)generateCertificateRequest:(NSString **)csrPEM privateKeyPEM:(NSString **)privateKeyPEM {
+    BIGNUM *bignum = BN_new();
+    RSA *rsa = RSA_new();
+    EVP_PKEY *pkey = EVP_PKEY_new();
+    X509_REQ *request = NULL;
+    BIO *csrBio = NULL;
+    BIO *keyBio = NULL;
+    BOOL success = NO;
+    if (!bignum || !rsa || !pkey) {
+        goto finish;
+    }
+    if (BN_set_word(bignum, RSA_F4) != 1) {
+        goto finish;
+    }
+    if (RSA_generate_key_ex(rsa, 2048, bignum, NULL) != 1) {
+        goto finish;
+    }
+    if (EVP_PKEY_assign_RSA(pkey, rsa) != 1) {
+        // pkey does not own rsa on failure.
+        goto finish;
+    }
+    rsa = NULL; // owned by pkey now
+    request = X509_REQ_new();
+    if (!request) {
+        goto finish;
+    }
+    if (X509_REQ_set_version(request, 1) != 1) {
+        goto finish;
+    }
+    {
+        X509_NAME *subject = X509_REQ_get_subject_name(request);
+        X509_NAME_add_entry_by_txt(subject, "C", MBSTRING_ASC, (const unsigned char *)"US", -1, -1, 0);
+        X509_NAME_add_entry_by_txt(subject, "ST", MBSTRING_ASC, (const unsigned char *)"CA", -1, -1, 0);
+        X509_NAME_add_entry_by_txt(subject, "L", MBSTRING_ASC, (const unsigned char *)"Los Angeles", -1, -1, 0);
+        X509_NAME_add_entry_by_txt(subject, "O", MBSTRING_ASC, (const unsigned char *)"AltContainer", -1, -1, 0);
+        X509_NAME_add_entry_by_txt(subject, "CN", MBSTRING_ASC, (const unsigned char *)"AltContainer", -1, -1, 0);
+    }
+    if (X509_REQ_set_pubkey(request, pkey) != 1) {
+        goto finish;
+    }
+    if (X509_REQ_sign(request, pkey, EVP_sha256()) <= 0) {
+        goto finish;
+    }
+    csrBio = BIO_new(BIO_s_mem());
+    keyBio = BIO_new(BIO_s_mem());
+    if (!csrBio || !keyBio) {
+        goto finish;
+    }
+    if (PEM_write_bio_X509_REQ(csrBio, request) != 1) {
+        goto finish;
+    }
+    if (PEM_write_bio_PrivateKey(keyBio, pkey, NULL, NULL, 0, NULL, NULL) != 1) {
+        goto finish;
+    }
+    {
+        char *bytes = NULL;
+        long size = BIO_get_mem_data(csrBio, &bytes);
+        if (csrPEM) {
+            *csrPEM = [[NSString alloc] initWithBytes:bytes length:(NSUInteger)size encoding:NSUTF8StringEncoding];
+        }
+        bytes = NULL;
+        size = BIO_get_mem_data(keyBio, &bytes);
+        if (privateKeyPEM) {
+            *privateKeyPEM = [[NSString alloc] initWithBytes:bytes length:(NSUInteger)size encoding:NSUTF8StringEncoding];
+        }
+    }
+    success = (csrPEM ? *csrPEM != nil : YES) && (privateKeyPEM ? *privateKeyPEM != nil : YES);
+finish:
+    if (request) X509_REQ_free(request);
+    if (csrBio) BIO_free(csrBio);
+    if (keyBio) BIO_free(keyBio);
+    if (pkey) EVP_PKEY_free(pkey);
+    if (rsa) RSA_free(rsa);
+    if (bignum) BN_free(bignum);
+    return success;
+}
+
++ (NSData *)p12DataWithCertificateData:(NSData *)certificateData privateKeyPEM:(NSString *)privateKeyPEM password:(NSString *)password {
+    if (!certificateData.length || !privateKeyPEM.length) {
+        return nil;
+    }
+    BIO *keyBio = BIO_new_mem_buf(privateKeyPEM.UTF8String, -1);
+    EVP_PKEY *pkey = keyBio ? PEM_read_bio_PrivateKey(keyBio, NULL, NULL, NULL) : NULL;
+    if (keyBio) BIO_free(keyBio);
+    const unsigned char *certBytes = (const unsigned char *)certificateData.bytes;
+    X509 *cert = d2i_X509(NULL, &certBytes, (long)certificateData.length);
+    if (!pkey || !cert) {
+        if (pkey) EVP_PKEY_free(pkey);
+        if (cert) X509_free(cert);
+        return nil;
+    }
+    if (X509_check_private_key(cert, pkey) != 1) {
+        EVP_PKEY_free(pkey);
+        X509_free(cert);
+        return nil;
+    }
+    PKCS12 *p12 = PKCS12_create((char *)(password.UTF8String ?: ""), "", pkey, cert, NULL, 0, 0, 0, 0, 0);
+    EVP_PKEY_free(pkey);
+    X509_free(cert);
+    if (!p12) {
+        return nil;
+    }
+    BIO *outBio = BIO_new(BIO_s_mem());
+    NSData *result = nil;
+    if (outBio && i2d_PKCS12_bio(outBio, p12) == 1) {
+        char *bytes = NULL;
+        long size = BIO_get_mem_data(outBio, &bytes);
+        if (size > 0) {
+            result = [NSData dataWithBytes:bytes length:(NSUInteger)size];
+        }
+    }
+    if (outBio) BIO_free(outBio);
+    PKCS12_free(p12);
+    return result;
 }
 
 + (BOOL)adhocSignMachOAtPath:(NSString *)path bundleId:(NSString*)bundleId entitlementData:(NSData *)entitlementData {

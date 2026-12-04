@@ -339,7 +339,16 @@ static void SSSeedPairingFileSync(void) {
             return;
         }
         // A pinned (explicitly uploaded) file bypasses the date check.
-        if (!hasPin && modified && [bestDate compare:modified] != NSOrderedDescending) {
+        // So does an existing item that is not a valid pairing plist
+        // at all (no UDID / private_key): it can never satisfy the
+        // store's setup check, so keeping it just because it is newer
+        // would block seeding forever (7.10.0).
+        BOOL existingValid = NO;
+        if ([existing isKindOfClass:NSData.class]) {
+            NSDictionary *existingPlist = [NSPropertyListSerialization propertyListWithData:existing options:0 format:nil error:nil];
+            existingValid = [existingPlist isKindOfClass:NSDictionary.class] && (existingPlist[@"UDID"] || existingPlist[@"private_key"]);
+        }
+        if (!hasPin && existingValid && modified && [bestDate compare:modified] != NSOrderedDescending) {
             CFRelease(result);
             return;
         }

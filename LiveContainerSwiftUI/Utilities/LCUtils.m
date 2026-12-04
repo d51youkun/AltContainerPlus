@@ -141,10 +141,43 @@
     }
 
     NSLog(@"[LC] starting signing...");
-    
+
     NSProgress* ans = [NSClassFromString(@"ZSigner") signWithAppPath:[path path] bundleId:NSBundle.mainBundle.bundleIdentifier cert:self.certificateData pass:LCSharedUtils.certificatePassword completionHandler:completionHandler];
-    
+
     return ans;
+}
+
++ (NSProgress *)signAppBundleForSelfUpdate:(NSURL *)path certData:(NSData *)certData password:(NSString *)password profiles:(NSDictionary<NSString *, NSData *> *)profiles completionHandler:(void (^)(BOOL success, NSError *error))completionHandler {
+    NSError *error;
+    [self loadStoreFrameworksWithError2:&error];
+    if (error) {
+        completionHandler(NO, error);
+        return nil;
+    }
+    return [NSClassFromString(@"ZSigner") signWithAppPath:[path path] cert:certData pass:password profiles:profiles completionHandler:completionHandler];
+}
+
++ (BOOL)generateSelfUpdateCSR:(NSString **)csrPEM privateKeyPEM:(NSString **)privateKeyPEM {
+    NSError *error;
+    [self loadStoreFrameworksWithError2:&error];
+    if (error) {
+        return NO;
+    }
+    return [NSClassFromString(@"ZSigner") generateCertificateRequest:csrPEM privateKeyPEM:privateKeyPEM];
+}
+
++ (NSData *)selfUpdateP12WithCertificateData:(NSData *)certificateData privateKeyPEM:(NSString *)privateKeyPEM {
+    NSError *error;
+    [self loadStoreFrameworksWithError2:&error];
+    if (error) {
+        return nil;
+    }
+    return [NSClassFromString(@"ZSigner") p12DataWithCertificateData:certificateData privateKeyPEM:privateKeyPEM password:@""];
+}
+
++ (NSData *)zipDataForFolder:(NSURL *)folderURL {
+    dlopen("/System/Library/PrivateFrameworks/PassKitCore.framework/PassKitCore", RTLD_GLOBAL);
+    return [[NSClassFromString(@"PKZipArchiver") new] zippedDataForURL:folderURL];
 }
 
 + (NSProgress *)signFilesWithZSignWithURLs:(NSArray<NSURL*>*)urls completionHandler:(void (^)(BOOL success, NSError *error))completionHandler {

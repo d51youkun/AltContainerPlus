@@ -34467,6 +34467,630 @@
           }
         }
       }
+    },
+    "lc.selfUpdate.autoTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動アップデート"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.autoNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in with your Apple ID to download, sign and install the latest AltContainer on this device (the SideStore way). Your password is never saved; only the sign-in session is kept."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple IDでサインインすると、最新版のAltContainerをこの端末でダウンロード・署名・インストールします（SideStore方式）。パスワードは保存されず、サインインのセッションだけが保持されます。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.appleID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple ID"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple ID"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.password": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "パスワード"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.signInAndUpdate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign In & Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインインして更新"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.updateNow": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今すぐ更新"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.signOut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign Out"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウト"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.twoFactorPrompt": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the two-factor authentication code shown on your trusted device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信頼済みデバイスに表示された2ファクタ認証コードを入力してください。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.twoFactorCode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verification Code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認コード"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.twoFactorSubmit": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit Code"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードを送信"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSignedOut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サインアウトしました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSigningIn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing in with Apple ID…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple IDでサインインしています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSignedIn": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in as %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ でサインインしました"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logTwoFactor": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for the two-factor code…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2ファクタ認証コードの入力を待っています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logAutoFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic update failed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動アップデートに失敗しました"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSessionHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If the saved session has expired, sign in again below."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みセッションの期限が切れている場合は、下からサインインし直してください。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logFetchingTeams": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching developer teams…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開発者チームを取得しています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logTeam": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team: %@ (%@)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "チーム: %@（%@）"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logConnecting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to the device (minimuxer)…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末へ接続しています（minimuxer）…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logNoUDID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the device UDID. Check the pairing file and VPN tunnel above."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末のUDIDを取得できませんでした。上のペアリングファイルとVPNトンネルを確認してください。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDeviceKnown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device is already registered."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末は登録済みです。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logRegisteringDevice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registering this device…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末を登録しています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logDeviceRegistered": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device registered."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端末を登録しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logReusingCertificate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reusing the saved signing certificate."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存済みの署名証明書を再利用します。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logCreatingCertificate": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating a new development certificate…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい開発用証明書を作成しています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logCertificateSaved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Certificate saved to the shared keychain."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "証明書を共有キーチェーンに保存しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logCSRFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to generate the certificate request."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "証明書リクエストの生成に失敗しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logP12Failed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to assemble the signing certificate."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名証明書の組み立てに失敗しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logExtracting": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extracting the IPA…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPAを展開しています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logExtractFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to extract the IPA."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IPAの展開に失敗しました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logTargets": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bundles to sign: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名対象のバンドル: %@"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logRegisteringAppID": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registering App ID: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App IDを登録しています: %@"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logCreatingGroup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creating app group: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリグループを作成しています: %@"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logGroupAssigned": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App group assigned to all App IDs."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリグループを全App IDに割り当てました。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logNoGroup": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app group is available; continuing without it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アプリグループが取得できないため、なしで続行します。"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logFetchingProfile": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fetching provisioning profile: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロビジョニングプロファイルを取得しています: %@"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logSigning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing with the provisioning profiles embedded…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロファイルを埋め込んで署名しています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logPackaging": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Packaging the signed IPA…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名済みIPAをパッケージしています…"
+          }
+        }
+      }
+    },
+    "lc.selfUpdate.logPackageFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Failed to package the signed IPA."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "署名済みIPAのパッケージに失敗しました。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
