@@ -158,7 +158,7 @@ IPA 内の `.app` の Info.plist（`CFBundleIcons`）と Assets.car からアイ
 
 ## 8.0.0 リビルド（rebuildブランチ）
 
-8.0.0は全面リビルド版です。土台は上流LiveContainer 3.8.0のクリーンコードで、内蔵ストアはSideStoreベースの自前ストア「AltContainer」（日本語化）に置き換え、StikDebugを内蔵しています。ペアリングファイルはホストが保持し、内蔵ストアとStikDebugへ自動共有されます。プレビューは rebuild-8.0.0 リリースから入手できます。現行の安定版は nightly（7.10.0）のままです。
+8.0.0は全面リビルド版です。土台は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコードで、内蔵ストアはSideStoreベースの自前ストア「AltContainer」（日本語化）に置き換え、StikDebugを内蔵しています。ペアリングファイルはホストが保持し、内蔵ストアとStikDebugへ自動共有されます。プレビューは rebuild-8.0.0 リリースから入手できます。現行の安定版は nightly（7.10.0）のままです。
 
 インストール（ターミナル）:
 curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
