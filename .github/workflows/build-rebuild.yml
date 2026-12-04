@@ -33,7 +33,7 @@ jobs:
         run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty && exit ${PIPESTATUS[0]}
       - name: Package IPAs
         run: |
-          bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive/Products/Applications/LiveContainer.app" "$PWD/acp/packaging" "$PWD/acp/overlay/store-ja" "$PWD/out"
+          bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$PWD/acp/overlay/store-ja" "$PWD/out"
       - name: Upload AltContainer.ipa
         uses: actions/upload-artifact@v7
         with:
