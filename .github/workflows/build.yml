@@ -57,6 +57,31 @@ jobs:
           file_to_build=`echo $file_to_build | awk '{$1=$1;print}'`
           echo "file_to_build=$file_to_build" >> $GITHUB_OUTPUT
           
+      # AltContainerPlus 7.9.0: minimuxer (SideStore's prebuilt,
+      # release tag "build" of SideStore/minimuxer) is linked into
+      # LiveContainerSwiftUI for host self-updates. The xcframework is
+      # far too large to vendor in git, so it is fetched here into
+      # Vendor/, where project.pbxproj references it. This must run
+      # before the Archive step.
+      - name: Restore minimuxer xcframework
+        id: minimuxer_cache
+        uses: actions/cache@v4
+        with:
+          path: minimuxer.xcframework.zip
+          key: minimuxer-build-20230220
+
+      - name: Download minimuxer xcframework
+        if: steps.minimuxer_cache.outputs.cache-hit != 'true'
+        run: |
+          curl -fL -o minimuxer.xcframework.zip https://github.com/SideStore/minimuxer/releases/download/build/minimuxer.xcframework.zip
+          ls -la minimuxer.xcframework.zip
+
+      - name: Unpack minimuxer xcframework
+        run: |
+          mkdir -p Vendor
+          unzip -o -q minimuxer.xcframework.zip -d Vendor
+          ls Vendor/minimuxer.xcframework
+
       - name: Archive
         env:
           scheme: ${{ steps.scheme.outputs.scheme }}
@@ -96,30 +121,6 @@ jobs:
         run: |
           curl -fL -o AltStoreOfficial.ipa https://cdn.altstore.io/file/altstore/apps/altstore/2_3_3.ipa
           ls -la AltStoreOfficial.ipa
-
-      # AltContainerPlus 7.9.0: minimuxer (SideStore's prebuilt,
-      # release tag "build" of SideStore/minimuxer) is linked into
-      # LiveContainerSwiftUI for host self-updates. The xcframework is
-      # far too large to vendor in git, so it is fetched here into
-      # Vendor/, where project.pbxproj references it.
-      - name: Restore minimuxer xcframework
-        id: minimuxer_cache
-        uses: actions/cache@v4
-        with:
-          path: minimuxer.xcframework.zip
-          key: minimuxer-build-20230220
-
-      - name: Download minimuxer xcframework
-        if: steps.minimuxer_cache.outputs.cache-hit != 'true'
-        run: |
-          curl -fL -o minimuxer.xcframework.zip https://github.com/SideStore/minimuxer/releases/download/build/minimuxer.xcframework.zip
-          ls -la minimuxer.xcframework.zip
-
-      - name: Unpack minimuxer xcframework
-        run: |
-          mkdir -p Vendor
-          unzip -o -q minimuxer.xcframework.zip -d Vendor
-          ls Vendor/minimuxer.xcframework
 
       - name: Create IPA
         run: |
