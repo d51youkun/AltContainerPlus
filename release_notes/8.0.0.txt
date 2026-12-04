@@ -1,7 +1,7 @@
 AltContainer 8.0.0（全面リビルド版・プレビュー）
 
 土台から作り直した新しいAltContainerです。
-- コンテナ基盤は上流LiveContainer 3.8.0のクリーンコード
+- コンテナ基盤は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコード
 - 内蔵ストアはSideStoreベースの自前ストア「AltContainer」（日本語化・表示名AltContainer）。Apple IDサインイン、署名、リフレッシュ、IPAインストール、ソース対応を内蔵ストアで完結
 - StikDebugを内蔵（JIT有効化）
 - ペアリングファイルはホストが保持し、内蔵ストアとStikDebugへ自動で共有（設定タブからアップロード、LL Pairのファイル取り込み対応）
