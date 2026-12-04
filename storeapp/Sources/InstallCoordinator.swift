@@ -137,7 +137,7 @@ final class InstallCoordinator: ObservableObject {
             do {
                 let cached = RefreshRegistry.cacheDirectory.appendingPathComponent(record.cachedIPAName)
                 guard FileManager.default.fileExists(atPath: cached.path) else {
-                    throw NSError(domain: "AltContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "キャッシュしたIPAが見つかりません。再度インストールしてください。"])
+                    throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "キャッシュしたIPAが見つかりません。再度インストールしてください。"])
                 }
                 let prepared = try pipeline.prepare(ipaURL: cached)
                 defer { prepared.cleanup() }

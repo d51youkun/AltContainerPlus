@@ -21,7 +21,7 @@ enum AltAPI {
                 if let account, let session {
                     continuation.resume(returning: (account, session))
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "サインインに失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "サインインに失敗しました"]))
                 }
             }
         }
@@ -33,7 +33,7 @@ enum AltAPI {
                 if let teams {
                     continuation.resume(returning: teams)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "チームの取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "チームの取得に失敗しました"]))
                 }
             }
         }
@@ -45,7 +45,7 @@ enum AltAPI {
                 if let devices {
                     continuation.resume(returning: devices)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイス一覧の取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイス一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -57,7 +57,7 @@ enum AltAPI {
                 if let device {
                     continuation.resume(returning: device)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイスの登録に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイスの登録に失敗しました"]))
                 }
             }
         }
@@ -69,7 +69,7 @@ enum AltAPI {
                 if let certificates {
                     continuation.resume(returning: certificates)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書一覧の取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -81,7 +81,7 @@ enum AltAPI {
                 if let certificate {
                     continuation.resume(returning: certificate)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書の作成に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書の作成に失敗しました"]))
                 }
             }
         }
@@ -93,7 +93,7 @@ enum AltAPI {
                 if let appIDs {
                     continuation.resume(returning: appIDs)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App ID一覧の取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App ID一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -105,7 +105,7 @@ enum AltAPI {
                 if let appID {
                     continuation.resume(returning: appID)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの作成に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの作成に失敗しました"]))
                 }
             }
         }
@@ -117,7 +117,7 @@ enum AltAPI {
                 if let updated {
                     continuation.resume(returning: updated)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの更新に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの更新に失敗しました"]))
                 }
             }
         }
@@ -129,7 +129,7 @@ enum AltAPI {
                 if let profile {
                     continuation.resume(returning: profile)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "プロビジョニングプロファイルの取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "プロビジョニングプロファイルの取得に失敗しました"]))
                 }
             }
         }
@@ -141,7 +141,7 @@ enum AltAPI {
                 if let groups {
                     continuation.resume(returning: groups)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループ一覧の取得に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループ一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -153,7 +153,7 @@ enum AltAPI {
                 if let group {
                     continuation.resume(returning: group)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループの作成に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループの作成に失敗しました"]))
                 }
             }
         }
@@ -269,7 +269,7 @@ final class AccountStore: ObservableObject {
         }
         guard let appleID = Keychain.string(forKey: Keys.appleID),
               let password = Keychain.string(forKey: Keys.password) else {
-            throw NSError(domain: "AltContainer", code: -2, userInfo: [NSLocalizedDescriptionKey: "Apple IDでサインインしてください"])
+            throw NSError(domain: "StickContainer", code: -2, userInfo: [NSLocalizedDescriptionKey: "Apple IDでサインインしてください"])
         }
         // Try the persisted session token first (no password prompt,
         // no 2FA in the common case).
@@ -286,7 +286,7 @@ final class AccountStore: ObservableObject {
         }
         try await signIn(appleID: appleID, password: password)
         guard let account, let session, let team else {
-            throw NSError(domain: "AltContainer", code: -3, userInfo: [NSLocalizedDescriptionKey: "セッションを確立できませんでした"])
+            throw NSError(domain: "StickContainer", code: -3, userInfo: [NSLocalizedDescriptionKey: "セッションを確立できませんでした"])
         }
         return (account, session, team)
     }
@@ -294,7 +294,7 @@ final class AccountStore: ObservableObject {
     private func loadTeam(account: ALTAccount, session: ALTAppleAPISession) async throws -> ALTTeam {
         let teams = try await AltAPI.fetchTeams(account: account, session: session)
         guard !teams.isEmpty else {
-            throw NSError(domain: "AltContainer", code: -4, userInfo: [NSLocalizedDescriptionKey: "開発者チームが見つかりませんでした"])
+            throw NSError(domain: "StickContainer", code: -4, userInfo: [NSLocalizedDescriptionKey: "開発者チームが見つかりませんでした"])
         }
         let chosen: ALTTeam
         if let savedID = Keychain.string(forKey: Keys.teamIdentifier),
@@ -321,7 +321,7 @@ final class AccountStore: ObservableObject {
                 return certificate
             }
         }
-        let machineName = "AltContainer"
+        let machineName = "StickContainer"
         let certificate = try await AltAPI.addCertificate(machineName: machineName, team: team, session: session)
         if let p12 = certificate.p12Data() {
             Keychain.set(p12, forKey: Keys.certificateP12)

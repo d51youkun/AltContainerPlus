@@ -28,7 +28,7 @@
     "ja": "ペアリングファイルではないため取り込めませんでした。"
   },
   "acp.store.open": {
-    "en": "Open the Integrated Store (AltContainer)",
-    "ja": "統合ストア（AltContainer）を開く"
+    "en": "Open the Integrated Store (StickContainer)",
+    "ja": "統合ストア（StickContainer）を開く"
   }
 }

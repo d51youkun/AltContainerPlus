@@ -32,6 +32,12 @@ BUNDLE_ID = "com.kdt.livecontainer"
 APP_NAME = "StickContainer"
 DEVELOPER_NAME = "StickContainerチーム"
 TINT_COLOR = "#0D61D9"  # the store accent (RGB 0.05 / 0.38 / 0.85)
+DESCRIPTION = (
+    "iOSアプリを実際にインストールせずに実行できます！\n\n"
+    "iPad最適化UI・完全日本語・高速起動対応。"
+    "署名・インストール・リフレッシュとJIT有効化を1つに統合した"
+    "内蔵アプリ「StickContainer」を同梱しています。"
+)
 FILES = ["apps_altcontainerplus.json", "apps_esign.json"]
 
 
@@ -83,6 +89,7 @@ def main():
             app["name"] = APP_NAME
             app["developerName"] = DEVELOPER_NAME
             app["tintColor"] = TINT_COLOR
+            app["localizedDescription"] = DESCRIPTION
             app["version"] = args.version
             app["versionDate"] = now
             app["size"] = size

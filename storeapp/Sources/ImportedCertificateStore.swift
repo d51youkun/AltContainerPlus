@@ -45,10 +45,10 @@ final class ImportedCertificateStore: ObservableObject {
         let p12Data = try readSecurityScoped(p12URL)
         let profileData = try readSecurityScoped(profileURL)
         guard ALTCertificate(p12Data: p12Data, password: password) != nil else {
-            throw NSError(domain: "AltContainer", code: -10, userInfo: [NSLocalizedDescriptionKey: ".p12を開けませんでした。パスワードを確認してください。"])
+            throw NSError(domain: "StickContainer", code: -10, userInfo: [NSLocalizedDescriptionKey: ".p12を開けませんでした。パスワードを確認してください。"])
         }
         guard ALTProvisioningProfile(data: profileData) != nil else {
-            throw NSError(domain: "AltContainer", code: -11, userInfo: [NSLocalizedDescriptionKey: ".mobileprovisionを読み込めませんでした。"])
+            throw NSError(domain: "StickContainer", code: -11, userInfo: [NSLocalizedDescriptionKey: ".mobileprovisionを読み込めませんでした。"])
         }
         Keychain.set(p12Data, forKey: Keys.p12)
         Keychain.setString(password, forKey: Keys.p12Password)

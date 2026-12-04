@@ -1,4 +1,4 @@
-# AltContainerPlus
+# StickContainer
 
 iOSアプリを実際にインストールせずに実行できるコンテナアプリです。
 [SideloadLabs/LiveContainerPlus](https://github.com/SideloadLabs/LiveContainerPlus)（LiveContainerのフォーク）を土台に、**iPad最適化・完全日本語・高速起動**を目指して開発しています。

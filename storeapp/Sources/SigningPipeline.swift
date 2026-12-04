@@ -193,7 +193,7 @@ final class SigningPipeline {
                 if success {
                     continuation.resume(returning: ())
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -20, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"]))
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -20, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"]))
                 }
             }
         }
@@ -201,7 +201,7 @@ final class SigningPipeline {
 
     private func signWithImportedCertificate(prepared: PreparedApp, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) throws {
         guard let pair = importedStore.signingPair() else {
-            throw NSError(domain: "AltContainer", code: -21, userInfo: [NSLocalizedDescriptionKey: "証明書が読み込まれていません。設定から.p12と.mobileprovisionを取り込んでください。"])
+            throw NSError(domain: "StickContainer", code: -21, userInfo: [NSLocalizedDescriptionKey: "証明書が読み込まれていません。設定から.p12と.mobileprovisionを取り込んでください。"])
         }
         let profileID = pair.profile.bundleIdentifier
         let appID = prepared.bundleID
@@ -218,7 +218,7 @@ final class SigningPipeline {
         var signError: Error?
         _ = signer.signApp(at: prepared.appURL, provisioningProfiles: [pair.profile]) { success, error in
             if !success {
-                signError = error ?? NSError(domain: "AltContainer", code: -22, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"])
+                signError = error ?? NSError(domain: "StickContainer", code: -22, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"])
             }
             semaphore.signal()
         }
