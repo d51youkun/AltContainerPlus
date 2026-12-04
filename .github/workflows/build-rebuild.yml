@@ -46,7 +46,11 @@ jobs:
           git submodule update --init --recursive
       - name: Build AltSign (static framework)
         run: |
-          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -derivedDataPath /tmp/altsign-derived MACH_O_TYPE=staticlib CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+          set +e
+          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/altsign-derived MACH_O_TYPE=staticlib CODE_SIGNING_ALLOWED=NO > /tmp/altsign-build.log 2>&1
+          code=$?
+          tail -80 /tmp/altsign-build.log
+          if [ $code -ne 0 ]; then grep -n "error:" /tmp/altsign-build.log | head -30; exit $code; fi
           cp -r /tmp/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework acp/storeapp/Vendor/AltSignBuild/
           file acp/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign
       - name: Build integrated store app
@@ -54,7 +58,11 @@ jobs:
           brew install xcodegen >/dev/null 2>&1 || true
           cd acp/storeapp
           xcodegen generate
-          xcodebuild build -project StoreApp.xcodeproj -scheme StoreApp -sdk iphoneos -configuration Release -derivedDataPath /tmp/store-derived CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+          set +e
+          xcodebuild build -project StoreApp.xcodeproj -scheme StoreApp -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/store-derived CODE_SIGNING_ALLOWED=NO > /tmp/store-build.log 2>&1
+          code=$?
+          tail -80 /tmp/store-build.log
+          if [ $code -ne 0 ]; then grep -n "error:" /tmp/store-build.log | head -40; exit $code; fi
           APP=/tmp/store-derived/Build/Products/Release-iphoneos/StoreApp.app
           if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
             echo "AltSign is dynamic; embedding it into the store app"
