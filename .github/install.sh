@@ -1,159 +1,211 @@
 #!/bin/sh
-# AltContainerPlus terminal installer v2 (for a-Shell)
-# Downloads the latest AltContainer.ipa, pairs this device from
-# Developer Mode (RemotePairing host, the same flow as E-Sign), and
-# shows the sign-in / signing / install steps.
-# Usage (connect LocalDevVPN first, then run in a-Shell):
+# AltContainer セットアップ v3 (a-Shell)
+# AppleJr (E-Sign) のインストーラと同じ進め方に揃えた1本道バージョン:
+# 準備 → ペアリング → ダウンロード → インストール案内。
+# 使い方: LocalDevVPN に接続してから a-Shell で
 #   curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+# 初回実行時に短いコマンド「altcontainer」が登録され、次回からは
+# a-Shell で altcontainer と打つだけで実行できます。
 
+INSTALL_URL="https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh"
 SOURCE_URL="https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json"
 NIGHTLY_IPA_URL="https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa"
-SOURCE_FILE="apps_altcontainerplus.json"
 PAIRING_FILE="AltContainer-pairing.plist"
 DOCS_DIR="$HOME/Documents"
 if [ ! -d "$DOCS_DIR" ]; then
   DOCS_DIR="."
 fi
+RECORDS_DIR="$HOME/.local/share/pymobiledevice3"
+WORK="${TMPDIR:-/tmp}"
+CURL_HINT="※ a-Shell では curl は同時に1つだけ実行できます。他の curl や E-Sign のセットアップが動いている場合は、終わってから再実行してください。"
 
 # Print the newest file matching the given globs (empty if none).
 newest_file() {
   ls -t "$@" 2>/dev/null | head -n 1
 }
 
-echo "=== AltContainerPlus ターミナルインストール ==="
 echo ""
-echo "[1/5] 開始します。"
-echo "LocalDevVPN に接続してから実行してください（ペアリングとダウンロードに使います）。"
-
-echo "[2/5] 最新バージョンを確認しています..."
-if ! curl -fsSL "$SOURCE_URL" -o "$SOURCE_FILE"; then
-  echo "エラー: ソース JSON の取得に失敗しました（[2/5] ソース取得）。"
-  echo "ネットワーク（LocalDevVPN の接続）を確認して、もう一度実行してください。"
-  echo "また、a-Shell では curl は同時に1つだけ実行できます。他の curl や E-Sign のセットアップが動いている場合は、終わってから再実行してください。"
-  exit 1
-fi
-echo "ソース JSON を取得しました。"
-
-IPA_URL="$NIGHTLY_IPA_URL"
-VERSION=""
-if command -v python3 >/dev/null 2>&1; then
-  VERSION=$(python3 -c "import json; d=json.load(open('$SOURCE_FILE')); print(d['apps'][0].get('version',''))" 2>/dev/null)
-  PARSED_URL=$(python3 -c "import json; d=json.load(open('$SOURCE_FILE')); print(d['apps'][0].get('downloadURL',''))" 2>/dev/null)
-  if [ -n "$PARSED_URL" ]; then
-    IPA_URL="$PARSED_URL"
-  fi
-fi
-if [ -n "$VERSION" ]; then
-  echo "最新バージョン: $VERSION"
-fi
-echo "ダウンロードURL: $IPA_URL"
+echo "=== AltContainer セットアップ ==="
 echo ""
 
-echo "[3/5] AltContainer.ipa をダウンロードしています..."
-if ! curl -fSL "$IPA_URL" -o "AltContainer.ipa"; then
-  echo "エラー: AltContainer.ipa のダウンロードに失敗しました（[3/5] IPA ダウンロード）。"
-  echo "ネットワークを確認して、もう一度実行してください。"
-  echo "また、a-Shell では curl は同時に1つだけ実行できます。他の curl や E-Sign のセットアップが動いている場合は、終わってから再実行してください。"
-  exit 1
+# ---------------- [1/4] 準備 ----------------
+echo "[1/4] 準備"
+echo "LocalDevVPN に接続してください（接続済みならそのまま進みます）。"
+
+# 短いコマンド「altcontainer」を登録する（a-Shell は ~/Documents/bin を
+# PATH に含み、拡張子のないシェルスクリプトをコマンドとして実行する）。
+BIN_DIR="$DOCS_DIR/bin"
+mkdir -p "$BIN_DIR" 2>/dev/null
+LAUNCHER="$BIN_DIR/altcontainer"
+if ! grep -q "install.sh" "$LAUNCHER" 2>/dev/null; then
+  {
+    echo '#!/bin/sh'
+    echo "curl -fsSL $INSTALL_URL | sh"
+  } > "$LAUNCHER" 2>/dev/null
 fi
-echo "ダウンロード完了: AltContainer.ipa"
-ls -lh AltContainer.ipa 2>/dev/null
+chmod +x "$LAUNCHER" 2>/dev/null
+rehash >/dev/null 2>&1 || true
+if [ -x "$LAUNCHER" ]; then
+  echo "次回からは「altcontainer」と打つだけで実行できます。"
+else
+  echo "次回も同じコマンドで実行できます:"
+  echo "  curl -fsSL $INSTALL_URL | sh"
+fi
+echo "✓ 準備ができました"
 echo ""
 
-echo "[4/5] ペアリングファイルの用意（デベロッパモード）..."
-echo "ペアリングファイルは、iOS のデベロッパモードのペアリングでこの端末上から取得します（Mac / PC は不要です）。"
-echo ""
+# ---------------- [2/4] ペアリング ----------------
+echo "[2/4] ペアリング"
 
-# Where pymobiledevice3 stores RemotePairing records (best effort).
-RECORDS_DIR="$HOME/.local/share/pymobiledevice3"
-if command -v python3 >/dev/null 2>&1; then
-  PYDIR=$(python3 -c "
-try:
-    from pymobiledevice3.pair_records import create_pairing_records_cache_folder as f
-except Exception:
-    try:
-        from pymobiledevice3.remote.tunnel_service import create_pairing_records_cache_folder as f
-    except Exception:
-        f = None
-print(f() if f else '')
-" 2>/dev/null)
-  if [ -n "$PYDIR" ]; then
-    RECORDS_DIR="$PYDIR"
-  fi
-fi
-
-PAIRING_PATH=""
-EXISTING=$(newest_file "$DOCS_DIR"/*[Pp]airing*.plist "$DOCS_DIR"/remote_*.plist)
-if [ -n "$EXISTING" ]; then
-  PAIRING_PATH="$EXISTING"
-  echo "既存のペアリングファイルが見つかりました: $PAIRING_PATH"
-  echo "このファイルをそのまま使い回せます（再ペアリングは不要です）。"
+PAIRED=""
+if [ -f "$DOCS_DIR/$PAIRING_FILE" ]; then
+  PAIRED=1
 else
   STORED=$(newest_file "$RECORDS_DIR"/remote_*.plist)
   if [ -n "$STORED" ]; then
     if cp "$STORED" "$DOCS_DIR/$PAIRING_FILE" 2>/dev/null; then
-      PAIRING_PATH="$DOCS_DIR/$PAIRING_FILE"
-      echo "保存済みのペアリングファイルを Documents にコピーしました: $PAIRING_PATH"
-      echo "このファイルをそのまま使い回せます（再ペアリングは不要です）。"
+      PAIRED=1
     fi
   fi
 fi
 
-if [ -z "$PAIRING_PATH" ]; then
-  if ! command -v pymobiledevice3 >/dev/null 2>&1; then
-    echo "pymobiledevice3 が見つかりません。導入を試みます..."
-    PIP=""
-    if command -v pip3 >/dev/null 2>&1; then
-      PIP="pip3"
-    elif command -v pip >/dev/null 2>&1; then
-      PIP="pip"
-    fi
-    if [ -n "$PIP" ]; then
-      $PIP install pymobiledevice3 </dev/null
-    fi
-  fi
-
-  if command -v pymobiledevice3 >/dev/null 2>&1; then
-    echo "ペアリングを開始します。この端末（a-Shell）がペアリングホストとして表示されます。"
-    echo "  1) LocalDevVPN に接続したままにする"
-    echo "  2) 設定 → プライバシーとセキュリティ → デベロッパモード を開く"
-    echo "  3) 「Pair with AltContainer」（開発者 → その他のデバイス に表示される AltContainer）をタップする"
-    echo "  4) この画面に表示される6桁のペアリングコードを入力する"
-    echo "（中断するときは Ctrl+C を押してください）"
-    echo ""
-    pymobiledevice3 remote pair-host --name "AltContainer" </dev/null
-    echo ""
-    STORED=$(newest_file "$RECORDS_DIR"/remote_*.plist)
-    if [ -n "$STORED" ]; then
-      if cp "$STORED" "$DOCS_DIR/$PAIRING_FILE" 2>/dev/null; then
-        PAIRING_PATH="$DOCS_DIR/$PAIRING_FILE"
-        echo "ペアリングファイルを保存しました: $PAIRING_PATH"
-      else
-        PAIRING_PATH="$STORED"
-        echo "ペアリングファイル: $PAIRING_PATH"
-      fi
-    else
-      echo "注意: ペアリングファイルが見つかりませんでした。ペアリングが完了しなかった可能性があります。"
-      echo "LocalDevVPN の接続とデベロッパモードの設定を確認して、もう一度実行してください。"
-    fi
-  else
-    echo "pymobiledevice3 を用意できませんでした。次の手順でもペアリングできます:"
-    echo "  1) LocalDevVPN に接続する"
-    echo "  2) StikDebug、または E-Sign のセットアップを開始し、ペアリングコードを表示させる"
-    echo "  3) 設定 → プライバシーとセキュリティ → デベロッパモード → 「Pair with ...」でコードを入力する"
-    echo "  4) 取得したペアリングファイルを AltContainer に取り込む（次のステップ参照）"
-  fi
-fi
-echo ""
-
-echo "[5/5] インストール（ペアリング → サインイン → 署名 → インストール）"
-if [ -n "$PAIRING_PATH" ]; then
-  echo "  ペアリング: $PAIRING_PATH をファイル App から AltContainer に取り込んでください。"
+if [ -n "$PAIRED" ]; then
+  echo "✓ ペアリング済みです"
 else
-  echo "  ペアリング: [4/5] で取得したペアリングファイルを、ファイル App から AltContainer に取り込んでください。"
+  # ペアリング用の内部ツールを用意する（表示はしない）。
+  PMD3=""
+  if command -v pymobiledevice3 >/dev/null 2>&1; then
+    PMD3="pymobiledevice3"
+  elif [ -x "$DOCS_DIR/bin/pymobiledevice3" ]; then
+    PMD3="$DOCS_DIR/bin/pymobiledevice3"
+  fi
+  if [ -z "$PMD3" ]; then
+    echo "セットアップの準備をしています…"
+    PIPLOG="$WORK/altcontainer-pip.log"
+    if command -v pip3 >/dev/null 2>&1; then
+      pip3 install pymobiledevice3 >"$PIPLOG" 2>&1 </dev/null
+    elif command -v pip >/dev/null 2>&1; then
+      pip install pymobiledevice3 >"$PIPLOG" 2>&1 </dev/null
+    fi
+    rm -f "$PIPLOG"
+    if command -v pymobiledevice3 >/dev/null 2>&1; then
+      PMD3="pymobiledevice3"
+    elif [ -x "$DOCS_DIR/bin/pymobiledevice3" ]; then
+      PMD3="$DOCS_DIR/bin/pymobiledevice3"
+    fi
+  fi
+  if [ -z "$PMD3" ]; then
+    echo ""
+    echo "セットアップを続けられませんでした。"
+    echo "ネットワークを確認して、もう一度実行してください。"
+    exit 1
+  fi
+
+  echo "設定アプリでペアリングします："
+  echo "  設定 → プライバシーとセキュリティ → デベロッパモード"
+  echo "  → 「Pair with AltContainer」をタップしてください"
+  echo "（待っています… 中断は Ctrl+C）"
+
+  MARKER="$WORK/altcontainer-pair.marker"
+  touch "$MARKER"
+  PAIRLOG="$WORK/altcontainer-pair.log"
+  : > "$PAIRLOG"
+  PYTHONUNBUFFERED=1 "$PMD3" remote pair-host --name "AltContainer" --timeout 900 >"$PAIRLOG" 2>&1 </dev/null &
+  PAIR_PID=$!
+  CODE_SHOWN=""
+  RECORD_PATH=""
+  while :; do
+    if [ -z "$CODE_SHOWN" ]; then
+      RAW=$(grep "Enter this code on your device:" "$PAIRLOG" 2>/dev/null | head -n 1 | sed 's/.*device://' | tr -d ' \t')
+      if [ -n "$RAW" ]; then
+        DIGITS=$(printf %s "$RAW" | tr -cd '0-9')
+        echo ""
+        if [ "${#DIGITS}" -eq 6 ]; then
+          echo "  ペアリングコード"
+          echo ""
+          echo "    $(printf %s "$DIGITS" | cut -c1-3) $(printf %s "$DIGITS" | cut -c4-6)"
+          echo ""
+          echo "  端末の画面でこのコードを入力してください"
+        else
+          echo "  ペアリングコード: $RAW"
+          echo "  端末の画面でこのコードを入力してください"
+        fi
+        CODE_SHOWN=1
+      fi
+    fi
+    RECORD_PATH=$(grep "Pairing record written to " "$PAIRLOG" 2>/dev/null | head -n 1 | sed 's/.*written to //')
+    if [ -n "$RECORD_PATH" ]; then
+      break
+    fi
+    if ! kill -0 "$PAIR_PID" 2>/dev/null; then
+      break
+    fi
+    sleep 2
+  done
+  wait "$PAIR_PID" 2>/dev/null
+  if [ -z "$RECORD_PATH" ]; then
+    STORED=$(newest_file "$RECORDS_DIR"/remote_*.plist)
+    if [ -n "$STORED" ] && [ "$STORED" -nt "$MARKER" ]; then
+      RECORD_PATH="$STORED"
+    fi
+  fi
+  rm -f "$PAIRLOG" "$MARKER"
+  if [ -n "$RECORD_PATH" ] && [ -f "$RECORD_PATH" ]; then
+    cp "$RECORD_PATH" "$DOCS_DIR/$PAIRING_FILE" 2>/dev/null
+    echo "✓ ペアリングが完了しました"
+  else
+    echo ""
+    echo "ペアリングが完了しませんでした。"
+    echo "設定のペアリング画面を開いたまま、もう一度実行してください。"
+    exit 1
+  fi
 fi
-echo "    取り込んだペアリングファイルは AltContainer が保持し、内蔵ストア・StikDebug と使い回すので、毎回ペアリングし直す必要はありません。"
-echo "  サインイン → 署名 → インストール: ダウンロードした AltContainer.ipa を E-Sign / AltStore で開き、Apple ID でサインインすると、署名とインストールが行われます。"
-echo "  ※ ターミナル内での署名・インストールの自動化は、AltContainer 本体のターミナル機能として別途開発中です。"
 echo ""
-echo "=== 完了 ==="
+
+# ---------------- [3/4] ダウンロード ----------------
+echo "[3/4] ダウンロード"
+SRC_JSON="$WORK/altcontainer-source.json"
+if ! curl -fsSL "$SOURCE_URL" -o "$SRC_JSON" 2>/dev/null; then
+  echo ""
+  echo "ダウンロードを始められませんでした。"
+  echo "ネットワーク（LocalDevVPN の接続）を確認して、もう一度実行してください。"
+  echo "$CURL_HINT"
+  exit 1
+fi
+IPA_URL="$NIGHTLY_IPA_URL"
+VERSION=""
+if command -v python3 >/dev/null 2>&1; then
+  VERSION=$(python3 -c "import json; d=json.load(open('$SRC_JSON')); print(d['apps'][0].get('version',''))" 2>/dev/null)
+  PARSED_URL=$(python3 -c "import json; d=json.load(open('$SRC_JSON')); print(d['apps'][0].get('downloadURL',''))" 2>/dev/null)
+  if [ -n "$PARSED_URL" ]; then
+    IPA_URL="$PARSED_URL"
+  fi
+fi
+rm -f "$SRC_JSON"
+if [ -n "$VERSION" ]; then
+  echo "最新版（バージョン $VERSION）をダウンロードしています…"
+else
+  echo "最新版をダウンロードしています…"
+fi
+if ! curl -fL -# "$IPA_URL" -o "AltContainer.ipa"; then
+  echo ""
+  echo "ダウンロードに失敗しました。"
+  echo "ネットワークを確認して、もう一度実行してください。"
+  echo "$CURL_HINT"
+  exit 1
+fi
+echo "✓ ダウンロードが完了しました"
+echo ""
+
+# ---------------- [4/4] インストール ----------------
+echo "[4/4] インストール"
+echo ""
+echo "================ 完了 ================"
+echo ""
+echo "  AltContainer.ipa を E-Sign / AltStore で開いて"
+echo "  インストールしてください"
+echo ""
+echo "======================================"
+echo "※ ペアリングファイル（$PAIRING_FILE）も同じフォルダに保存しました。"
+echo "  AltContainer の設定から取り込むと、次回からペアリングは不要です。"
+echo "※ ターミナル内でのインストール自動化は開発中です。"

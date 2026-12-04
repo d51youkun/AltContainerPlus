@@ -29,13 +29,13 @@ https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_esi
 
 ## ターミナルでインストール（a-Shell）
 
-LocalDevVPN に接続してから、a-Shell で次のコマンドを実行すると、最新の AltContainer.ipa をダウンロードできます：
+LocalDevVPN に接続してから、a-Shell で次のコマンドを実行してください：
 
 ```
 curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
 ```
 
-ダウンロードした IPA は E-Sign / AltStore で開いてインストールしてください。ペアリングファイルは AltContainer が保持して使い回します。
+あとは画面の案内に沿って進むだけです（準備 → ペアリング → ダウンロード → インストール）。ペアリングは設定アプリのデベロッパモードから行います。初回に短いコマンドが登録されるので、次回からは a-Shell で `altcontainer` と打つだけでも実行できます。ダウンロードした IPA は E-Sign / AltStore で開いてインストールしてください。ペアリングファイルは AltContainer が保持して使い回します。
 
 ## AltContainerPlusの独自変更（土台との差分）
 
