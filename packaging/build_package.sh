@@ -1,84 +1,118 @@
 #!/bin/bash
 # AltContainerPlus 8.0.0 (rebuild) packaging.
-# Adapted from upstream LiveContainer 3.8.0 .github/build_github.sh.
+# Mirrors upstream LiveContainer 3.8.0 .github/build_github.sh, with:
+#   - host rebranded to "AltContainer", version 8.0.0
+#   - built-in store rebranded to "AltContainer" + ja.lproj injected
+#   - full package additionally embeds StikDebug (pinned 3.2.2)
 #
-# Usage: build_package.sh <LiveContainer.app> <packaging dir> <store-ja dir> <output dir>
-# Produces in <output dir>:
-#   AltContainer-Lite.ipa  (host + built-in store "AltContainer" (SideStore-based))
-#   AltContainer.ipa       (Lite + built-in StikDebug)
-set -e
+# Usage: build_package.sh <archive.xcarchive> <packaging dir> <store-ja dir> <output dir>
+# Produces: AltContainer-Lite.ipa (host + built-in store), AltContainer.ipa (+ StikDebug)
 set -x
 
-APP_PATH="$1"
+ARCHIVE="$1"
 PACKAGING_DIR="$2"
 STORE_JA_DIR="$3"
 OUT_DIR="$4"
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
+PACKAGING_DIR="$(cd "$PACKAGING_DIR" && pwd)"
+STORE_JA_DIR="$(cd "$STORE_JA_DIR" && pwd)"
 
 cd "$(mktemp -d)"
 echo "Working in $(pwd)"
 
-# dylibify tool (same pinned asset upstream uses)
-wget -q https://github.com/LiveContainer/LiveContainer/releases/download/v2.0.0/dylibify.zip
-unzip -q dylibify.zip
-mv dylibify/dylibify .
+wget -q https://github.com/LiveContainer/dylibify/releases/download/1.0/dylibify
 chmod +x dylibify
+brew install ldid >/dev/null 2>&1 || true
 
-# SideStore (LiveContainer fork) nightly IPA -> SideStoreApp.framework
-wget -q https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa
-unzip -q SideStore.ipa
-./dylibify Payload/SideStore.app SideStoreApp.framework/SideStore --skip-signing
-ldid -S"" SideStoreApp.framework/SideStore
-cp "$PACKAGING_DIR/LCAppInfo-SideStore.plist" SideStoreApp.framework/LCAppInfo.plist
-# Rebrand the built-in store to "AltContainer" and inject Japanese resources.
-PLISTBUDDY=/usr/libexec/PlistBuddy
-$PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" SideStoreApp.framework/Info.plist
-$PLISTBUDDY -c "Set :CFBundleName AltContainer" SideStoreApp.framework/Info.plist || true
-mkdir -p SideStoreApp.framework/ja.lproj
-cp "$STORE_JA_DIR/Localizable.strings" SideStoreApp.framework/ja.lproj/Localizable.strings
-
-# Host app
-mkdir Payload
-cp -r "$APP_PATH" Payload/LiveContainer.app
+# move lc to working folder
+cp -r "$ARCHIVE/Products/Applications" Payload
 INFO_PLIST=Payload/LiveContainer.app/Info.plist
+PLISTBUDDY=/usr/libexec/PlistBuddy
+
+# host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" "$INFO_PLIST"
 $PLISTBUDDY -c "Set :CFBundleShortVersionString 8.0.0" "$INFO_PLIST"
 $PLISTBUDDY -c "Set :CFBundleVersion 8.0.0" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :ALTAppGroups array" "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :ALTAppGroups:0 string group.com.SideStore.SideStore" "$INFO_PLIST" || true
-$PLISTBUDDY -c "Delete :UIApplicationSceneManifest" "$INFO_PLIST" || true
+
+# temporarily move sidestore support framework to tmp
+mkdir tmp
+mv Payload/LiveContainer.app/Frameworks/SideStore.framework ./tmp
+
+# put sidestore related keys into Info.plist and settings bundle (upstream)
+$PLISTBUDDY -c 'Add :ALTAppGroups array' "$INFO_PLIST"
+$PLISTBUDDY -c 'Add :ALTAppGroups: string group.com.SideStore.SideStore' "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:1 dict" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :CFBundleURLTypes:1:CFBundleURLName string com.SideStore.SideStore" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :CFBundleURLTypes:1:CFBundleURLName string com.kdt.livecontainer.sidestoreurlscheme" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes array" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:1:CFBundleURLSchemes:0 string sidestore" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:2 dict" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :CFBundleURLTypes:2:CFBundleURLName string com.kdt.livecontainer" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :CFBundleURLTypes:2:CFBundleURLName string com.kdt.livecontainer.sidestorebackupurlscheme" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:2:CFBundleURLSchemes array" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :CFBundleURLTypes:2:CFBundleURLSchemes:0 string sidestore-com.kdt.livecontainer" "$INFO_PLIST"
 $PLISTBUDDY -c "Add :INIntentsSupported array" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :INIntentsSupported:0 string INSendMessageIntent" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :INIntentsSupported:1 string INSearchForMessagesIntent" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :INIntentsSupported:2 string INSetMessageAttributeIntent" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :NSSupportsLiveActivities bool true" "$INFO_PLIST"
-$PLISTBUDDY -c "Add :NSBonjourServices array" "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSBonjourServices:0 string _altserver._tcp" "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSBonjourServices:1 string _lovett._tcp" "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSCameraUsageDescription string AltContainer needs camera access for the built-in store." "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSMicrophoneUsageDescription string AltContainer needs microphone access for the built-in store." "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSLocalNetworkUsageDescription string AltContainer uses the local network to communicate with the built-in store and enable JIT." "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSLocationWhenInUseUsageDescription string AltContainer uses your location for the built-in store." "$INFO_PLIST" || true
-$PLISTBUDDY -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string AltContainer uses your location for the built-in store." "$INFO_PLIST" || true
+$PLISTBUDDY -c "Add :INIntentsSupported:0 string RefreshAllIntent" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :INIntentsSupported:1 string ViewAppIntent" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :NSUserActivityTypes array" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :NSUserActivityTypes:0 string RefreshAllIntent" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :NSUserActivityTypes:1 string ViewAppIntent" "$INFO_PLIST"
+$PLISTBUDDY -c "Add :PreferenceSpecifiers:3:Type string PSToggleSwitchSpecifier" Payload/LiveContainer.app/Settings.bundle/Root.plist
+$PLISTBUDDY -c "Add :PreferenceSpecifiers:3:Title string Open SideStore" Payload/LiveContainer.app/Settings.bundle/Root.plist
+$PLISTBUDDY -c "Add :PreferenceSpecifiers:3:Key string LCOpenSideStore" Payload/LiveContainer.app/Settings.bundle/Root.plist
+$PLISTBUDDY -c "Add :PreferenceSpecifiers:3:DefaultValue bool false" Payload/LiveContainer.app/Settings.bundle/Root.plist
 
-cp -r SideStoreApp.framework Payload/LiveContainer.app/Frameworks/
-zip -qry "$OUT_DIR/AltContainer-Lite.ipa" Payload
+# download SideStore (LiveContainer fork nightly)
+cd tmp
+wget -q https://github.com/LiveContainer/SideStore/releases/download/nightly/SideStore.ipa
+unzip -q SideStore.ipa
+cd ..
+
+# SideStore -> SideStoreApp.framework
+mv ./tmp/Payload/SideStore.app ./Payload/LiveContainer.app/Frameworks/SideStoreApp.framework
+FW=Payload/LiveContainer.app/Frameworks/SideStoreApp.framework
+./dylibify ./$FW/SideStore ./$FW/SideStore.dylib
+rm ./$FW/SideStore
+mv ./$FW/SideStore.dylib ./$FW/SideStore
+ldid -S"" ./$FW/SideStore
+cp "$PACKAGING_DIR/LCAppInfo-SideStore.plist" ./$FW/LCAppInfo.plist
+
+# rebrand the built-in store to "AltContainer" and inject Japanese resources
+$PLISTBUDDY -c "Set :CFBundleDisplayName AltContainer" ./$FW/Info.plist
+$PLISTBUDDY -c "Set :CFBundleName AltContainer" ./$FW/Info.plist || true
+mkdir -p ./$FW/ja.lproj
+cp "$STORE_JA_DIR/Localizable.strings" ./$FW/ja.lproj/Localizable.strings
+
+# restore the sidestore support framework
+mv ./tmp/SideStore.framework Payload/LiveContainer.app/Frameworks
+
+# copy intents
+cp ./$FW/Intents.intentdefinition ./Payload/LiveContainer.app/ || true
+cp ./$FW/ViewApp.intentdefinition ./Payload/LiveContainer.app/ || true
+cp -r ./$FW/Metadata.appintents ./Payload/LiveContainer.app/Metadata.appintents || true
+
+# AltWidgetExtension -> LiveWidgetExtension
+mv ./$FW/PlugIns/AltWidgetExtension.appex ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
+cp -r ./$FW/Frameworks ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex
+$PLISTBUDDY -c "Set :CFBundleIdentifier com.kdt.livecontainer.LiveWidget" ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
+$PLISTBUDDY -c "Set :CFBundleExecutable LiveWidgetExtension" ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/Info.plist
+mv ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/AltWidgetExtension ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+ldid -S"$PACKAGING_DIR/LiveWidgetExtension_adhoc.xml" ./Payload/LiveContainer.app/PlugIns/LiveWidgetExtension.appex/LiveWidgetExtension
+
+# package Lite (host + built-in store)
+zip -qry "$OUT_DIR/AltContainer-Lite.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 # Full package: add built-in StikDebug (pinned 3.2.2)
 wget -q https://github.com/StikDebug/StikDebug/releases/download/3.2.2/StikDebug-3.2.2.ipa -O StikDebug.ipa
-mkdir sd && cd sd && unzip -q ../StikDebug.ipa && cd ..
-./dylibify sd/Payload/StikDebug.app StikDebugApp.framework/StikDebug --skip-signing
-ldid -S"" StikDebugApp.framework/StikDebug
-cp "$PACKAGING_DIR/LCAppInfo-StikDebug.plist" StikDebugApp.framework/LCAppInfo.plist
-cp -r StikDebugApp.framework Payload/LiveContainer.app/Frameworks/
-zip -qry "$OUT_DIR/AltContainer.ipa" Payload
+mkdir sd
+(cd sd && unzip -q ../StikDebug.ipa)
+mv sd/Payload/StikDebug.app ./Payload/LiveContainer.app/Frameworks/StikDebugApp.framework
+SFW=Payload/LiveContainer.app/Frameworks/StikDebugApp.framework
+./dylibify ./$SFW/StikDebug ./$SFW/StikDebug.dylib
+rm ./$SFW/StikDebug
+mv ./$SFW/StikDebug.dylib ./$SFW/StikDebug
+ldid -S"" ./$SFW/StikDebug
+cp "$PACKAGING_DIR/LCAppInfo-StikDebug.plist" ./$SFW/LCAppInfo.plist
+
+zip -qry "$OUT_DIR/AltContainer.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"
 
 ls -la "$OUT_DIR"
