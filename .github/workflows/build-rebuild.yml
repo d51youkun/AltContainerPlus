@@ -6,21 +6,24 @@ on:
 jobs:
   build:
     name: Build AltContainer 8.0.0 (rebuild)
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       scheme: LiveContainer
       archive_path: archive
     steps:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: '26.2'
+          xcode-version: '27.2'
       - name: Checkout rebuild branch (packaging assets)
         uses: actions/checkout@v6
         with:
           path: acp
-      - name: Clone upstream LiveContainer 3.8.0
+      - name: Clone upstream LiveContainer nightly beta (f7965ef, 2026-11-27)
         run: |
-          git clone --depth 1 --branch 3.8.0 --recurse-submodules https://github.com/LiveContainer/LiveContainer.git upstream
+          git clone https://github.com/LiveContainer/LiveContainer.git upstream
+          cd upstream
+          git checkout f7965ef83fe281f008de180c2ac4a90f093451f9
+          git submodule update --init --recursive
       - name: Apply AltContainerPlus patch and overlay
         working-directory: upstream
         run: |
@@ -28,6 +31,10 @@ jobs:
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
           python3 ../acp/scripts/merge_xcstrings.py Resources/Localizable.xcstrings ../acp/scripts/add_xcstrings.json
+      - name: Prepare Dependencies
+        working-directory: upstream
+        run: |
+          sh .github/prepare_dependencies.sh
       - name: Archive
         working-directory: upstream
         run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty && exit ${PIPESTATUS[0]}
