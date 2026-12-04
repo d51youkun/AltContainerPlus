@@ -1,0 +1,5 @@
+Vendor/idevice/*
+Vendor/AltSignBuild/*
+Vendor/AltSignDerived/*
+!Vendor/.gitkeep
+StoreApp.xcodeproj/

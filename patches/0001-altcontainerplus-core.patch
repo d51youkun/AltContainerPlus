@@ -1,5 +1,5 @@
 diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
-index aba3061..bf1401c 100644
+index aba3061..bbe493b 100644
 --- a/LiveContainer/LCBootstrap.m
 +++ b/LiveContainer/LCBootstrap.m
 @@ -1,3 +1,4 @@
@@ -7,16 +7,18 @@ index aba3061..bf1401c 100644
  #import "FoundationPrivate.h"
  #import "LCMachOUtils.h"
  #import "LCSharedUtils.h"
-@@ -33,6 +34,8 @@ bool isLiveProcess = false;
+@@ -33,6 +34,10 @@ bool isLiveProcess = false;
  bool isSharedBundle = false;
  bool isSideStore = false;
  bool sideStoreExist = false;
 +bool isStikDebug = false;
 +bool stikDebugExist = false;
++bool isStoreApp = false;
++bool storeAppExist = false;
  
  @implementation NSUserDefaults(LiveContainer)
  + (instancetype)lcUserDefaults {
-@@ -73,6 +76,12 @@ bool sideStoreExist = false;
+@@ -73,6 +78,18 @@ bool sideStoreExist = false;
  + (bool)sideStoreExist {
      return sideStoreExist;
  }
@@ -26,10 +28,16 @@ index aba3061..bf1401c 100644
 ++ (bool)stikDebugExist {
 +    return stikDebugExist;
 +}
+++ (bool)isStoreApp {
++    return isStoreApp;
++}
+++ (bool)storeAppExist {
++    return storeAppExist;
++}
  
  + (NSString*)lcGuestAppId {
      return lcGuestAppId;
-@@ -329,12 +338,42 @@ NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], cha
+@@ -329,12 +346,42 @@ NSString *LCRunGuestExtension(NSDictionary *request, int argc, char *argv[], cha
      return nil;
  }
  
@@ -69,37 +77,41 @@ index aba3061..bf1401c 100644
          sleep(100);
      }
 -    if (!LCSharedUtils.certificatePassword && !isSideStore) {
-+    if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug) {
++    if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug && !isStoreApp) {
  #if !TARGET_OS_SIMULATOR
          if(@available(iOS 26.0 ,*))  {
              return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
-@@ -356,7 +395,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -356,7 +403,11 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
      NSURL *appGroupFolder = nil;
      
      NSString *bundlePath = 0;
 -    if(!isSideStore) {
-+    if(isStikDebug) {
++    if(isStoreApp) {
++        bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/StoreApp.framework"] path];
++    } else if(isStikDebug) {
 +        bundlePath = [[NSBundle.mainBundle.bundleURL URLByAppendingPathComponent:@"Frameworks/StikDebugApp.framework"] path];
 +    } else if(!isSideStore) {
          bundlePath = [NSString stringWithFormat:@"%@/Applications/%@", docPath, selectedApp];
      } else if (isLiveProcess) {
          bundlePath = [[NSBundle.mainBundle.bundleURL.URLByDeletingLastPathComponent.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"] path];
-@@ -498,7 +539,9 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -498,7 +549,11 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
          }
      }
      
 -    if(isSideStore) {
-+    if(isStikDebug) {
++    if(isStoreApp) {
++        newHomePath = [docPath stringByAppendingPathComponent:@"Store"];
++    } else if(isStikDebug) {
 +        newHomePath = [docPath stringByAppendingPathComponent:@"StikDebug"];
 +    } else if(isSideStore) {
          if(isLiveProcess) {
              newHomePath = [lcUserDefaults stringForKey:@"specifiedSideStoreContainerPath"];;
              [lcUserDefaults removeObjectForKey:@"specifiedSideStoreContainerPath"];
-@@ -724,6 +767,14 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+@@ -724,6 +779,14 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
      }
  
      // Go!
-+    if (isStikDebug) {
++    if (isStikDebug || isStoreApp) {
 +        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
 +            ACPAddStikDebugExitButton();
 +        });
@@ -110,18 +122,20 @@ index aba3061..bf1401c 100644
      NSLog(@"[LCBootstrap] jumping to main %p", appMain);
      int ret;
      if(!is32bit) {
-@@ -820,8 +871,10 @@ int LiveContainerMain(int argc, char *argv[]) {
+@@ -820,8 +883,12 @@ int LiveContainerMain(int argc, char *argv[]) {
      
      if(isLiveProcess) {
          sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/SideStoreApp.framework"]];
 +        stikDebugExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/StikDebugApp.framework"]];
++        storeAppExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"../../Frameworks/StoreApp.framework"]];
      } else {
          sideStoreExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/SideStoreApp.framework"]];
 +        stikDebugExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/StikDebugApp.framework"]];
++        storeAppExist = [NSFileManager.defaultManager fileExistsAtPath:[lcMainBundle.bundlePath stringByAppendingPathComponent:@"Frameworks/StoreApp.framework"]];
      }
  
      if([lcUserDefaults boolForKey:@"LCOpenSideStore"] || [selectedApp isEqualToString:@"builtinSideStore"]) {
-@@ -831,8 +884,12 @@ int LiveContainerMain(int argc, char *argv[]) {
+@@ -831,8 +898,16 @@ int LiveContainerMain(int argc, char *argv[]) {
              [lcUserDefaults setBool:NO forKey:@"LCOpenSideStore"];
          }
      }
@@ -129,22 +143,28 @@ index aba3061..bf1401c 100644
 +    if([selectedApp isEqualToString:@"builtinStikDebug"] && stikDebugExist) {
 +        isStikDebug = true;
 +    }
++
++    if([selectedApp isEqualToString:@"builtinStore"] && storeAppExist) {
++        isStoreApp = true;
++    }
      
 -    if(selectedApp && !isSideStore && !selectedContainer) {
-+    if(selectedApp && !isSideStore && !isStikDebug && !selectedContainer) {
++    if(selectedApp && !isSideStore && !isStikDebug && !isStoreApp && !selectedContainer) {
          selectedContainer = [LCSharedUtils findDefaultContainerWithBundleId:selectedApp];
      }
      NSString* runningLC = [LCSharedUtils getContainerUsingLCSchemeWithFolderName:selectedContainer];
 diff --git a/LiveContainer/utils.h b/LiveContainer/utils.h
-index 665eeeb..e75f34e 100644
+index 665eeeb..242d2b9 100644
 --- a/LiveContainer/utils.h
 +++ b/LiveContainer/utils.h
-@@ -48,6 +48,8 @@ static inline void swizzleClassMethod(Class class, SEL originalAction, SEL swizz
+@@ -48,6 +48,10 @@ static inline void swizzleClassMethod(Class class, SEL originalAction, SEL swizz
  + (NSString*)lcGuestAppId;
  + (bool)isSideStore;
  + (bool)sideStoreExist;
 ++ (bool)isStikDebug;
 ++ (bool)stikDebugExist;
+++ (bool)isStoreApp;
+++ (bool)storeAppExist;
  + (NSString*)lcLaunchURL;
  @end
  
@@ -163,16 +183,12 @@ index 0bdd099..b70ae27 100644
  }
  
 diff --git a/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift b/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
-index 63ba439..c298a33 100644
+index 63ba439..3d0aaac 100644
 --- a/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
 +++ b/LiveContainerSwiftUI/Utilities/LCUtilsExtensions.swift
-@@ -517,10 +517,24 @@ extension LCUtils {
-     }
+@@ -518,9 +518,31 @@ extension LCUtils {
      
      static func openSideStore(delegate: LCAppModelDelegate? = nil, urlStr: String? = nil) {
-+        // AltContainerPlus: make sure the built-in store sees the pairing
-+        // file AltContainer holds before it starts.
-+        LCPairingFileSync.placeIntoBuiltinStore()
          let sideStoreApp = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared, delegate: delegate)
 -        
 +
@@ -191,9 +207,20 @@ index 63ba439..c298a33 100644
 +            try await stikDebugApp.runApp(bundleIdOverride: "builtinStikDebug")
 +        }
 +    }
++
++    static func openStore(delegate: LCAppModelDelegate? = nil) {
++        // AltContainerPlus (rebuild): seed the pairing file into the
++        // integrated store app's HOME before it starts.
++        LCPairingFileSync.placeIntoBuiltinStoreApp()
++        let storeApp = LCAppModel(appInfo: BuiltInStoreAppInfo.shared, delegate: delegate)
++
++        Task {
++            try await storeApp.runApp(bundleIdOverride: "builtinStore")
++        }
++    }
  }
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-index 231835d..52dc4bf 100644
+index 231835d..e33b67f 100644
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 @@ -214,22 +214,29 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
@@ -211,12 +238,12 @@ index 231835d..52dc4bf 100644
 -                                    Task{ await startInstallFromUrl() }
 -                                })
 +                    HStack {
-+                        if(UserDefaults.sideStoreExist()) {
++                        if(UserDefaults.storeAppExist()) {
 +                            Button {
-+                                LCUtils.openSideStore(delegate: self)
++                                LCUtils.openStore(delegate: self)
                              } label: {
 -                                Label("add", systemImage: "plus")
-+                                IconImageView(icon: BuiltInSideStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
++                                IconImageView(icon: BuiltInStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
 +                                    .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight, height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
 +
 +                            }
@@ -230,7 +257,7 @@ index 231835d..52dc4bf 100644
 +
 +                            }
 +                        }
-+                        if(!UserDefaults.sideStoreExist() && !UserDefaults.stikDebugExist()) {
++                        if(!UserDefaults.storeAppExist() && !UserDefaults.stikDebugExist()) {
 +                            Button("Help", systemImage: "questionmark") {
 +                                helpPresent = true
                              }
@@ -248,12 +275,12 @@ index 231835d..52dc4bf 100644
 +        // apps and share the newest one with the built-in store and the
 +        // embedded StikDebug.
 +        LCPairingFileSync.importFromGuests()
-+        LCPairingFileSync.placeIntoBuiltinStore()
++        LCPairingFileSync.placeIntoBuiltinStoreApp()
 +        LCPairingFileSync.placeIntoBuiltinStikDebug()
          for app in sharedModel.apps {
              app.delegate = self
          }
-@@ -1010,6 +1023,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+@@ -1010,6 +1023,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
          if appFound == nil && bundleId == "builtinSideStore" {
              appFound = LCAppModel(appInfo: BuiltInSideStoreAppInfo.shared)
          }
@@ -261,11 +288,15 @@ index 231835d..52dc4bf 100644
 +        if appFound == nil && bundleId == "builtinStikDebug" {
 +            appFound = LCAppModel(appInfo: BuiltInStikDebugAppInfo.shared)
 +        }
++
++        if appFound == nil && bundleId == "builtinStore" {
++            appFound = LCAppModel(appInfo: BuiltInStoreAppInfo.shared)
++        }
          
          if isFoundAppLocked && !sharedModel.isHiddenAppUnlocked {
              do {
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-index 4b8483f..e64ce4b 100644
+index 4b8483f..627abd9 100644
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 @@ -71,6 +71,8 @@ struct LCSettingsView: View {
@@ -299,11 +330,11 @@ index 4b8483f..e64ce4b 100644
 +                    } label: {
 +                        Text("acp.pairing.upload".loc)
 +                    }
-+                    if UserDefaults.sideStoreExist() {
++                    if UserDefaults.storeAppExist() {
 +                        Button {
-+                            addSourceToBuiltinStore()
++                            LCUtils.openStore(delegate: nil)
 +                        } label: {
-+                            Text("acp.store.addSource".loc)
++                            Text("acp.store.open".loc)
 +                        }
 +                    }
 +                } header: {
@@ -336,17 +367,3 @@ index 4b8483f..e64ce4b 100644
                  Section {
                      HStack {
                          Image("GitHub")
-@@ -582,6 +636,13 @@ struct LCSettingsView: View {
-         UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
-     }
-     
-+    func addSourceToBuiltinStore() {
-+        let sourceURL = "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json"
-+        let link = "sidestore://source?url=" + (sourceURL.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? sourceURL)
-+        UserDefaults.standard.setValue(link, forKey: "launchAppUrlScheme")
-+        LCUtils.openSideStore(delegate: nil)
-+    }
-+
-     func importCertificateFromSideStore() async {
-         if UserDefaults.sideStoreExist() {
-             if let ans = await certificateImportFromBuiltInSideStoreAlert.open(), ans {

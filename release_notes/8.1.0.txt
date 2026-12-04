@@ -1,0 +1,25 @@
+AltContainer 8.1.0（全面リビルド版・フェーズ2プレビュー）
+
+8.0.0の実機結果を受けた作り直しです。
+- 内蔵ストアをSideStore土台から完全に入れ替え：StikStoreを参考に、AltStore＋StikDebugを組み合わせた統合アプリを新規構築して内蔵（SideStoreApp.framework / SideStoreSupport.framework は削除）
+- ログインはAltStore方式に統一：リモートanisetteサーバー（v3プロトコル）経由のGSA認証。端末内PKMプロビジョニング（8.0.0で「applepkm」エラーになった経路）は使いません
+- 統合アプリ1つで「ストア」と「JIT」の両方を担当：Apple ID署名、証明書インポート署名（.p12＋.mobileprovision）、AltStore形式ソース対応、インストール/リフレッシュ、メタデータ確認（バンドルID変更可）、ニュース表示、JIT有効化
+- デバイスへのインストールはAltServerプロトコルではなく、idevice（StikDebugと同じライブラリ）で直接実行（AFC＋installation_proxy）
+- UIは設定含め全部日本語、テーマは青がデフォルト
+- StikDebug単体も引き続き内蔵（JITのフォールバック）。ペアリングファイルはホストが保持し、統合ストアとStikDebugへ自動共有
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+
+このプレビューのIPA直接リンク:
+https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-8.1.0/AltContainer.ipa
+（StikDebugなしの軽量版: AltContainer-Lite.ipa）
+
+実機で試してほしいこと:
+1. アプリ一覧左上のストアアイコンから統合ストアを開く
+2. 設定タブでApple IDにサインイン（2ファクタ認証コードの入力欄が出ます）
+3. ストアタブでAltContainer等のアプリを「入手」→情報画面で「インストール」
+4. JITタブで任意のアプリのJIT有効化
+うまくいかない場合は、設定タブのanisetteサーバーを「自動選択に戻す」か別のサーバー指定を試してください。
+
+注意: これはリビルドのフェーズ2プレビューです。現行の安定版は nightly（7.10.0）のままです。

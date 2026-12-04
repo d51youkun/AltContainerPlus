@@ -16,8 +16,8 @@
     "ja": "ペアリングファイルをアップロード"
   },
   "acp.pairing.footer": {
-    "en": "The stored pairing file is shared with the built-in store and StikDebug. The built-in store uses it for on-device signing, refresh and installation.",
-    "ja": "保存したペアリングファイルは内蔵ストアとStikDebugに共有されます。内蔵ストアは端末上での署名・リフレッシュ・インストールに使います。"
+    "en": "The stored pairing file is shared with the integrated store app and StikDebug. The store app uses it for on-device signing, refresh, installation and JIT.",
+    "ja": "保存したペアリングファイルは統合ストアとStikDebugに共有されます。統合ストアは端末上での署名・リフレッシュ・インストール・JIT有効化に使います。"
   },
   "acp.pairing.imported": {
     "en": "Pairing file imported.",
@@ -27,8 +27,8 @@
     "en": "This file is not a pairing file.",
     "ja": "ペアリングファイルではないため取り込めませんでした。"
   },
-  "acp.store.addSource": {
-    "en": "Add AltContainer Source to Built-in Store",
-    "ja": "内蔵ストアにAltContainerのソースを追加"
+  "acp.store.open": {
+    "en": "Open the Integrated Store (AltContainer)",
+    "ja": "統合ストア（AltContainer）を開く"
   }
 }

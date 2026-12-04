@@ -1,0 +1,490 @@
+//
+//  DeviceLink.swift
+//  AltContainer integrated store
+//
+//  Talks to the device itself through StikDebug's idevice Rust FFI:
+//  a RemotePairing (RSD) tunnel over the LocalDevVPN address, then
+//  lockdownd / installation_proxy / AFC / debugserver on top of it.
+//  No AltServer protocol is involved anywhere.
+//
+//  The tunnel + JIT sequences mirror StikDebug's JITEnableContext:
+//   - tunnel_create_rppairing(sockaddr, hostname, pairing file)
+//     -> (adapter, handshake)
+//   - JIT: fresh tunnel -> remote_server + debug_proxy ->
+//     process_control launches the app suspended -> debugserver
+//     QStartNoAckMode -> vAttach;<pid> -> D (detach).
+//
+
+import Foundation
+import Network
+
+enum DeviceError: LocalizedError {
+    case ffi(code: Int, message: String)
+    case notConnected
+    case invalidResponse(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .ffi(_, let message):
+            return message
+        case .notConnected:
+            return "デバイスに接続されていません。"
+        case .invalidResponse(let detail):
+            return "デバイスから不正な応答が返りました（\(detail)）"
+        }
+    }
+}
+
+// MARK: - Remote pairing port resolution (Bonjour, fallback 49152)
+
+enum RemotePairingPortResolver {
+    static let fallback: UInt16 = 49152
+
+    static func resolve(targetIPAddress: String, timeout: TimeInterval = 4) -> UInt16 {
+        let override = (UserDefaults.standard.string(forKey: SettingsStore.remotePairingPortKey) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !override.isEmpty, let port = UInt16(override), port != 0 {
+            return port
+        }
+        let worker = DiscoveryWorker()
+        return worker.discover(timeout: timeout) ?? fallback
+    }
+
+    private final class DiscoveryWorker {
+        private let queue = DispatchQueue(label: "com.altcontainer.store.portDiscovery")
+        private let semaphore = DispatchSemaphore(value: 0)
+        private var browser: NWBrowser?
+        private var connection: NWConnection?
+        private var resolvedPort: UInt16?
+        private var finished = false
+
+        func discover(timeout: TimeInterval) -> UInt16? {
+            let parameters = NWParameters.tcp
+            parameters.includePeerToPeer = true
+            let browser = NWBrowser(for: .bonjour(type: "_remotepairing._tcp", domain: "local."), using: parameters)
+            self.browser = browser
+            browser.browseResultsChangedHandler = { [weak self] results, _ in
+                guard let self, !self.finished else { return }
+                for result in results {
+                    guard case .service = result.endpoint, self.connection == nil else { continue }
+                    let connection = NWConnection(to: result.endpoint, using: parameters)
+                    self.connection = connection
+                    connection.stateUpdateHandler = { [weak self, weak connection] state in
+                        guard let self, let connection else { return }
+                        switch state {
+                        case .ready, .waiting:
+                            if case .hostPort(_, let port) = connection.currentPath?.remoteEndpoint, port.rawValue != 0 {
+                                self.resolvedPort = port.rawValue
+                                self.finish()
+                            }
+                        case .failed:
+                            self.finish()
+                        default:
+                            break
+                        }
+                    }
+                    connection.start(queue: self.queue)
+                }
+            }
+            browser.stateUpdateHandler = { [weak self] state in
+                if case .failed = state {
+                    self?.finish()
+                }
+            }
+            browser.start(queue: queue)
+            _ = semaphore.wait(timeout: .now() + timeout)
+            queue.sync { finish() }
+            return resolvedPort
+        }
+
+        private func finish() {
+            guard !finished else { return }
+            finished = true
+            browser?.cancel()
+            connection?.cancel()
+            semaphore.signal()
+        }
+    }
+}
+
+// MARK: - Device link
+
+final class DeviceLink {
+    static let shared = DeviceLink()
+
+    private let lock = NSLock()
+    private var adapter: OpaquePointer?
+    private var handshake: OpaquePointer?
+
+    var isConnected: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return adapter != nil && handshake != nil
+    }
+
+    // MARK: Error helper
+
+    static func check(_ error: UnsafeMutablePointer<IdeviceFfiError>?, _ context: String) throws {
+        guard let error else { return }
+        let code = Int(error.pointee.code)
+        let detail = error.pointee.message.map { String(cString: $0) } ?? context
+        idevice_error_free(error)
+        throw DeviceError.ffi(code: code, message: detail == context ? context : "\(context): \(detail)")
+    }
+
+    // MARK: Tunnel lifecycle
+
+    private struct TunnelHandles {
+        var adapter: OpaquePointer?
+        var handshake: OpaquePointer?
+        mutating func free() {
+            if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
+            if let adapter { adapter_free(adapter); self.adapter = nil }
+        }
+    }
+
+    private func createTunnel(hostname: String) throws -> TunnelHandles {
+        let pairingURL = try PairingStore.requirePairingFileURL()
+        var pairingFile: OpaquePointer?
+        try Self.check(
+            pairingURL.path.withCString { rp_pairing_file_read($0, &pairingFile) },
+            "ペアリングファイルの読み込みに失敗しました"
+        )
+        defer { rp_pairing_file_free(pairingFile) }
+        guard let pairingFile else {
+            throw DeviceError.invalidResponse("ペアリングファイル")
+        }
+
+        let targetIP = SettingsStore.targetIP
+        var addr = sockaddr_in()
+        addr.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        addr.sin_family = sa_family_t(AF_INET)
+        let parsed = targetIP.withCString { inet_pton(AF_INET, $0, &addr.sin_addr) }
+        guard parsed == 1 else {
+            throw DeviceError.invalidResponse("接続先IPアドレスが不正です")
+        }
+        let port = RemotePairingPortResolver.resolve(targetIPAddress: targetIP)
+        addr.sin_port = port.bigEndian
+
+        var storage = sockaddr_storage()
+        withUnsafeMutableBytes(of: &storage) { dest in
+            withUnsafeBytes(of: &addr) { src in
+                _ = src.copyBytes(to: dest)
+            }
+        }
+
+        var tunnel = TunnelHandles()
+        let ffiError = hostname.withCString { hostnamePtr in
+            withUnsafePointer(to: &storage) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { sa in
+                    tunnel_create_rppairing(
+                        sa,
+                        socklen_t(MemoryLayout<sockaddr_in>.size),
+                        hostnamePtr,
+                        pairingFile,
+                        nil,
+                        nil,
+                        &tunnel.adapter,
+                        &tunnel.handshake
+                    )
+                }
+            }
+        }
+        if let ffiError {
+            tunnel.free()
+            try Self.check(ffiError, "デバイスへのトンネル接続に失敗しました")
+        }
+        guard tunnel.adapter != nil, tunnel.handshake != nil else {
+            tunnel.free()
+            throw DeviceError.invalidResponse("トンネル")
+        }
+        return tunnel
+    }
+
+    func connect() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        if adapter != nil && handshake != nil {
+            return
+        }
+        var tunnel = try createTunnel(hostname: "AltContainer")
+        adapter = tunnel.adapter
+        handshake = tunnel.handshake
+        tunnel.adapter = nil
+        tunnel.handshake = nil
+    }
+
+    func disconnect() {
+        lock.lock()
+        defer { lock.unlock() }
+        if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
+        if let adapter { adapter_free(adapter); self.adapter = nil }
+    }
+
+    private func withHandles<T>(_ body: (OpaquePointer, OpaquePointer) throws -> T) throws -> T {
+        try connect()
+        lock.lock()
+        let adapter = self.adapter
+        let handshake = self.handshake
+        lock.unlock()
+        guard let adapter, let handshake else {
+            throw DeviceError.notConnected
+        }
+        return try body(adapter, handshake)
+    }
+
+    // MARK: Device info
+
+    func deviceUDID() throws -> String {
+        try withHandles { adapter, handshake in
+            var client: OpaquePointer?
+            try Self.check(lockdownd_connect_rsd(adapter, handshake, &client), "lockdowndへの接続に失敗しました")
+            guard let client else { throw DeviceError.notConnected }
+            defer { lockdownd_client_free(client) }
+
+            var value: plist_t?
+            try Self.check(
+                "UniqueDeviceID".withCString { lockdownd_get_value(client, $0, nil, &value) },
+                "UDIDの取得に失敗しました"
+            )
+            guard let value else { throw DeviceError.invalidResponse("UDID") }
+            defer { plist_free(value) }
+            var cString: UnsafeMutablePointer<CChar>?
+            plist_get_string_val(value, &cString)
+            guard let cString else { throw DeviceError.invalidResponse("UDID") }
+            defer { plist_mem_free(cString) }
+            return String(cString: cString)
+        }
+    }
+
+    func deviceName() -> String? {
+        try? withHandles { adapter, handshake in
+            var client: OpaquePointer?
+            try Self.check(lockdownd_connect_rsd(adapter, handshake, &client), "lockdownd")
+            guard let client else { throw DeviceError.notConnected }
+            defer { lockdownd_client_free(client) }
+            var value: plist_t?
+            try Self.check("DeviceName".withCString { lockdownd_get_value(client, $0, nil, &value) }, "DeviceName")
+            guard let value else { throw DeviceError.invalidResponse("DeviceName") }
+            defer { plist_free(value) }
+            var cString: UnsafeMutablePointer<CChar>?
+            plist_get_string_val(value, &cString)
+            guard let cString else { throw DeviceError.invalidResponse("DeviceName") }
+            defer { plist_mem_free(cString) }
+            return String(cString: cString)
+        }
+    }
+
+    // MARK: Installed apps
+
+    struct InstalledAppInfo: Identifiable {
+        var id: String { bundleID }
+        let bundleID: String
+        let name: String
+        let version: String
+        let isDeveloperApp: Bool
+    }
+
+    func installedApps() throws -> [InstalledAppInfo] {
+        try withHandles { adapter, handshake in
+            var client: OpaquePointer?
+            try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
+            guard let client else { throw DeviceError.notConnected }
+            defer { installation_proxy_client_free(client) }
+
+            var rawApps: UnsafeMutableRawPointer?
+            var count = 0
+            try Self.check(
+                installation_proxy_get_apps(client, nil, nil, 0, &rawApps, &count),
+                "インストール済みアプリの取得に失敗しました"
+            )
+            guard let rawApps, count > 0 else { return [] }
+            let apps = rawApps.assumingMemoryBound(to: plist_t?.self)
+            defer {
+                for index in 0..<count {
+                    plist_free(apps[index])
+                }
+                idevice_data_free(
+                    rawApps.assumingMemoryBound(to: UInt8.self),
+                    UInt(count * MemoryLayout<plist_t?>.stride)
+                )
+            }
+
+            var results: [InstalledAppInfo] = []
+            for index in 0..<count {
+                guard let app = apps[index] else { continue }
+                var binary: UnsafeMutablePointer<CChar>?
+                var binaryLength: UInt32 = 0
+                guard plist_to_bin(app, &binary, &binaryLength) == PLIST_ERR_SUCCESS,
+                      let binary, binaryLength > 0 else { continue }
+                let data = Data(bytes: binary, count: Int(binaryLength))
+                plist_mem_free(binary)
+                guard let dict = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any],
+                      let bundleID = dict["CFBundleIdentifier"] as? String else { continue }
+                let name = (dict["CFBundleDisplayName"] as? String) ?? (dict["CFBundleName"] as? String) ?? bundleID
+                let version = (dict["CFBundleShortVersionString"] as? String) ?? ""
+                let signer = dict["SignerIdentity"] as? String
+                results.append(InstalledAppInfo(
+                    bundleID: bundleID,
+                    name: name,
+                    version: version,
+                    isDeveloperApp: signer != nil && signer != "Apple iPhone OS Application Signing"
+                ))
+            }
+            return results.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+    }
+
+    // MARK: Install / uninstall
+
+    private final class ProgressBox {
+        var handler: ((Double) -> Void)?
+    }
+
+    func installIPA(at fileURL: URL, progress: @escaping (Double) -> Void) throws {
+        try withHandles { adapter, handshake in
+            // 1. Stage the package through AFC into /PublicStaging.
+            var afc: OpaquePointer?
+            try Self.check(afc_client_connect_rsd(adapter, handshake, &afc), "AFCへの接続に失敗しました")
+            guard let afc else { throw DeviceError.notConnected }
+            defer { afc_client_free(afc) }
+
+            _ = afc_make_directory(afc, "/PublicStaging")
+            let remoteName = fileURL.lastPathComponent
+            let remotePath = "/PublicStaging/\(remoteName)"
+
+            var fileHandle: OpaquePointer?
+            try Self.check(
+                remotePath.withCString { afc_file_open(afc, $0, AfcFopenMode.AfcWr, &fileHandle) },
+                "ステージングファイルの作成に失敗しました"
+            )
+            guard let fileHandle else { throw DeviceError.notConnected }
+
+            let data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
+            let chunkSize = 1 << 20
+            var offset = 0
+            do {
+                while offset < data.count {
+                    let length = min(chunkSize, data.count - offset)
+                    let chunk = data.subdata(in: offset..<(offset + length))
+                    try chunk.withUnsafeBytes { raw in
+                        try Self.check(
+                            afc_file_write(fileHandle, raw.baseAddress!.assumingMemoryBound(to: UInt8.self), length),
+                            "パッケージの転送に失敗しました"
+                        )
+                    }
+                    offset += length
+                    progress(0.5 * Double(offset) / Double(max(data.count, 1)))
+                }
+            } catch {
+                afc_file_close(fileHandle)
+                throw error
+            }
+            afc_file_close(fileHandle)
+
+            // 2. Install the staged package.
+            var client: OpaquePointer?
+            try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
+            guard let client else { throw DeviceError.notConnected }
+            defer { installation_proxy_client_free(client) }
+
+            let box = ProgressBox()
+            box.handler = { value in progress(0.5 + 0.5 * value) }
+            let context = Unmanaged.passRetained(box).toOpaque()
+            let callback: @convention(c) (UInt64, UnsafeMutableRawPointer?) -> Void = { percent, context in
+                guard let context else { return }
+                let box = Unmanaged<ProgressBox>.fromOpaque(context).takeUnretainedValue()
+                box.handler?(Double(min(percent, 100)) / 100.0)
+            }
+            let ffiError = remotePath.withCString {
+                installation_proxy_install_with_callback(client, $0, nil, callback, context)
+            }
+            Unmanaged<ProgressBox>.fromOpaque(context).release()
+            try Self.check(ffiError, "インストールに失敗しました")
+            progress(1.0)
+        }
+    }
+
+    func uninstall(bundleID: String) throws {
+        try withHandles { adapter, handshake in
+            var client: OpaquePointer?
+            try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
+            guard let client else { throw DeviceError.notConnected }
+            defer { installation_proxy_client_free(client) }
+            try Self.check(
+                bundleID.withCString { installation_proxy_uninstall(client, $0, nil) },
+                "アンインストールに失敗しました"
+            )
+        }
+    }
+
+    // MARK: JIT
+
+    /// Enables JIT for the given app: launches it suspended through
+    /// process control on a fresh tunnel, attaches the debugserver,
+    /// then detaches so it keeps running with JIT enabled.
+    /// Mirrors StikDebug's flow. Returns log lines.
+    func enableJIT(bundleID: String, log: @escaping (String) -> Void) throws {
+        var tunnel = try createTunnel(hostname: "AltContainerJIT")
+        defer { tunnel.free() }
+        guard let adapter = tunnel.adapter, let handshake = tunnel.handshake else {
+            throw DeviceError.notConnected
+        }
+
+        var remoteServer: OpaquePointer?
+        try Self.check(remote_server_connect_rsd(adapter, handshake, &remoteServer), "リモートサーバーへの接続に失敗しました")
+        guard let remoteServer else { throw DeviceError.notConnected }
+        defer { remote_server_free(remoteServer) }
+
+        var debugProxy: OpaquePointer?
+        try Self.check(debug_proxy_connect_rsd(adapter, handshake, &debugProxy), "デバッグサーバーへの接続に失敗しました")
+        guard let debugProxy else { throw DeviceError.notConnected }
+        defer { debug_proxy_free(debugProxy) }
+
+        var processControl: OpaquePointer?
+        try Self.check(process_control_new(remoteServer, &processControl), "プロセス制御の開始に失敗しました")
+        guard let processControl else { throw DeviceError.notConnected }
+        defer { process_control_free(processControl) }
+
+        var pid: UInt64 = 0
+        try Self.check(
+            bundleID.withCString {
+                process_control_launch_app(processControl, $0, nil, 0, nil, 0, true, false, &pid)
+            },
+            "アプリの起動に失敗しました"
+        )
+        log("アプリを起動しました（PID \(pid)）")
+
+        debug_proxy_send_ack(debugProxy)
+        debug_proxy_send_ack(debugProxy)
+
+        func sendCommand(_ command: String) throws -> String {
+            guard let handle = debugserver_command_new(command, nil, 0) else {
+                throw DeviceError.invalidResponse("コマンド作成: \(command)")
+            }
+            var response: UnsafeMutablePointer<CChar>?
+            let ffiError = debug_proxy_send_command(debugProxy, handle, &response)
+            debugserver_command_free(handle)
+            if let ffiError {
+                if let response { idevice_string_free(response) }
+                try Self.check(ffiError, "デバッグコマンドに失敗しました: \(command)")
+            }
+            defer {
+                if let response { idevice_string_free(response) }
+            }
+            guard let response else { return "" }
+            return String(cString: response)
+        }
+
+        let noAck = try sendCommand("QStartNoAckMode")
+        log("QStartNoAckMode: \(noAck)")
+        debug_proxy_set_ack_mode(debugProxy, 0)
+
+        let attach = try sendCommand("vAttach;\(String(pid, radix: 16))")
+        log("アタッチ応答: \(attach)")
+
+        let detach = try sendCommand("D")
+        log("デタッチ応答: \(detach)")
+        log("JITを有効化しました")
+    }
+}

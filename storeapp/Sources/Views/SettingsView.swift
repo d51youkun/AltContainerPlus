@@ -1,0 +1,342 @@
+//
+//  SettingsView.swift
+//  AltContainer integrated store
+//
+//  All settings in Japanese: Apple ID account, pairing file,
+//  certificate import, anisette server, device target, theme
+//  (blue by default) and sources.
+//
+
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    @EnvironmentObject private var accountStore: AccountStore
+    @EnvironmentObject private var sourceStore: SourceStore
+    @EnvironmentObject private var importedStore: ImportedCertificateStore
+
+    @State private var appleID = ""
+    @State private var password = ""
+    @State private var isSigningIn = false
+    @State private var signInError: String?
+
+    @State private var importingPairing = false
+    @State private var pairingMessage: String?
+
+    @State private var importingP12 = false
+    @State private var importingProfile = false
+    @State private var pendingP12URL: URL?
+    @State private var pendingProfileURL: URL?
+    @State private var p12Password = ""
+    @State private var certificateMessage: String?
+
+    @State private var targetIP: String = SettingsStore.targetIP
+    @State private var pairingPort: String = UserDefaults.standard.string(forKey: SettingsStore.remotePairingPortKey) ?? ""
+    @State private var customAnisette: String = SettingsStore.preferredAnisetteServer?.absoluteString ?? ""
+    @State private var accentName: String = SettingsStore.accentName
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                // MARK: Account
+                Section {
+                    if accountStore.isSignedIn {
+                        HStack {
+                            Text("Apple ID")
+                            Spacer()
+                            Text(accountStore.appleID ?? "")
+                                .foregroundStyle(.secondary)
+                        }
+                        if let team = accountStore.team {
+                            HStack {
+                                Text("チーム")
+                                Spacer()
+                                Text(team.name)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("サインアウト", role: .destructive) {
+                            accountStore.signOut()
+                        }
+                    } else {
+                        TextField("Apple ID（メールアドレス）", text: $appleID)
+                            .keyboardType(.emailAddress)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                        SecureField("パスワード", text: $password)
+                        if let signInError {
+                            Text(signInError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                        Button {
+                            signIn()
+                        } label: {
+                            if isSigningIn {
+                                ProgressView()
+                            } else {
+                                Text("サインイン")
+                            }
+                        }
+                        .disabled(appleID.isEmpty || password.isEmpty || isSigningIn)
+                    }
+                } header: {
+                    Text("Apple ID")
+                } footer: {
+                    Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこのアプリのキーチェーンにのみ保存されます。")
+                }
+
+                // MARK: Pairing
+                Section {
+                    HStack {
+                        Text("ペアリングファイル")
+                        Spacer()
+                        if let url = PairingStore.pairingFileURL() {
+                            Text(url.lastPathComponent)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        } else {
+                            Text("未設定")
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    Button("ペアリングファイルを読み込む") {
+                        importingPairing = true
+                    }
+                    if let pairingMessage {
+                        Text(pairingMessage)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                } header: {
+                    Text("ペアリング")
+                } footer: {
+                    Text("通常はAltContainer本体が保持するペアリングファイルが自動で共有されます。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                }
+
+                // MARK: Device target
+                Section {
+                    HStack {
+                        Text("接続先IP")
+                        Spacer()
+                        TextField("10.7.0.1", text: $targetIP)
+                            .multilineTextAlignment(.trailing)
+                            .autocorrectionDisabled()
+                            .textInputAutocapitalization(.never)
+                            .onChange(of: targetIP) { _, newValue in
+                                UserDefaults.standard.set(newValue, forKey: SettingsStore.targetIPKey)
+                                DeviceLink.shared.disconnect()
+                            }
+                    }
+                    HStack {
+                        Text("ペアリングポート")
+                        Spacer()
+                        TextField("自動（49152）", text: $pairingPort)
+                            .multilineTextAlignment(.trailing)
+                            .keyboardType(.numberPad)
+                            .onChange(of: pairingPort) { _, newValue in
+                                UserDefaults.standard.set(newValue, forKey: SettingsStore.remotePairingPortKey)
+                                DeviceLink.shared.disconnect()
+                            }
+                    }
+                } header: {
+                    Text("デバイス接続")
+                } footer: {
+                    Text("LocalDevVPN使用時は接続先IP 10.7.0.1 のままで使えます。ポートは通常Bonjourで自動検出されます。")
+                }
+
+                // MARK: Certificate import
+                Section {
+                    if importedStore.hasCertificate {
+                        HStack {
+                            Text("プロファイル")
+                            Spacer()
+                            Text(importedStore.profileName ?? "")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        HStack {
+                            Text("バンドルID")
+                            Spacer()
+                            Text(importedStore.profileBundleIdentifier ?? "")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
+                        if let expiration = importedStore.profileExpirationDate {
+                            HStack {
+                                Text("有効期限")
+                                Spacer()
+                                Text(expiration.formatted(date: .abbreviated, time: .omitted))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("証明書を削除", role: .destructive) {
+                            importedStore.removeAll()
+                        }
+                    } else {
+                        Button("証明書（.p12）を選ぶ") { importingP12 = true }
+                        Button("プロファイル（.mobileprovision）を選ぶ") { importingProfile = true }
+                        if pendingP12URL != nil || pendingProfileURL != nil {
+                            if let pendingP12URL {
+                                Text("証明書: \(pendingP12URL.lastPathComponent)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if let pendingProfileURL {
+                                Text("プロファイル: \(pendingProfileURL.lastPathComponent)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            SecureField(".p12のパスワード", text: $p12Password)
+                            Button("この証明書で署名できるようにする") {
+                                importCertificate()
+                            }
+                            .disabled(pendingP12URL == nil || pendingProfileURL == nil)
+                        }
+                        if let certificateMessage {
+                            Text(certificateMessage)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        }
+                    }
+                } header: {
+                    Text("証明書インポート署名")
+                } footer: {
+                    Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。")
+                }
+
+                // MARK: Anisette
+                Section {
+                    HStack {
+                        Text("優先サーバー")
+                        Spacer()
+                        Text(SettingsStore.preferredAnisetteServer?.host ?? "自動")
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    TextField("カスタムサーバーURL（任意）", text: $customAnisette)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.URL)
+                        .onSubmit {
+                            if let url = URL(string: customAnisette), !customAnisette.isEmpty {
+                                SettingsStore.preferredAnisetteServer = url
+                            } else if customAnisette.isEmpty {
+                                SettingsStore.preferredAnisetteServer = nil
+                            }
+                        }
+                    Button("自動選択に戻す") {
+                        customAnisette = ""
+                        SettingsStore.preferredAnisetteServer = nil
+                    }
+                } header: {
+                    Text("anisetteサーバー")
+                } footer: {
+                    Text("AltStore公開の一覧から自動で選びます。失敗が続く場合は別のサーバーを指定してください。")
+                }
+
+                // MARK: Theme
+                Section("テーマ") {
+                    Picker("アクセントカラー", selection: $accentName) {
+                        ForEach(SettingsStore.accentChoices, id: \.name) { choice in
+                            Text(choice.name).tag(choice.name)
+                        }
+                    }
+                    .onChange(of: accentName) { _, newValue in
+                        SettingsStore.accentName = newValue
+                    }
+                }
+
+                // MARK: Sources
+                Section {
+                    ForEach(sourceStore.sourceURLs, id: \.self) { urlString in
+                        Text(urlString)
+                            .font(.caption)
+                            .lineLimit(2)
+                    }
+                    .onDelete { offsets in
+                        for index in offsets {
+                            sourceStore.removeSource(urlString: sourceStore.sourceURLs[index])
+                        }
+                        Task { await sourceStore.refresh() }
+                    }
+                } header: {
+                    Text("ソース")
+                } footer: {
+                    Text("ソースの追加はストアタブの＋からもできます。")
+                }
+
+                // MARK: About
+                Section("このアプリについて") {
+                    HStack {
+                        Text("名前")
+                        Spacer()
+                        Text("AltContainer（統合ストア）")
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
+                        Text("バージョン")
+                        Spacer()
+                        Text("1.0.0（AltContainer 8.1.0）")
+                            .foregroundStyle(.secondary)
+                    }
+                    Text("署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle("設定")
+            .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, UTType(filenameExtension: "mobiledevicepairing") ?? .data]) { result in
+                switch result {
+                case .success(let url):
+                    do {
+                        try PairingStore.importPairingFile(from: url)
+                        pairingMessage = "読み込みました。"
+                        DeviceLink.shared.disconnect()
+                    } catch {
+                        pairingMessage = error.localizedDescription
+                    }
+                case .failure(let error):
+                    pairingMessage = error.localizedDescription
+                }
+            }
+            .fileImporter(isPresented: $importingP12, allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data]) { result in
+                if case .success(let url) = result {
+                    pendingP12URL = url
+                }
+            }
+            .fileImporter(isPresented: $importingProfile, allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data]) { result in
+                if case .success(let url) = result {
+                    pendingProfileURL = url
+                }
+            }
+        }
+    }
+
+    private func signIn() {
+        isSigningIn = true
+        signInError = nil
+        Task {
+            do {
+                try await accountStore.signIn(appleID: appleID, password: password)
+                password = ""
+            } catch {
+                signInError = error.localizedDescription
+            }
+            isSigningIn = false
+        }
+    }
+
+    private func importCertificate() {
+        guard let pendingP12URL, let pendingProfileURL else { return }
+        do {
+            try importedStore.importCertificate(p12URL: pendingP12URL, password: p12Password, profileURL: pendingProfileURL)
+            certificateMessage = nil
+            self.pendingP12URL = nil
+            self.pendingProfileURL = nil
+            p12Password = ""
+        } catch {
+            certificateMessage = error.localizedDescription
+        }
+    }
+}

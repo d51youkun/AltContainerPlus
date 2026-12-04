@@ -1,0 +1,325 @@
+//
+//  SigningPipeline.swift
+//  AltContainer integrated store
+//
+//  The install pipeline:
+//    IPA -> unzip -> (optional bundle ID rewrite) -> sign -> re-zip
+//    -> AFC staging -> installation_proxy install.
+//
+//  Signing methods:
+//   - Apple ID: AltSign talks to Apple (team, device registration,
+//     certificate, App IDs + groups, provisioning profiles), then
+//     ALTSigner signs the .app in place.
+//   - Imported certificate: the user's .p12 + .mobileprovision pair
+//     signs directly, no Apple ID involved.
+//
+//  Original IPAs are cached per bundle ID so "refresh" is simply the
+//  same pipeline run again (which renews the profiles).
+//
+
+import Foundation
+import ZIPFoundation
+
+enum SigningMethod: String {
+    case appleID
+    case importedCertificate
+}
+
+struct PreparedApp {
+    let workDirectory: URL
+    let appURL: URL
+    let application: ALTApplication
+
+    var bundleID: String { application.bundleIdentifier }
+    var name: String { application.name }
+    var version: String { application.version }
+
+    /// All bundles that need signing: the app plus its extensions.
+    var allApplications: [ALTApplication] {
+        [application] + Array(application.appExtensions)
+    }
+
+    func cleanup() {
+        try? FileManager.default.removeItem(at: workDirectory)
+    }
+}
+
+enum PipelineError: LocalizedError {
+    case noAppBundle
+    case profileBundleIDMismatch(profile: String, app: String)
+
+    var errorDescription: String? {
+        switch self {
+        case .noAppBundle:
+            return "IPAの中にアプリが見つかりませんでした。"
+        case .profileBundleIDMismatch(let profile, let app):
+            return "プロファイルのバンドルID（\(profile)）がアプリ（\(app)）と一致しません。メタデータ画面でバンドルIDを合わせてください。"
+        }
+    }
+}
+
+final class SigningPipeline {
+    // MARK: Prepare
+
+    func prepare(ipaURL: URL) throws -> PreparedApp {
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("acp-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        do {
+            try fm.unzipItem(at: ipaURL, to: work)
+            let payload = work.appendingPathComponent("Payload", isDirectory: true)
+            let contents = try fm.contentsOfDirectory(at: payload, includingPropertiesForKeys: nil)
+            guard let appURL = contents.first(where: { $0.pathExtension == "app" }),
+                  let application = ALTApplication(fileURL: appURL) else {
+                throw PipelineError.noAppBundle
+            }
+            return PreparedApp(workDirectory: work, appURL: appURL, application: application)
+        } catch {
+            try? fm.removeItem(at: work)
+            throw error
+        }
+    }
+
+    // MARK: Bundle ID rewrite (Metadata editor)
+
+    /// Rewrites the app's bundle ID (and extension IDs that are
+    /// prefixed by it) inside the extracted bundles' Info.plists.
+    func rewriteBundleID(prepared: PreparedApp, newBundleID: String) throws {
+        let oldBundleID = prepared.bundleID
+        guard newBundleID != oldBundleID else { return }
+        for app in prepared.allApplications {
+            let infoURL = app.fileURL.appendingPathComponent("Info.plist")
+            guard var info = NSDictionary(contentsOf: infoURL) as? [String: Any],
+                  let current = info["CFBundleIdentifier"] as? String else { continue }
+            let rewritten: String
+            if current == oldBundleID {
+                rewritten = newBundleID
+            } else if current.hasPrefix(oldBundleID + ".") {
+                rewritten = newBundleID + String(current.dropFirst(oldBundleID.count))
+            } else {
+                continue
+            }
+            info["CFBundleIdentifier"] = rewritten
+            try (info as NSDictionary).write(to: infoURL)
+        }
+    }
+
+    // MARK: Sign
+
+    func sign(prepared: PreparedApp, method: SigningMethod, accountStore: AccountStore, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) async throws {
+        switch method {
+        case .appleID:
+            try await signWithAppleID(prepared: prepared, accountStore: accountStore, progress: progress)
+        case .importedCertificate:
+            try signWithImportedCertificate(prepared: prepared, importedStore: importedStore, progress: progress)
+        }
+    }
+
+    private func signWithAppleID(prepared: PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws {
+        progress("Apple IDでサインインしています…")
+        let (_, session, team) = try await accountStore.ensureSession()
+
+        progress("デバイスを登録しています…")
+        let udid = try await Task.detached(priority: .userInitiated) {
+            try DeviceLink.shared.deviceUDID()
+        }.value
+        let devices = try await AltAPI.fetchDevices(team: team, session: session)
+        if !devices.contains(where: { $0.identifier == udid }) {
+            let name = await Task.detached { DeviceLink.shared.deviceName() }.value ?? "iPad"
+            _ = try await AltAPI.registerDevice(name: name, identifier: udid, team: team, session: session)
+        }
+
+        progress("証明書を準備しています…")
+        let certificate = try await accountStore.developerCertificate(session: session, team: team)
+
+        progress("App IDとプロファイルを準備しています…")
+        var profiles: [ALTProvisioningProfile] = []
+        let existingAppIDs = try await AltAPI.fetchAppIDs(team: team, session: session)
+        var appGroupsCache: [ALTAppGroup]?
+
+        for app in prepared.allApplications {
+            let bundleID = app.bundleIdentifier
+            let appID: ALTAppID
+            if let existing = existingAppIDs.first(where: { $0.bundleIdentifier == bundleID }) {
+                appID = existing
+            } else {
+                let appName = app.name.isEmpty ? bundleID : app.name
+                appID = try await AltAPI.addAppID(name: appName, bundleIdentifier: bundleID, team: team, session: session)
+            }
+
+            // Features from the bundle's entitlements (best effort).
+            var features: [ALTFeature: Any] = [:]
+            for entitlement in app.entitlements.keys {
+                if let feature = ALTFeature(entitlement: entitlement) {
+                    features[feature] = NSNumber(value: true)
+                }
+            }
+            if !features.isEmpty {
+                appID.features = features
+            }
+
+            // App groups the bundle asks for.
+            if let groups = app.entitlements[ALTEntitlement.appGroups] as? [String], !groups.isEmpty {
+                if appGroupsCache == nil {
+                    appGroupsCache = try await AltAPI.fetchAppGroups(team: team, session: session)
+                }
+                var assign: [ALTAppGroup] = []
+                for groupID in groups {
+                    if let existing = appGroupsCache?.first(where: { $0.groupIdentifier == groupID }) {
+                        assign.append(existing)
+                    } else {
+                        let created = try await AltAPI.addAppGroup(name: groupID, groupIdentifier: groupID, team: team, session: session)
+                        appGroupsCache?.append(created)
+                        assign.append(created)
+                    }
+                }
+                if !assign.isEmpty {
+                    try await AltAPI.assignAppID(appID, toGroups: assign, team: team, session: session)
+                }
+            }
+
+            if !features.isEmpty {
+                _ = try await AltAPI.updateAppID(appID, team: team, session: session)
+            }
+
+            let profile = try await AltAPI.fetchProvisioningProfile(for: appID, team: team, session: session)
+            profiles.append(profile)
+        }
+
+        progress("署名しています…")
+        let signer = ALTSigner(team: team, certificate: certificate)
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            _ = signer.signApp(at: prepared.appURL, provisioningProfiles: profiles) { success, error in
+                if success {
+                    continuation.resume(returning: ())
+                } else {
+                    continuation.resume(throwing: error ?? NSError(domain: "AltContainer", code: -20, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"]))
+                }
+            }
+        }
+    }
+
+    private func signWithImportedCertificate(prepared: PreparedApp, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) throws {
+        guard let pair = importedStore.signingPair() else {
+            throw NSError(domain: "AltContainer", code: -21, userInfo: [NSLocalizedDescriptionKey: "証明書が読み込まれていません。設定から.p12と.mobileprovisionを取り込んでください。"])
+        }
+        let profileID = pair.profile.bundleIdentifier
+        let appID = prepared.bundleID
+        if !Self.profile(profileID, matches: appID) {
+            throw PipelineError.profileBundleIDMismatch(profile: profileID, app: appID)
+        }
+        progress("インポートした証明書で署名しています…")
+        let account = ALTAccount()
+        account.appleID = ""
+        account.identifier = ""
+        let team = ALTTeam(name: pair.profile.name, identifier: pair.profile.teamIdentifier, type: .individual, account: account)
+        let signer = ALTSigner(team: team, certificate: pair.certificate)
+        let semaphore = DispatchSemaphore(value: 0)
+        var signError: Error?
+        _ = signer.signApp(at: prepared.appURL, provisioningProfiles: [pair.profile]) { success, error in
+            if !success {
+                signError = error ?? NSError(domain: "AltContainer", code: -22, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"])
+            }
+            semaphore.signal()
+        }
+        semaphore.wait()
+        if let signError {
+            throw signError
+        }
+    }
+
+    static func profile(_ profileBundleID: String, matches appBundleID: String) -> Bool {
+        if profileBundleID == appBundleID || profileBundleID == "*" {
+            return true
+        }
+        if profileBundleID.hasSuffix(".*") {
+            let prefix = String(profileBundleID.dropLast(1)) // keeps the dot
+            return appBundleID.hasPrefix(prefix)
+        }
+        return false
+    }
+
+    // MARK: Package + install
+
+    /// Re-zips the (signed) Payload into an IPA and installs it on the
+    /// device through AFC + installation_proxy.
+    func packageAndInstall(prepared: PreparedApp, progress: @escaping (String, Double) -> Void) async throws {
+        progress("パッケージを作成しています…", 0)
+        let fm = FileManager.default
+        let outURL = fm.temporaryDirectory.appendingPathComponent("acp-signed-\(UUID().uuidString).ipa")
+        try fm.zipItem(at: prepared.workDirectory, to: outURL, shouldKeepParent: false)
+        defer { try? fm.removeItem(at: outURL) }
+
+        progress("デバイスへ転送してインストールしています…", 0)
+        try await Task.detached(priority: .userInitiated) {
+            try DeviceLink.shared.installIPA(at: outURL) { fraction in
+                progress("デバイスへ転送してインストールしています…", fraction)
+            }
+        }.value
+        progress("完了", 1)
+    }
+}
+
+// MARK: - Refresh bookkeeping
+
+enum RefreshRegistry {
+    struct Record: Codable {
+        var bundleID: String
+        var name: String
+        var method: String
+        var cachedIPAName: String
+        var lastRefreshed: Date
+    }
+
+    private static let key = "refreshRegistry"
+
+    static var cacheDirectory: URL {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("IPACache", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir
+    }
+
+    static func records() -> [Record] {
+        guard let data = UserDefaults.standard.data(forKey: key),
+              let decoded = try? JSONDecoder().decode([Record].self, from: data) else {
+            return []
+        }
+        return decoded
+    }
+
+    static func record(for bundleID: String) -> Record? {
+        records().first { $0.bundleID == bundleID }
+    }
+
+    /// Caches the original IPA and remembers how the app was signed.
+    static func register(bundleID: String, name: String, method: SigningMethod, originalIPA: URL) throws {
+        let dest = cacheDirectory.appendingPathComponent("\(bundleID).ipa")
+        let fm = FileManager.default
+        if fm.fileExists(atPath: dest.path) {
+            try fm.removeItem(at: dest)
+        }
+        try fm.copyItem(at: originalIPA, to: dest)
+        var all = records().filter { $0.bundleID != bundleID }
+        all.append(Record(bundleID: bundleID, name: name, method: method.rawValue, cachedIPAName: dest.lastPathComponent, lastRefreshed: Date()))
+        let data = try JSONEncoder().encode(all)
+        UserDefaults.standard.set(data, forKey: key)
+    }
+
+    static func touch(bundleID: String) {
+        var all = records()
+        guard let index = all.firstIndex(where: { $0.bundleID == bundleID }) else { return }
+        all[index].lastRefreshed = Date()
+        if let data = try? JSONEncoder().encode(all) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
+    static func remove(bundleID: String) {
+        let all = records().filter { $0.bundleID != bundleID }
+        if let data = try? JSONEncoder().encode(all) {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+        try? FileManager.default.removeItem(at: cacheDirectory.appendingPathComponent("\(bundleID).ipa"))
+    }
+}

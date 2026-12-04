@@ -1,0 +1,42 @@
+name: StoreApp
+options:
+  bundleIdPrefix: com.altcontainer
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: 0.9.19
+targets:
+  StoreApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+    dependencies:
+      - package: ZIPFoundation
+        product: ZIPFoundation
+      - framework: Vendor/AltSignBuild/AltSign.framework
+        embed: false
+        codeSign: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.altcontainer.store
+        PRODUCT_NAME: StoreApp
+        MARKETING_VERSION: "1.0.0"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/StoreApp-Bridging-Header.h
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/Vendor/idevice"
+        FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/Vendor/AltSignBuild"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_ENTITLEMENTS: ""
+        SWIFT_VERSION: "5.0"
+        ENABLE_BITCODE: NO
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        OTHER_LDFLAGS: "$(SRCROOT)/Vendor/idevice/libidevice_ffi.a -framework Security -framework SystemConfiguration -liconv -lresolv"

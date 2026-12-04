@@ -1,0 +1,380 @@
+//
+//  AnisetteClient.swift
+//  AltContainer integrated store
+//
+//  Fetches anisette data exactly the way AltStore Classic does when it
+//  runs "AltServerless": from a remote anisette server speaking the v3
+//  protocol. The ADI provisioning crypto runs on the server (real
+//  Apple libraries); this client only relays Apple's start/finish
+//  provisioning messages over a WebSocket. Nothing is provisioned
+//  on-device against Apple's PKM endpoints — that on-device flow is
+//  what failed inside the SideStore-based store ("applepkm").
+//
+//  Recipe (from AltStore Classic's FetchAnisetteDataOperation):
+//   1. Server list: https://cdn.altstore.io/file/altstore/altstore/remote-altservers.json
+//      (a previously successful server is preferred.)
+//   2. GET  <server>/v3/client_info        -> { client_info, user_agent }
+//   3. If no cached identity + adi.pb for this client_info, provision:
+//        - POST https://gsa.apple.com/grandslam/GsService2/lookup (plist)
+//          -> midStartProvisioning / midFinishProvisioning URLs
+//        - WebSocket <server>/v3/provisioning_session, answering
+//          GiveIdentifier / GiveStartProvisioningData (SPIM from Apple)
+//          / GiveEndProvisioningData (CPIM -> PTM+TK from Apple)
+//          until ProvisioningSuccess returns the adi_pb.
+//      Identity: 16 random bytes kept in the keychain. localUserID is
+//      its SHA-256 hex (uppercase); deviceID is a UUID built from the
+//      same bytes; the device serial number is the fixed value
+//      "C02LKHBBFD57", exactly like AltStore Classic.
+//   4. POST <server>/v3/get_headers { identifier, adi_pb }
+//      -> X-Apple-I-MD-M / X-Apple-I-MD / X-Apple-I-MD-RINFO.
+//
+
+import Foundation
+import CryptoKit
+
+enum AnisetteError: LocalizedError {
+    case serverListUnavailable
+    case serverUnavailable(String)
+    case invalidResponse(String)
+    case appleLookupFailed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .serverListUnavailable:
+            return "anisetteサーバーの一覧を取得できませんでした。ネットワーク接続を確認してください。"
+        case .serverUnavailable(let detail):
+            return "anisetteサーバーに接続できませんでした（\(detail)）"
+        case .invalidResponse(let detail):
+            return "anisetteサーバーから不正な応答が返りました（\(detail)）"
+        case .appleLookupFailed(let detail):
+            return "AppleのプロビジョニングURL取得に失敗しました（\(detail)）"
+        }
+    }
+}
+
+final class AnisetteClient {
+    static let shared = AnisetteClient()
+
+    private let session = URLSession(configuration: .default)
+
+    private enum Keys {
+        static let identity = "anisetteIdentityKey"
+        static let adiPB = "anisetteADIPB"
+        static let clientInfo = "anisetteProvisioningClientInfo"
+    }
+
+    private struct Identity {
+        let bytes: Data // 16 random bytes
+        var identifier: String { bytes.base64EncodedString() }
+        var localUserID: String { SHA256.hash(data: bytes).map { String(format: "%02X", $0) }.joined() }
+        var deviceID: String {
+            bytes.withUnsafeBytes { raw in
+                UUID(uuid: raw.load(as: uuid_t.self))
+            }.uuidString
+        }
+        static func make() -> Identity {
+            Identity(bytes: Data((0..<16).map { _ in UInt8.random(in: .min ... .max) }))
+        }
+    }
+
+    struct Server: Decodable {
+        let name: String
+        let url: String
+    }
+
+    /// Hardcoded copy of the public list, used if the CDN is unreachable.
+    static let fallbackServers: [Server] = [
+        Server(name: "SideStore", url: "https://new.ani.sidestore.io"),
+        Server(name: "jkcoxson", url: "https://mac-ani.jkcoxson.com"),
+        Server(name: "iloader", url: "https://ani.iloader.app"),
+        Server(name: "StikStore", url: "https://ani3.stikstore.app"),
+        Server(name: "StikStore 2", url: "https://ani2.stikstore.app"),
+        Server(name: "jkcoxson 2", url: "https://ani.jkcoxson.com"),
+    ]
+
+    /// Drops the cached identity + adi.pb so the next fetch provisions
+    /// a fresh identity (recovery path if Apple rejects the data).
+    func resetIdentity() {
+        Keychain.remove(forKey: Keys.identity)
+        Keychain.remove(forKey: Keys.adiPB)
+        Keychain.remove(forKey: Keys.clientInfo)
+    }
+
+    func fetchServers() async -> [Server] {
+        struct ListResponse: Decodable {
+            var servers: [Server]
+        }
+        let url = URL(string: "https://cdn.altstore.io/file/altstore/altstore/remote-altservers.json")!
+        if let (data, _) = try? await session.data(from: url),
+           let list = try? JSONDecoder().decode(ListResponse.self, from: data),
+           !list.servers.isEmpty {
+            return list.servers
+        }
+        return Self.fallbackServers
+    }
+
+    func fetchAnisetteData() async throws -> ALTAnisetteData {
+        // Prefer the server that worked last time.
+        if let preferred = SettingsStore.preferredAnisetteServer {
+            return try await fetchAnisetteData(from: preferred)
+        }
+        let servers = await fetchServers()
+        var lastError: Error?
+        for server in servers.shuffled() {
+            guard let url = URL(string: server.url) else { continue }
+            do {
+                let data = try await fetchAnisetteData(from: url)
+                SettingsStore.preferredAnisetteServer = url
+                return data
+            } catch {
+                lastError = error
+            }
+        }
+        throw lastError ?? AnisetteError.serverListUnavailable
+    }
+
+    func fetchAnisetteData(from serverURL: URL) async throws -> ALTAnisetteData {
+        // 1. client_info
+        struct ClientInfoResponse: Decodable {
+            var clientInfo: String
+            var userAgent: String
+            private enum CodingKeys: String, CodingKey {
+                case clientInfo = "client_info"
+                case userAgent = "user_agent"
+            }
+        }
+        let clientInfoURL = serverURL.appendingPathComponent("v3/client_info")
+        let clientInfo: ClientInfoResponse
+        do {
+            let (data, response) = try await session.data(from: clientInfoURL)
+            try checkHTTP(response, server: serverURL)
+            clientInfo = try JSONDecoder().decode(ClientInfoResponse.self, from: data)
+        } catch let error as AnisetteError {
+            throw error
+        } catch {
+            throw AnisetteError.serverUnavailable(error.localizedDescription)
+        }
+
+        // 2. Cached identity + adi.pb for this client_info, else provision.
+        let identity: Identity
+        let adiPB: Data
+        if let id = Keychain.data(forKey: Keys.identity),
+           let pb = Keychain.data(forKey: Keys.adiPB),
+           Keychain.string(forKey: Keys.clientInfo) == clientInfo.clientInfo {
+            identity = Identity(bytes: id)
+            adiPB = pb
+        } else {
+            identity = Identity.make()
+            adiPB = try await provision(against: serverURL, clientInfo: clientInfo.clientInfo, userAgent: clientInfo.userAgent, identity: identity)
+            Keychain.set(identity.bytes, forKey: Keys.identity)
+            Keychain.set(adiPB, forKey: Keys.adiPB)
+            Keychain.setString(clientInfo.clientInfo, forKey: Keys.clientInfo)
+        }
+
+        // 3. Headers
+        let (machineID, oneTimePassword, routingInfo) = try await fetchHeaders(from: serverURL, identity: identity, adiPB: adiPB)
+
+        // 4. Build ALTAnisetteData the way AltStore Classic does,
+        //    including the Xcode -> akd device description rewrite.
+        var deviceDescription = clientInfo.clientInfo
+        if let regex = try? NSRegularExpression(pattern: #"com\.apple\.dt\.Xcode/[\d.]+"#) {
+            deviceDescription = regex.stringByReplacingMatches(
+                in: deviceDescription,
+                range: NSRange(deviceDescription.startIndex..., in: deviceDescription),
+                withTemplate: "com.apple.akd/1.0"
+            )
+        }
+
+        return ALTAnisetteData(
+            machineID: machineID,
+            oneTimePassword: oneTimePassword,
+            localUserID: identity.localUserID,
+            routingInfo: routingInfo,
+            deviceUniqueIdentifier: identity.deviceID,
+            deviceSerialNumber: "C02LKHBBFD57",
+            deviceDescription: deviceDescription,
+            date: Date(),
+            locale: Locale.current as NSLocale,
+            timeZone: TimeZone.current as NSTimeZone
+        )
+    }
+
+    // MARK: - Provisioning
+
+    private func makeAnisetteRequest(for url: URL, clientInfo: String, userAgent: String, identity: Identity) -> URLRequest {
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/x-xml-plist", forHTTPHeaderField: "Content-Type")
+        request.setValue("*/*", forHTTPHeaderField: "Accept")
+        request.setValue(clientInfo, forHTTPHeaderField: "X-Mme-Client-Info")
+        request.setValue(identity.localUserID, forHTTPHeaderField: "X-Apple-I-MD-LU")
+        request.setValue(identity.deviceID, forHTTPHeaderField: "X-Mme-Device-Id")
+        request.setValue(Locale.current.identifier, forHTTPHeaderField: "X-Apple-Locale")
+        request.setValue(TimeZone.current.abbreviation() ?? "JST", forHTTPHeaderField: "X-Apple-I-TimeZone")
+        request.setValue(ISO8601DateFormatter().string(from: Date()), forHTTPHeaderField: "X-Apple-I-Client-Time")
+        return request
+    }
+
+    private func sendPlist<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let (data, response) = try await session.data(for: request)
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw AnisetteError.appleLookupFailed("HTTP \(http.statusCode)")
+        }
+        do {
+            return try PropertyListDecoder().decode(T.self, from: data)
+        } catch {
+            throw AnisetteError.appleLookupFailed(error.localizedDescription)
+        }
+    }
+
+    private func provision(against serverURL: URL, clientInfo: String, userAgent: String, identity: Identity) async throws -> Data {
+        let plistEncoder = PropertyListEncoder()
+        plistEncoder.outputFormat = .xml
+        let jsonEncoder = JSONEncoder()
+
+        // Look up Apple's provisioning URLs.
+        struct LookupResponse: Decodable {
+            struct URLs: Decodable {
+                var midStartProvisioning: String
+                var midFinishProvisioning: String
+            }
+            var urls: URLs
+        }
+        let lookupURL = URL(string: "https://gsa.apple.com/grandslam/GsService2/lookup")!
+        let lookupRequest = makeAnisetteRequest(for: lookupURL, clientInfo: clientInfo, userAgent: userAgent, identity: identity)
+        let lookup: LookupResponse = try await sendPlist(lookupRequest)
+        guard let startURL = URL(string: lookup.urls.midStartProvisioning),
+              let endURL = URL(string: lookup.urls.midFinishProvisioning) else {
+            throw AnisetteError.appleLookupFailed("URLを構築できませんでした")
+        }
+
+        // WebSocket provisioning session with the anisette server.
+        let socketURL = serverURL.appendingPathComponent("v3/provisioning_session")
+        var socketRequest = URLRequest(url: socketURL)
+        socketRequest.timeoutInterval = 30
+        let socket = session.webSocketTask(with: socketRequest)
+        socket.resume()
+        defer { socket.cancel(with: .normalClosure, reason: nil) }
+
+        struct Message: Decodable {
+            var result: String
+            var message: String?
+            var cpim: String?
+            var adi_pb: String?
+        }
+
+        while true {
+            let wsMessage = try await socket.receive()
+            guard case .string(let text) = wsMessage, let textData = text.data(using: .utf8) else {
+                throw AnisetteError.invalidResponse("文字列以外のメッセージ")
+            }
+            let message = try JSONDecoder().decode(Message.self, from: textData)
+
+            switch message.result {
+            case "GiveIdentifier":
+                struct IDMessage: Encodable { var identifier: String }
+                let data = try jsonEncoder.encode(IDMessage(identifier: identity.identifier))
+                try await socket.send(.string(String(decoding: data, as: UTF8.self)))
+
+            case "GiveStartProvisioningData":
+                var startRequest = makeAnisetteRequest(for: startURL, clientInfo: clientInfo, userAgent: userAgent, identity: identity)
+                startRequest.httpMethod = "POST"
+                struct Body: Encodable {
+                    var Header: [String: String] = [:]
+                    var Request: [String: String] = [:]
+                }
+                startRequest.httpBody = try plistEncoder.encode(Body())
+                struct StartResponse: Decodable {
+                    struct Inner: Decodable { var spim: String }
+                    var Response: Inner
+                }
+                let startResponse: StartResponse = try await sendPlist(startRequest)
+                struct StartMessage: Codable { var spim: String }
+                let data = try jsonEncoder.encode(StartMessage(spim: startResponse.Response.spim))
+                try await socket.send(.string(String(decoding: data, as: UTF8.self)))
+
+            case "GiveEndProvisioningData":
+                guard let cpim = message.cpim else {
+                    throw AnisetteError.invalidResponse("cpimがありません")
+                }
+                var endRequest = makeAnisetteRequest(for: endURL, clientInfo: clientInfo, userAgent: userAgent, identity: identity)
+                endRequest.httpMethod = "POST"
+                struct Body: Encodable {
+                    var Header: [String: String] = [:]
+                    var Request: RequestBody
+                    struct RequestBody: Encodable { var cpim: String }
+                }
+                endRequest.httpBody = try plistEncoder.encode(Body(Request: Body.RequestBody(cpim: cpim)))
+                struct EndResponse: Decodable {
+                    struct Inner: Decodable { var ptm: String; var tk: String }
+                    var Response: Inner
+                }
+                let endResponse: EndResponse = try await sendPlist(endRequest)
+                struct EndMessage: Codable { var ptm: String; var tk: String }
+                let data = try jsonEncoder.encode(EndMessage(ptm: endResponse.Response.ptm, tk: endResponse.Response.tk))
+                try await socket.send(.string(String(decoding: data, as: UTF8.self)))
+
+            case "ProvisioningSuccess":
+                guard let adiPB = message.adi_pb, let adiPBData = adiPB.data(using: .utf8) else {
+                    throw AnisetteError.invalidResponse("adi_pbがありません")
+                }
+                return adiPBData
+
+            default:
+                throw AnisetteError.invalidResponse(message.message ?? message.result)
+            }
+        }
+    }
+
+    // MARK: - Headers
+
+    private func fetchHeaders(from serverURL: URL, identity: Identity, adiPB: Data) async throws -> (machineID: String, oneTimePassword: String, routingInfo: UInt64) {
+        let headersURL = serverURL.appendingPathComponent("v3/get_headers")
+        var request = URLRequest(url: headersURL)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+
+        struct Body: Encodable {
+            var identifier: String
+            var adi_pb: String
+        }
+        request.httpBody = try JSONEncoder().encode(Body(
+            identifier: identity.identifier,
+            adi_pb: String(decoding: adiPB, as: UTF8.self)
+        ))
+
+        struct Response: Decodable {
+            var result: String?
+            var message: String?
+            var machineID: String?
+            var oneTimePassword: String?
+            var routingInfo: String?
+            private enum CodingKeys: String, CodingKey {
+                case result, message
+                case machineID = "X-Apple-I-MD-M"
+                case oneTimePassword = "X-Apple-I-MD"
+                case routingInfo = "X-Apple-I-MD-RINFO"
+            }
+        }
+
+        let (data, urlResponse) = try await session.data(for: request)
+        try checkHTTP(urlResponse, server: serverURL)
+        let response = try JSONDecoder().decode(Response.self, from: data)
+        if response.result == "GetHeadersError" {
+            throw AnisetteError.invalidResponse(response.message ?? "GetHeadersError")
+        }
+        guard let machineID = response.machineID,
+              let oneTimePassword = response.oneTimePassword,
+              let routingInfoString = response.routingInfo,
+              let routingInfo = UInt64(routingInfoString) else {
+            throw AnisetteError.invalidResponse("ヘッダーが不足しています")
+        }
+        return (machineID, oneTimePassword, routingInfo)
+    }
+
+    private func checkHTTP(_ response: URLResponse, server: URL) throws {
+        if let http = response as? HTTPURLResponse, http.statusCode != 200 {
+            throw AnisetteError.serverUnavailable("\(server.host ?? "") HTTP \(http.statusCode)")
+        }
+    }
+}

@@ -1,0 +1,87 @@
+//
+//  ImportedCertificateStore.swift
+//  AltContainer integrated store
+//
+//  Certificate-import signing (StikStore-style): the user imports a
+//  .p12 and a .mobileprovision; apps are then signed with that pair
+//  and installed without an Apple ID. Both files are kept in the
+//  keychain / Documents of this app only.
+//
+
+import Foundation
+
+@MainActor
+final class ImportedCertificateStore: ObservableObject {
+    @Published private(set) var hasCertificate = false
+    @Published private(set) var profileName: String?
+    @Published private(set) var profileBundleIdentifier: String?
+    @Published private(set) var profileExpirationDate: Date?
+
+    private enum Keys {
+        static let p12 = "importedCertificateP12"
+        static let p12Password = "importedCertificatePassword"
+        static let profile = "importedProvisioningProfile"
+    }
+
+    init() {
+        reload()
+    }
+
+    func reload() {
+        hasCertificate = Keychain.data(forKey: Keys.p12) != nil && Keychain.data(forKey: Keys.profile) != nil
+        if let profileData = Keychain.data(forKey: Keys.profile),
+           let profile = ALTProvisioningProfile(data: profileData) {
+            profileName = profile.name
+            profileBundleIdentifier = profile.bundleIdentifier
+            profileExpirationDate = profile.expirationDate
+        } else {
+            profileName = nil
+            profileBundleIdentifier = nil
+            profileExpirationDate = nil
+        }
+    }
+
+    func importCertificate(p12URL: URL, password: String, profileURL: URL) throws {
+        let p12Data = try readSecurityScoped(p12URL)
+        let profileData = try readSecurityScoped(profileURL)
+        guard ALTCertificate(p12Data: p12Data, password: password) != nil else {
+            throw NSError(domain: "AltContainer", code: -10, userInfo: [NSLocalizedDescriptionKey: ".p12を開けませんでした。パスワードを確認してください。"])
+        }
+        guard ALTProvisioningProfile(data: profileData) != nil else {
+            throw NSError(domain: "AltContainer", code: -11, userInfo: [NSLocalizedDescriptionKey: ".mobileprovisionを読み込めませんでした。"])
+        }
+        Keychain.set(p12Data, forKey: Keys.p12)
+        Keychain.setString(password, forKey: Keys.p12Password)
+        Keychain.set(profileData, forKey: Keys.profile)
+        reload()
+    }
+
+    func removeAll() {
+        Keychain.remove(forKey: Keys.p12)
+        Keychain.remove(forKey: Keys.p12Password)
+        Keychain.remove(forKey: Keys.profile)
+        reload()
+    }
+
+    /// The (certificate, profile) pair for signing, if imported.
+    func signingPair() -> (certificate: ALTCertificate, profile: ALTProvisioningProfile)? {
+        guard let p12 = Keychain.data(forKey: Keys.p12),
+              let password = Keychain.string(forKey: Keys.p12Password),
+              let certificate = ALTCertificate(p12Data: p12, password: password),
+              let profileData = Keychain.data(forKey: Keys.profile),
+              let profile = ALTProvisioningProfile(data: profileData) else {
+            return nil
+        }
+        return (certificate, profile)
+    }
+
+    private func readSecurityScoped(_ url: URL) throws -> Data {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer {
+            if accessed {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
+        return try Data(contentsOf: url)
+    }
+}

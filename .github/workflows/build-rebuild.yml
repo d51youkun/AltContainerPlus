@@ -1,11 +1,11 @@
-name: Build Rebuild (8.0.0)
+name: Build Rebuild (8.1.0)
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build AltContainer 8.0.0 (rebuild)
+    name: Build AltContainer 8.1.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -30,7 +30,39 @@ jobs:
           git apply ../acp/patches/0001-altcontainerplus-core.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
+          cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift LiveContainerSwiftUI/Models/
           python3 ../acp/scripts/merge_xcstrings.py Resources/Localizable.xcstrings ../acp/scripts/add_xcstrings.json
+      - name: Fetch store app dependencies (AltSign + idevice)
+        run: |
+          cd acp/storeapp
+          mkdir -p Vendor/idevice Vendor/AltSignBuild
+          curl -sL https://github.com/StikDebug/StikDebug/archive/63713ea2100660dc7066ee0e8d962858026f97aa.zip -o /tmp/stik.zip
+          unzip -q /tmp/stik.zip -d /tmp/stik
+          cp /tmp/stik/StikDebug-*/StikDebug/idevice/idevice.h Vendor/idevice/
+          cp /tmp/stik/StikDebug-*/StikDebug/idevice/libidevice_ffi.a Vendor/idevice/
+          git clone https://github.com/rileytestut/AltSign.git /tmp/altsign
+          cd /tmp/altsign
+          git checkout 1c44cfdcafc1ef301c9a0a20a96be0983bb5a003
+          git submodule update --init --recursive
+      - name: Build AltSign (static framework)
+        run: |
+          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -derivedDataPath /tmp/altsign-derived MACH_O_TYPE=staticlib CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+          cp -r /tmp/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework acp/storeapp/Vendor/AltSignBuild/
+          file acp/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign
+      - name: Build integrated store app
+        run: |
+          brew install xcodegen >/dev/null 2>&1 || true
+          cd acp/storeapp
+          xcodegen generate
+          xcodebuild build -project StoreApp.xcodeproj -scheme StoreApp -sdk iphoneos -configuration Release -derivedDataPath /tmp/store-derived CODE_SIGNING_ALLOWED=NO | xcpretty && exit ${PIPESTATUS[0]}
+          APP=/tmp/store-derived/Build/Products/Release-iphoneos/StoreApp.app
+          if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
+            echo "AltSign is dynamic; embedding it into the store app"
+            mkdir -p "$APP/Frameworks"
+            cp -r Vendor/AltSignBuild/AltSign.framework "$APP/Frameworks/"
+          fi
+          ls -la "$APP"
+          echo "STORE_APP_PATH=$APP" >> "$GITHUB_ENV"
       - name: Prepare Dependencies
         working-directory: upstream
         run: |
@@ -40,7 +72,7 @@ jobs:
         run: xcodebuild archive -archivePath "$archive_path" -scheme "$scheme" -project LiveContainer.xcodeproj -sdk iphoneos -arch arm64 -configuration Release | xcpretty && exit ${PIPESTATUS[0]}
       - name: Package IPAs
         run: |
-          bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$PWD/acp/overlay/store-ja" "$PWD/out"
+          bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$STORE_APP_PATH" "$PWD/out"
       - name: Upload AltContainer.ipa
         uses: actions/upload-artifact@v7
         with:
@@ -53,7 +85,7 @@ jobs:
           path: out/AltContainer-Lite.ipa
 
   release:
-    name: Release rebuild-8.0.0
+    name: Release rebuild-8.1.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -69,13 +101,13 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: AltContainer-Lite.ipa
-      - name: Publish prerelease rebuild-8.0.0
+      - name: Publish prerelease rebuild-8.1.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-8.0.0
-          name: AltContainer 8.0.0 (rebuild preview)
+          tag_name: rebuild-8.1.0
+          name: AltContainer 8.1.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/8.0.0.txt
+          body_path: release_notes/8.1.0.txt
           files: |
             AltContainer.ipa
             AltContainer-Lite.ipa

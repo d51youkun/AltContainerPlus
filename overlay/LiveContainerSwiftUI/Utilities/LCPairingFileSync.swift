@@ -3,16 +3,15 @@
 //  LiveContainerSwiftUI
 //
 //  AltContainerPlus (rebuild): AltContainer holds the JIT pairing file
-//  itself and shares it with the built-in store and the embedded
+//  itself and shares it with the integrated store app and the embedded
 //  StikDebug.
 //
 //  The pairing file lives in AltContainer's own storage (the Documents
 //  "ペアリングファイル" folder). When the user imports a new file, or a
 //  newer one is found inside a guest app, the stored file is placed
 //  into:
-//   - the built-in store's HOME (Documents/SideStore/Documents), using
-//     the file names and defaults keys the store's PairingFileManager
-//     expects, and
+//   - the integrated store app's HOME (Documents/Store/Documents),
+//     under the canonical pairing file names it reads, and
 //   - the embedded StikDebug's HOME (Documents/StikDebug), whose
 //     PairingFileStore imports Documents/pairingFile.plist on launch.
 //
@@ -24,6 +23,11 @@ extension UserDefaults {
     /// Whether the embedded StikDebug framework is part of this build.
     static func stikDebugExist() -> Bool {
         FileManager.default.fileExists(atPath: Bundle.main.bundlePath + "/Frameworks/StikDebugApp.framework")
+    }
+
+    /// Whether the integrated store app framework is part of this build.
+    static func storeAppExist() -> Bool {
+        FileManager.default.fileExists(atPath: Bundle.main.bundlePath + "/Frameworks/StoreApp.framework")
     }
 }
 
@@ -122,10 +126,10 @@ enum LCPairingFileSync {
                 }
             }
         }
-        // Same for the built-in store's HOME (Documents/SideStore): a
+        // Same for the integrated store app's HOME (Documents/Store): a
         // pairing file imported inside the store should flow back here.
-        if UserDefaults.sideStoreExist() {
-            let storeDocs = LCPath.docPath.appendingPathComponent("SideStore/Documents", isDirectory: true)
+        if UserDefaults.storeAppExist() {
+            let storeDocs = LCPath.docPath.appendingPathComponent("Store/Documents", isDirectory: true)
             if let items = try? FileManager.default.contentsOfDirectory(at: storeDocs, includingPropertiesForKeys: nil) {
                 for file in items where file.lastPathComponent.lowercased().contains("pairing") && !file.hasDirectoryPath {
                     let date = modificationDate(of: file)
@@ -165,7 +169,7 @@ enum LCPairingFileSync {
             try? fm.setAttributes([.modificationDate: found.date], ofItemAtPath: dest.path)
             LCUtils.appGroupUserDefault.set(Date().timeIntervalSince1970, forKey: "ACPPairingFileImportedAt")
             LCUtils.appGroupUserDefault.set(dest.lastPathComponent, forKey: "ACPPairingFileName")
-            placeIntoBuiltinStore()
+            placeIntoBuiltinStoreApp()
             placeIntoBuiltinStikDebug()
             return true
         } catch {
@@ -228,7 +232,7 @@ enum LCPairingFileSync {
             LCUtils.appGroupUserDefault.set(Date().timeIntervalSince1970, forKey: "ACPPairingFileImportedAt")
             LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFileName")
             LCUtils.appGroupUserDefault.set(name, forKey: "ACPPairingFilePinnedName")
-            placeIntoBuiltinStore()
+            placeIntoBuiltinStoreApp()
             placeIntoBuiltinStikDebug()
             return true
         } catch {
@@ -236,87 +240,44 @@ enum LCPairingFileSync {
         }
     }
 
-    /// Places AltContainer's stored pairing file into the built-in
-    /// store's HOME, under the file name its PairingFileManager reads
-    /// (PairingFile_RemoteRP.plist for RemotePairing records,
-    /// PairingFile_Lockdown.plist for lockdown records), and records
-    /// the active protocol in the store's preferences so the store
-    /// treats the pairing as set up. A pinned (explicitly imported)
-    /// file always wins; otherwise a newer file already inside the
-    /// store is kept.
-    static func placeIntoBuiltinStore() {
-        guard UserDefaults.sideStoreExist(),
+    /// Places AltContainer's stored pairing file into the integrated
+    /// store app's HOME (Documents/Store/Documents), under the canonical
+    /// names the store app reads (pairingFile.plist and
+    /// rp_pairing_file.plist). A pinned (explicitly imported) file
+    /// always wins; otherwise a newer file already inside the store is
+    /// kept.
+    static func placeIntoBuiltinStoreApp() {
+        guard UserDefaults.storeAppExist(),
               let stored = storedPairingFile(),
-              let data = try? Data(contentsOf: stored),
-              let plist = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] else {
-            return
-        }
-        let fileName: String
-        let protocolName: String
-        if plist["private_key"] != nil && plist["public_key"] != nil {
-            fileName = "PairingFile_RemoteRP.plist"
-            protocolName = "rppairing"
-        } else if plist["HostID"] != nil || plist["WiFiMACAddress"] != nil || plist["UDID"] != nil {
-            fileName = "PairingFile_Lockdown.plist"
-            protocolName = "lockdown"
-        } else {
+              let data = try? Data(contentsOf: stored) else {
             return
         }
         let fm = FileManager.default
-        let storeDocs = LCPath.docPath.appendingPathComponent("SideStore/Documents", isDirectory: true)
-        let dest = storeDocs.appendingPathComponent(fileName)
+        let storeDocs = LCPath.docPath.appendingPathComponent("Store/Documents", isDirectory: true)
         let storedDate = modificationDate(of: stored)
         let pinnedName = LCUtils.appGroupUserDefault.string(forKey: "ACPPairingFilePinnedName")
         let isPinned = pinnedName != nil && pinnedName == stored.lastPathComponent
-        if fm.fileExists(atPath: dest.path) {
-            if let existing = try? Data(contentsOf: dest), existing == data {
-                if isPinned {
-                    LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPairingFilePinnedName")
-                }
-                seedBuiltinStoreDefaults(protocolName: protocolName)
-                return
-            }
-            if !isPinned && modificationDate(of: dest) >= storedDate {
-                seedBuiltinStoreDefaults(protocolName: protocolName)
-                return
-            }
-        }
         do {
             try fm.createDirectory(at: storeDocs, withIntermediateDirectories: true)
-            if fm.fileExists(atPath: dest.path) {
-                try fm.removeItem(at: dest)
+            for name in ["pairingFile.plist", "rp_pairing_file.plist"] {
+                let dest = storeDocs.appendingPathComponent(name)
+                if fm.fileExists(atPath: dest.path) {
+                    if let existing = try? Data(contentsOf: dest), existing == data {
+                        continue
+                    }
+                    if !isPinned && modificationDate(of: dest) >= storedDate {
+                        continue
+                    }
+                    try fm.removeItem(at: dest)
+                }
+                try fm.copyItem(at: stored, to: dest)
+                try? fm.setAttributes([.modificationDate: isPinned ? Date() : storedDate], ofItemAtPath: dest.path)
             }
-            try fm.copyItem(at: stored, to: dest)
-            try? fm.setAttributes([.modificationDate: isPinned ? Date() : storedDate], ofItemAtPath: dest.path)
             if isPinned {
                 LCUtils.appGroupUserDefault.removeObject(forKey: "ACPPairingFilePinnedName")
             }
-            seedBuiltinStoreDefaults(protocolName: protocolName)
         } catch {
             // Best effort only; the store can still import the file itself.
-        }
-    }
-
-    /// Records the pairing protocol in the built-in store's own
-    /// preferences (its HOME's Library/Preferences), matching the keys
-    /// its PairingFileManager reads via UserDefaults.
-    private static func seedBuiltinStoreDefaults(protocolName: String) {
-        let prefsDir = LCPath.docPath.appendingPathComponent("SideStore/Library/Preferences", isDirectory: true)
-        let prefsURL = prefsDir.appendingPathComponent("com.SideStore.SideStore.plist")
-        var dict: [String: Any] = [:]
-        if let data = try? Data(contentsOf: prefsURL),
-           let existing = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any] {
-            dict = existing
-        }
-        dict["activePairingProtocol"] = protocolName
-        dict["preferredPairingProtocol"] = protocolName
-        dict["isPairingReset"] = false
-        do {
-            try FileManager.default.createDirectory(at: prefsDir, withIntermediateDirectories: true)
-            let out = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
-            try out.write(to: prefsURL)
-        } catch {
-            // Best effort only.
         }
     }
 
