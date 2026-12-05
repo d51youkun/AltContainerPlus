@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.3.1 (rebuild) packaging.
+# StickContainer 9.3.2 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.3.1
+#   - host rebranded to "StickContainer", version 9.3.2
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.3.1" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.3.1" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.3.2" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.3.2" "$INFO_PLIST"
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,

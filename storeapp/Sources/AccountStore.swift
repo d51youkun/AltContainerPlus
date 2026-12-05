@@ -375,6 +375,7 @@ final class AccountStore: ObservableObject {
     /// the stored credentials when there is no in-memory session.
     func ensureSession() async throws -> (account: ALTAccount, session: ALTAppleAPISession, team: ALTTeam) {
         if let account, let session, let team {
+            await refreshAnisetteDataIfStale(session)
             return (account, session, team)
         }
         guard let appleID = Keychain.string(forKey: Keys.appleID),
@@ -399,6 +400,46 @@ final class AccountStore: ObservableObject {
             throw NSError(domain: "StickContainer", code: -3, userInfo: [NSLocalizedDescriptionKey: "セッションを確立できませんでした"])
         }
         return (account, session, team)
+    }
+
+    /// The anisette one-time password inside a session is
+    /// time-bound: AltSign sends it (and the anisette date as
+    /// X-Apple-I-Client-Time) on every developer API request
+    /// and never refreshes it. A session created at sign-in
+    /// therefore starts failing with portal error 1100 ("Your
+    /// session has expired. Please log in.") a few minutes
+    /// later — observed on device (9.3.1) when pairing setup
+    /// and the IPA download sat between sign-in and the
+    /// refresh's device registration, even though the user
+    /// had only just signed in. Fetch fresh headers whenever
+    /// the session's anisette data is more than a few seconds
+    /// old; the identity is persisted, so the fresh password
+    /// is for the same machine the auth token was issued to
+    /// (the keychain-restore path above already relies on
+    /// exactly this and works).
+    private func refreshAnisetteDataIfStale(_ session: ALTAppleAPISession) async {
+        guard Date().timeIntervalSince(session.anisetteData.date) > 30 else { return }
+        if let fresh = try? await AnisetteClient.shared.fetchAnisetteData() {
+            session.anisetteData = fresh
+        }
+        // On failure keep the existing data: the API call may
+        // still succeed, and the signing pipeline's 1100
+        // recovery re-authenticates if it does not.
+    }
+
+    /// Signs in again with the stored credentials, replacing
+    /// the in-memory session. Used to recover from portal
+    /// error 1100 (session expired) in the middle of an
+    /// operation; asks for a 2FA code only when Apple
+    /// demands one.
+    func reauthenticate() async throws {
+        guard let appleID = Keychain.string(forKey: Keys.appleID),
+              let password = Keychain.string(forKey: Keys.password) else {
+            throw NSError(domain: "StickContainer", code: -2, userInfo: [NSLocalizedDescriptionKey: "Apple IDでサインインしてください"])
+        }
+        session = nil
+        team = nil
+        try await signIn(appleID: appleID, password: password)
     }
 
     private func loadTeam(account: ALTAccount, session: ALTAppleAPISession) async throws -> ALTTeam {
@@ -554,6 +595,18 @@ final class AccountStore: ObservableObject {
             || description.contains("pending certificate request")
     }
 
+    /// Whether an error is the portal's "Your session has
+    /// expired. Please log in." (result code 1100). Like
+    /// 7460, the pinned AltSign surfaces it as code 0 with
+    /// the number embedded in the description text, so
+    /// detection has to look at the text. Nonisolated so the
+    /// (non-main-actor) signing pipeline can call it.
+    nonisolated static func isSessionExpiredError(_ error: Error) -> Bool {
+        let description = (error as NSError).localizedDescription
+        return description.contains("(1100)")
+            || description.localizedCaseInsensitiveContains("session has expired")
+    }
+
     private func markCertificateReady() {
         hasDeveloperCertificate = true
         certificateError = nil
@@ -574,6 +627,8 @@ final class AccountStore: ObservableObject {
         let nsError = error as NSError
         if Self.isCertificateExistsError(nsError) {
             certificateError = "既存の開発者証明書があるため、新しい証明書を作成できませんでした。証明書インポート署名（E-Sign等のペア）を使うか、不要な証明書を失効してからお試しください。"
+        } else if Self.isSessionExpiredError(nsError) {
+            certificateError = "Apple IDのセッションが切れました。サインインし直してください。"
         } else {
             certificateError = "開発者証明書を用意できませんでした: \(nsError.localizedDescription)（\(nsError.code)）"
         }

@@ -116,8 +116,48 @@ final class SigningPipeline {
     }
 
     private func signWithAppleID(prepared: PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws {
+        do {
+            try await signWithAppleIDOnce(prepared: prepared, accountStore: accountStore, progress: progress)
+        } catch {
+            // Portal error 1100 ("Your session has expired")
+            // can still surface even right after sign-in: the
+            // session's anisette one-time password is
+            // time-bound, and pairing setup or a long
+            // download between sign-in and this operation
+            // ages it out (observed on 9.3.1 at the device
+            // registration step). ensureSession now refreshes
+            // stale anisette data, but if the token itself is
+            // rejected, re-authenticate with the stored
+            // credentials and retry the preparation once.
+            // Partial side effects (device / App ID / group
+            // registration, certificate creation) are
+            // fetch-then-create, so re-running is safe.
+            guard AccountStore.isSessionExpiredError(error) else {
+                throw error
+            }
+            progress("セッションを更新しています…")
+            do {
+                try await accountStore.reauthenticate()
+                try await signWithAppleIDOnce(prepared: prepared, accountStore: accountStore, progress: progress)
+            } catch {
+                if AccountStore.isSessionExpiredError(error) {
+                    throw NSError(domain: "StickContainer", code: -23, userInfo: [NSLocalizedDescriptionKey: "Apple IDのセッションが切れました。設定からサインインし直してから、もう一度お試しください。"])
+                }
+                throw error
+            }
+        }
+    }
+
+    private func signWithAppleIDOnce(prepared: PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws {
         progress("Apple IDでサインインしています…")
         let (_, session, team) = try await accountStore.ensureSession()
+
+        // Certificate before device registration: in the
+        // install-certificate-blocked state this fails
+        // immediately with the migration guidance, instead
+        // of after the device step has already run.
+        progress("証明書を準備しています…")
+        let certificate = try await accountStore.developerCertificate(session: session, team: team)
 
         progress("デバイスを登録しています…")
         let udid = try await Task.detached(priority: .userInitiated) {
@@ -128,9 +168,6 @@ final class SigningPipeline {
             let name = await Task.detached { DeviceLink.shared.deviceName() }.value ?? "iPad"
             _ = try await AltAPI.registerDevice(name: name, identifier: udid, team: team, session: session)
         }
-
-        progress("証明書を準備しています…")
-        let certificate = try await accountStore.developerCertificate(session: session, team: team)
 
         progress("App IDとプロファイルを準備しています…")
         var profiles: [ALTProvisioningProfile] = []
