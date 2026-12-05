@@ -1,4 +1,4 @@
-StickContainer 9.5.1 (rebuild preview)
+StickContainer 9.5.1
 
 9.4.9実機で、証明書を再作成した後もJITレス診断が
 F_ADDFILESIGS_RETURN: Operation not permitted で失敗し、
