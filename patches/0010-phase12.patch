@@ -1,0 +1,37 @@
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -376,6 +376,10 @@ struct LCSettingsView: View {
+                     }
+                 }
+             }
++            // StickContainer 9.5.1: on iPad / iOS 27 the
++            // grouped Form content can clip at the leading
++            // edge and ghost while scrolling. Keep a small
++            // horizontal inset so row text is never flush
++            // with the screen edge.
++            .padding(.horizontal, 8)
+             .navigationBarTitle("lc.tabView.settings".loc)
+             .alert("lc.common.error".loc, isPresented: $errorShow){
+             } message: {
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+--- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+@@ -80,6 +80,8 @@ struct LCEntitlementView : View {
+                         .font(.system(.subheadline, design: .monospaced))
+                 }
+             }
++            // StickContainer 9.5.1: see LCSettingsView.
++            .padding(.horizontal, 8)
+             .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
+             .navigationBarTitleDisplayMode(.inline)
+         } else {
+@@ -317,6 +319,8 @@ struct LCJITLessDiagnoseView : View {
+                 }
+ 
+             }
++            // StickContainer 9.5.1: see LCSettingsView.
++            .padding(.horizontal, 8)
+             .navigationTitle("lc.settings.jitlessDiagnose".loc)
+             .navigationBarTitleDisplayMode(.inline)
+             .toolbar {
