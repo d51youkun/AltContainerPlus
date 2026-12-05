@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.1/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.2/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 26319933,
+      "size": 26324715,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.3.1",
-      "versionDate": "2026-12-05T06:10:41Z",
-      "versionDescription": "StickContainer 9.3.1",
+      "version": "9.3.2",
+      "versionDate": "2026-12-05T06:30:15Z",
+      "versionDescription": "StickContainer 9.3.2",
       "versions": [
+        {
+          "buildVersion": "9.3.2",
+          "date": "2026-12-05T06:30:15Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.2/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.3.2\n",
+          "size": 26324715,
+          "version": "9.3.2"
+        },
         {
           "buildVersion": "9.3.1",
           "date": "2026-12-05T06:10:41Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "AltContainerPlus 7.9.0\nAltContainerPlus 7.9.0 を公開しました。\n\n\ncurl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n（2回目以降は短いコマンド「altcontainer」だけでも実行できます）\n\n■ 7.9.0 の内容\n・AltContainer本体が自分自身を更新する機能を追加しました（SideStore方式）。設定タブの「本体の更新」から開けます。内蔵ストアを経由せず、本体がペアリングファイルとLocalDevVPNトンネルを使って端末のインストールサービスへ直接インストールします（minimuxerを本体に組み込みました）。\n・前提チェック（ペアリングファイルの有無、VPNトンネル経由の接続、端末のUDID）を画面に表示します。\n・「署名済みIPAを選んでインストール」：E-SignやAltStoreで署名したIPAファイルを選ぶと、そのままインストールできます。AltContainer本体のIPAを選んだ場合は上書き更新になり、インストール中にアプリが終了します（正常です）。\n・「最新のAltContainerをダウンロード」：最新版のIPAを本体の中に保存します。ただしダウンロードしたIPAは未署名のため、そのままではインストールできません。E-Signなどで署名してから、上のボタンで選んでください。\n※ダウンロード→署名→インストールまで全部を本体だけで完結させるには、端末内でプロファイル付きの署名を作る仕組み（Apple IDの認証情報が必要）が要ります。今回は土台（minimuxer組み込み＋前提チェック＋署名済みIPAのインストール）までを完成させました。\n\n■ お試し手順\n1. 設定タブ→「本体の更新」を開き、前提チェックが両方とも緑になるか確認してください（ペアリングファイル取り込み済み＋LocalDevVPN接続が必要です）。\n2. E-Signなどで署名したAltContainerのIPAを用意し、「署名済みIPAを選んでインストール」から選んでください。\n3. ログに各段階（接続→送信→インストール）が出ます。失敗したらログの最後の行を送ってください。\n\n内蔵ストアは公式 AltStore 2.3.3 のままです。バンドルID・アプリグループIDは変更していません。",
           "size": 81059582,
           "version": "7.9.0"
-        },
-        {
-          "buildVersion": "7.8.2",
-          "date": "2026-12-04T10:55:03Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.2/AltContainer.ipa",
-          "localizedDescription": "AltContainerPlus 7.8.2\nAltContainerPlus 7.8.2 を公開しました。\n\n\ncurl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n（2回目以降は短いコマンド「altcontainer」だけでも実行できます）\n\n■ 7.8.2 の内容\n・内蔵ストアのソース入れ替えが実際に動くように直しました。7.8.1 の入れ替え処理は、ストア内部の呼び出し方式の都合で一度も実行されていませんでした（そのため「AltContainer」の更新が公式 AltStore を入れようとして失敗していました）。7.8.2 では保存処理に連動する確実な方式に作り替えました。内蔵ストアを1回開くと、公式ソースが外れて AltContainer のソースに切り替わります。\n・開発者名の表示を既存のデータにも反映しました。マイアプリの「AltContainer」の開発者名が「Riley Testut」から「AltContainerチーム」に変わります（内蔵ストアを1回開くと反映されます）。\n・証明書の診断が「確認中」のまま止まる問題を直しました。証明書から Team ID と有効期限をその場で読み取って表示するようになり、「証明書が読めない」のか「証明書のチームとアプリのチームが違う」のかが診断画面で見分けられます。\n・設定タブの「内蔵ストアの状態」に、ストア側の直近のエラーを表示するようにしました。リフレッシュが失敗したときは、この一行を教えてください（原因の特定に使えます）。\n\n■ お試し手順\n1. このバージョンに入れ替えて、内蔵ストア（AltContainer）を1回開く（LocalDevVPN 接続時）。\n2. マイアプリで開発者名が「AltContainerチーム」になっているか確認。\n3. AltContainer のリフレッシュを実行。アプリIDの残りが 0 の場合は、古いアプリIDが抜けるまで数日かかることがあります。\n4. 失敗したら、AltContainer の設定タブ→内蔵ストア→「ストアの直近エラー」の一行を送ってください。\n5. JITレス診断を開くと、Team ID と有効期限がすぐ表示されるようになっています（「確認中」で止まりません）。\n\n内蔵ストアは公式 AltStore 2.3.3 のままです。バンドルID・アプリグループIDは変更していません。",
-          "size": 67144013,
-          "version": "7.8.2"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "StickContainer 9.3.2",
+      "date": "2026-12-05T06:30:15Z",
+      "identifier": "stickcontainer-9.3.2",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.3.2"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "StickContainer 9.3.1",
