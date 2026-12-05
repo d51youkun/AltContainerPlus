@@ -804,7 +804,7 @@ final class AccountStore: ObservableObject {
     /// just proved readable through the host's own read path.
     private func exportAndSyncDeveloperCertificate(_ certificate: ALTCertificate) throws -> Data {
         guard let p12 = certificate.p12Data(),
-              ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == certificate.serialNumber else {
+              InstallIdentity.normalizedSerial(ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber ?? "") == InstallIdentity.normalizedSerial(certificate.serialNumber) else {
             throw NSError(domain: "StickContainer", code: -32, userInfo: [NSLocalizedDescriptionKey: "証明書データを取得できませんでした。"])
         }
         Keychain.set(p12, forKey: Keys.certificateP12)
@@ -994,7 +994,7 @@ final class AccountStore: ObservableObject {
         // again and again.
         if let p12 = storedP12 {
             let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)
-            if parsed == nil || (storedSerial != nil && parsed?.serialNumber != storedSerial) {
+            if parsed == nil || (storedSerial != nil && InstallIdentity.normalizedSerial(parsed?.serialNumber ?? "") != InstallIdentity.normalizedSerial(storedSerial ?? "")) {
                 clearStoredDeveloperCertificate()
                 storedP12 = nil
                 storedSerial = nil
@@ -1003,7 +1003,7 @@ final class AccountStore: ObservableObject {
         let registered = try await AltAPI.fetchCertificates(team: team, session: session)
         if let p12 = storedP12,
            let serial = storedSerial,
-           registered.contains(where: { $0.serialNumber == serial }),
+           registered.contains(where: { InstallIdentity.normalizedSerial($0.serialNumber) == InstallIdentity.normalizedSerial(serial) }),
            let certificate = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
             markCertificateReady()
             return certificate
@@ -1062,7 +1062,48 @@ final class AccountStore: ObservableObject {
     /// its .p12 (keychain + file mirror), failing loudly if the
     /// data lands nowhere.
     private func createCertificate(session: ALTAppleAPISession, team: ALTTeam) async throws -> ALTCertificate {
-        let certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
+        let created = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
+        guard let privateKey = created.privateKey else {
+            throw NSError(domain: "StickContainer", code: -33, userInfo: [NSLocalizedDescriptionKey: "作成した証明書の秘密鍵を取得できませんでした。もう一度お試しください。"])
+        }
+        // The submitDevelopmentCSR response does NOT carry the
+        // certificate body: the ALTCertificate it returns has
+        // only a name, a serial number and the CSR private key
+        // (data == nil). Exporting that object as .p12 produces
+        // a key-only file (1410 bytes on device) that can never
+        // parse back as a certificate — exactly the 9.4.5
+        // "-35" failure, and the same broken .p12 the host
+        // import had been rejecting since 9.4.1. AltStore's
+        // AuthenticationOperation therefore re-fetches the
+        // certificate list after creation, finds the new
+        // certificate by serial number (the list response DOES
+        // include certificateContent), and attaches the CSR
+        // private key to that copy. Do the same here, with a
+        // few retries in case the portal list lags behind the
+        // creation response.
+        var certificate: ALTCertificate?
+        for attempt in 0..<5 {
+            let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+            if let match = registered.first(where: {
+                InstallIdentity.normalizedSerial($0.serialNumber) == InstallIdentity.normalizedSerial(created.serialNumber)
+            }) {
+                certificate = match
+                break
+            }
+            if attempt < 4 {
+                try await Task.sleep(nanoseconds: 1_000_000_000)
+            }
+        }
+        guard let certificate else {
+            throw NSError(domain: "StickContainer", code: -34, userInfo: [NSLocalizedDescriptionKey: "作成した証明書が証明書一覧に反映されませんでした。時間をおいてもう一度お試しください。"])
+        }
+        certificate.privateKey = privateKey
+        if certificate.machineIdentifier == nil {
+            certificate.machineIdentifier = created.machineIdentifier
+        }
+        guard certificate.data != nil else {
+            throw NSError(domain: "StickContainer", code: -37, userInfo: [NSLocalizedDescriptionKey: "作成した証明書の本体データを取得できませんでした。もう一度お試しください。"])
+        }
         guard let p12 = certificate.p12Data() else {
             throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "証明書の.p12データを取得できませんでした"])
         }
@@ -1072,7 +1113,7 @@ final class AccountStore: ObservableObject {
         // the same certificate, fail here with a specific
         // error instead of storing a .p12 the host will reject
         // later as a password mismatch.
-        guard ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == certificate.serialNumber else {
+        guard InstallIdentity.normalizedSerial(ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber ?? "") == InstallIdentity.normalizedSerial(certificate.serialNumber) else {
             throw NSError(domain: "StickContainer", code: -35, userInfo: [NSLocalizedDescriptionKey: "作成した証明書（.p12、\(p12.count)バイト）を読み戻して検証できませんでした。もう一度お試しください。"])
         }
         // Persist to the keychain AND the file mirror; fail loudly
@@ -1087,7 +1128,7 @@ final class AccountStore: ObservableObject {
         // that a file exists.
         let mirrorVerified = CertMirror.developerP12().flatMap {
             ALTCertificate(p12Data: $0, password: CertMirror.developerP12Password)
-        }?.serialNumber == certificate.serialNumber
+        }.map { InstallIdentity.normalizedSerial($0.serialNumber) } == InstallIdentity.normalizedSerial(certificate.serialNumber)
         guard keychainStatus == 0 || mirrorVerified else {
             throw NSError(domain: "StickContainer", code: -31, userInfo: [NSLocalizedDescriptionKey: "証明書の保存に失敗しました（キーチェーン status \(keychainStatus)）"])
         }
