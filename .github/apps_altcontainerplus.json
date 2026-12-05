@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.0/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.1/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 26230179,
+      "size": 26230121,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.1.0",
-      "versionDate": "2026-12-05T02:13:05Z",
-      "versionDescription": "- 内蔵ストアの名前を「StickStore」に変更：ストアの表示名がStickStoreになりました（ホスト本体はStickContainerのまま）。ホスト設定のボタンも「StickStoreから証明書をインポート」に変わっています\n- 証明書インポートのエラーを修正：9.0.0では、ストアでサインインしただけでは証明書（.p12）が作られず、初回の署名まで存在しなかったため、ホスト側のインポートが「内蔵ストアに証明書がありません」で失敗していました。9.1.0ではサインイン完了時に証明書を用意し、ストアを開くたびに不足分を自動で用意します。更新後にStickStoreを1回開けば、ホスト設定からインポートできるようになります\n- リフレッシュ対象の改善：(1)「その他のアプリ」にシステムアプリまで全部（約400件）出ていた問題を修正し、ユーザーアプリだけを表示します。(2) E-Signなど他のツールで入れたアプリでも、ソースに同じアプリがある場合は「リフレッシュできます」セクションに出るようになりました。リフレッシュするとソースの最新版を署名して同じアプリに上書きインストールし（データは引き継がれます）、次回からは通常の管理対象になります。これでE-Sign経由で入れたStickContainer本体もリフレッシュできるようになりました\n- ショートカットのアクションが出ない問題に対応：9.0.0のIPAにはアプリ本体側のApp Intentsメタデータ（Metadata.appintents）が入っておらず、ショートカットアプリで「Launch App」しか選べませんでした。9.1.0ではビルド時にアプリ本体へメタデータを同梱しました。「すべてのアプリをリフレッシュ」アクションが選べるか、実機で確認してください\n- マルチコンテナのIPAが選べない問題を修正：ファイルピッカーで .ipa がグレー表示になって選べなかった問題（StickContainer2.ipaなど、端末上で作られたIPAが対象）を修正しました。あわせて、ホストで作成したIPAは内蔵ストアのInboxへ渡されるため、ストアを開くとインストールが提示されます（ストアを開いたまま作成した場合も、タブを開き直すと提示されます）\n- 「LiveContainer」表示の置き換え（部分的）：設定画面の「複数のStickContainer」「別のStickContainerをインストール」「JITレス」説明、証明書インポートの説明、JITなしモードのエラーメッセージなどをStickContainer表記にしました。※文字列の一括置き換えは今回見送った分があり、画面によっては旧表記が残る場合があります",
+      "version": "9.1.1",
+      "versionDate": "2026-12-05T02:28:12Z",
+      "versionDescription": "- 「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません\n- 置き換えていないもの：リンク先URLやバンドルIDなどの技術的な識別子は従来どおりです（ヘルプ内のFAQリンクの飛び先も上流のまま）。英語・日本語以外の言語の文言は上流の表記のままです\n- これはリビルドのフェーズ6残件です。nightlyリリース自体（7.10.0のIPA）は変更していません",
       "versions": [
+        {
+          "buildVersion": "9.1.1",
+          "date": "2026-12-05T02:28:12Z",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.1/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.1.1\n- 「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません\n- 置き換えていないもの：リンク先URLやバンドルIDなどの技術的な識別子は従来どおりです（ヘルプ内のFAQリンクの飛び先も上流のまま）。英語・日本語以外の言語の文言は上流の表記のままです\n- これはリビルドのフェーズ6残件です。nightlyリリース自体（7.10.0のIPA）は変更していません",
+          "size": 26230121,
+          "version": "9.1.1"
+        },
         {
           "buildVersion": "9.1.0",
           "date": "2026-12-05T02:13:05Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "AltContainerPlus 5.1.1\n・内蔵AltStoreとのApp Group設定を揃え、連携を安定化",
           "size": 79632161,
           "version": "5.1.1"
-        },
-        {
-          "buildVersion": "4.4.0",
-          "date": "2026-11-30T12:19:33Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "localizedDescription": "AltContainerPlus 5.1.0\n・内蔵ストアを、日本語化したAltStore（フォークのソースからビルド）に置き換え。大半の画面が日本語で表示されるように\n・StikDebugを同梱し、初回起動で自動インストール",
-          "size": 79632147,
-          "version": "5.1.0"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません",
+      "date": "2026-12-05T02:28:12Z",
+      "identifier": "stickcontainer-9.1.1",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.1.1"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "内蔵ストアの名前を「StickStore」に変更：ストアの表示名がStickStoreになりました（ホスト本体はStickContainerのまま）。ホスト設定のボタンも「StickStoreから証明書をインポート」に変わっています",
