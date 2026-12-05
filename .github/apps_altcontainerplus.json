@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-8.4.0/StickContainer.ipa",
-      "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
+      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.0.0/StickContainer.ipa",
+      "iconURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 25616374,
+      "size": 26183959,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "8.4.0",
-      "versionDate": "2026-12-04T17:49:19Z",
-      "versionDescription": "- サインインでクラッシュする問題を修正：AltSignの認証メソッド（カテゴリ実装）が静的リンク時に取り込まれていなかったのが原因で、リンク設定に -ObjC を追加しました\n- 内蔵アプリのUIにLiquid Glassマテリアルを採用：ピル型タブバー、ステータスピル、カード、検索欄、GETボタン、＋ボタンをガラス質感に作り直し、背景も淡いブルーのグラデーションに変更して、iPadで読みやすくしました\n- 内蔵アプリの「戻る」ボタンを削除（StikDebug側の終了ボタンは従来通り）\n- ユーザー向けの名称を「StickContainer」に統一（README、ホストの設定文字列、証明書の名前など）\n- 公開ソースを「StickContainer」に切替：ソースの最新版がこの8.4.0を指すようになり、今後は新しいバージョンが出たら内蔵アプリのソースからそのまま更新できます（リリース時にソースJSONが自動更新される仕組みを組み込みました）\n- JITの対象は「StickContainerの中にインストールしたアプリ（ゲストアプリ）」です：端末にインストールしたアプリ向けだった内蔵アプリのJITボタンは廃止し、JITはホスト側の仕組みに一本化しました",
+      "version": "9.0.0",
+      "versionDate": "2026-12-05T01:26:43Z",
+      "versionDescription": "- 正式アイコンに全面統一：ホーム画面・ソース・マイアプリでバラバラだったアイコンを、アップロードされた正式アイコン（青グラデ＋格子、白い買い物袋）に統一しました。マルチコンテナ用のグレーアイコンも同じデザインのグレー版です\n- ホストのマイアプリ上部に「システムアプリ」セクションを追加：内蔵ストア（StickContainer）とStikDebugをゲストアプリの上に固定表示し、タップでそのまま開けます\n- 内蔵ストア「マイアプリ」を改善：ストアで管理しているアプリに実際のアプリアイコンが表示されるようになりました（キャッシュ済みIPAから抽出）。「その他のアプリ」は折りたたみバーにまとめ、管理対象のアプリを上部に集約。各行にリフレッシュボタンも追加しました\n- ニュースの修正：表示はソースごとに最新1件だけに変更し、フィード自体も更新されるようにしました（古いAltContainer時代のニュースは整理済み）。ソースのアイコンも正式アイコンに統一されます\n- 証明書の吸い出しとインポートに対応：内蔵ストアの設定から、Apple IDの開発者証明書（.p12）とインポート済み証明書ペア（.p12＋.mobileprovision）を書き出せるようになりました。さらにホストの設定に「StickContainerから証明書をインポート」を追加し、ストアが持つ証明書をJITなしモード用にそのまま取り込めます（検証してから保存するので、壊れた証明書はエラーになります）\n- リフレッシュの成立と一括化：ストア管理アプリをまとめて再署名・再インストールする「全アプリをリフレッシュ」を追加。VPNトンネルの接続待ち（最大約90秒）に対応し、ショートカットからでも最後まで実行できます",
       "versions": [
+        {
+          "buildVersion": "9.0.0",
+          "date": "2026-12-05T01:26:43Z",
+          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.0.0/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.0.0\n- 正式アイコンに全面統一：ホーム画面・ソース・マイアプリでバラバラだったアイコンを、アップロードされた正式アイコン（青グラデ＋格子、白い買い物袋）に統一しました。マルチコンテナ用のグレーアイコンも同じデザインのグレー版です\n- ホストのマイアプリ上部に「システムアプリ」セクションを追加：内蔵ストア（StickContainer）とStikDebugをゲストアプリの上に固定表示し、タップでそのまま開けます\n- 内蔵ストア「マイアプリ」を改善：ストアで管理しているアプリに実際のアプリアイコンが表示されるようになりました（キャッシュ済みIPAから抽出）。「その他のアプリ」は折りたたみバーにまとめ、管理対象のアプリを上部に集約。各行にリフレッシュボタンも追加しました\n- ニュースの修正：表示はソースごとに最新1件だけに変更し、フィード自体も更新されるようにしました（古いAltContainer時代のニュースは整理済み）。ソースのアイコンも正式アイコンに統一されます\n- 証明書の吸い出しとインポートに対応：内蔵ストアの設定から、Apple IDの開発者証明書（.p12）とインポート済み証明書ペア（.p12＋.mobileprovision）を書き出せるようになりました。さらにホストの設定に「StickContainerから証明書をインポート」を追加し、ストアが持つ証明書をJITなしモード用にそのまま取り込めます（検証してから保存するので、壊れた証明書はエラーになります）\n- リフレッシュの成立と一括化：ストア管理アプリをまとめて再署名・再インストールする「全アプリをリフレッシュ」を追加。VPNトンネルの接続待ち（最大約90秒）に対応し、ショートカットからでも最後まで実行できます\n- ショートカット対応：本体に「すべてのアプリをリフレッシュ」アクション（App Intents）を用意しました。本体とストアの設定にあるボタンから、「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」を自動で流すショートカットを1タップで追加できます\n- マルチコンテナ：StickContainer2 / StickContainer3 を作成できるようになりました（最大3つ、本体含め3コンテナでマルチタスク可能）。作成したIPAは統合ストアでそのままインストールでき、本体の設定にあるマルチLCセクションもE-Sign等でインストールした場合に表示されるようになりました\n- JITスクリプトの保存先を「ファイル > StickContainer > JIT」に変更しました（旧「JITスクリプト」フォルダの中身は自動で移行されます）\n- ゲストアプリの通知について：ローカル通知は従来どおり使えます（アプリ設定の「ローカル通知を修正」がデフォルトON）。プッシュ通知とゲストアプリのウィジェットは、iOSの仕組み上コンテナ内アプリでは使えません（理由は下記の注意を参照）\n- ショートカットのVPN手順は端末側の登録状況に依存します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。うまく選べなかった場合は、ショートカットアプリで該当ショートカットを開き、2つの「VPNを設定」アクションでLocalDevVPNを選び直してください。「すべてのアプリをリフレッシュ」アクション自体はショートカットアプリのアクション一覧（StickContainerで検索）からも選べます\n- E-Sign経由でインストールした本体はバンドルIDに接尾辞が付いているため、内蔵ストアから本体そのものをリフレッシュすると別アプリとして入ります（他のアプリのリフレッシュには影響しません）。StickContainer2/3も、本体とはデータを共有しない独立したコンテナとして動作します\n- プッシュ通知が使えない理由：プッシュ通知は実際にインストールされたアプリのID宛にAPNsから届くため、コンテナ内のアプリには届きません。ウィジェットはアプリ拡張をシステムへ登録（pluginkit）する必要があるため、コンテナ内からは登録できません。代替として、ゲストアプリはホーム画面にWebClipショートカットを置く機能が本体にあります\n- これはリビルドのフェーズ5です。nightlyリリース自体（7.10.0のIPA）は変更していません（更新したのはソースJSONとアイコン、ショートカットのアセットのみです）",
+          "size": 26183959,
+          "version": "9.0.0"
+        },
         {
           "buildVersion": "8.4.0",
           "date": "2026-12-04T17:49:19Z",
@@ -131,40 +139,18 @@
     }
   ],
   "description": "AltContainerPlusの公式AltStoreソースです。\n\niPadに最適化された見た目、完全日本語、高速起動。AltStore / SideStore からそのままインストール・更新できます。\n\n新ビルドが出ると自動で最新を指します。",
-  "iconURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIcon1024.png",
+  "iconURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AppIcon1024.png",
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
     {
       "appID": "com.kdt.livecontainer",
-      "caption": "内蔵ストアをSideStoreからAltStore（最新2.3.3）に置き換えました。StikDebugも同梱され初回起動時に自動で入ります。",
-      "date": "2026-11-30",
-      "identifier": "altcontainerplus-5.0.0",
-      "imageURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIconGrey1024.png",
-      "notify": false,
-      "tintColor": "#7D5AF6",
-      "title": "AltContainer 5.0.0",
-      "url": "https://github.com/d51youkun/AltContainerPlus"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "AltStoreとStikDebugのクイック起動、ショートカット起動の高速化、ペアリングファイルの自動同期を追加しました。",
-      "date": "2026-11-30",
-      "identifier": "altcontainerplus-4.5.0",
-      "imageURL": "https://raw.githubusercontent.com/d51youkun/AltContainerPlus/main/Resources/AppIconGrey1024.png",
-      "notify": false,
-      "tintColor": "#7D5AF6",
-      "title": "AltContainer 4.5.0",
-      "url": "https://github.com/d51youkun/AltContainerPlus"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "ホーム画面のブックマーク／ショートカットから開いたとき、対象アプリを先に読み込んで即起動するようになりました。",
-      "date": "2026-11-30T18:10:00+09:00",
-      "identifier": "altcontainerplus-4.4.0",
-      "notify": false,
-      "tintColor": "#7D5AF6",
-      "title": "AltContainerPlus 4.4.0：ブックマークからの高速起動"
+      "caption": "正式アイコンに全面統一：ホーム画面・ソース・マイアプリでバラバラだったアイコンを、アップロードされた正式アイコン（青グラデ＋格子、白い買い物袋）に統一しました。マルチコンテナ用のグレーアイコンも同じデザインのグレー版です",
+      "date": "2026-12-05T01:26:43Z",
+      "identifier": "stickcontainer-9.0.0",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.0.0"
     }
   ],
   "subtitle": "AltContainerPlus公式AltStoreソース",
