@@ -85,4 +85,13 @@ else
     cp -r "$(dirname "$HEADER")" "$HEADERS_DIR/openssl"
 fi
 test -f "$HEADERS_DIR/openssl/pkcs12.h"
+# opensslconf.h in this OpenSSL build dispatches to a
+# per-architecture opensslconf-<arch>.h that does not sit
+# beside pkcs12.h; gather any such headers from the framework
+# and the AltSign checkout so the include resolves.
+find "$FW" "$ALTSIGN_CHECKOUT/Dependencies/OpenSSL" -name 'opensslconf-*.h' -print 2>/dev/null | while read -r conf; do
+    echo "copying $conf"
+    cp "$conf" "$HEADERS_DIR/openssl/"
+done
+ls "$HEADERS_DIR/openssl" | grep -i conf || true
 echo "OpenSSL headers ready: $HEADERS_DIR/openssl"
