@@ -27,6 +27,8 @@ struct SettingsView: View {
 
     @State private var importingPairing = false
     @State private var pairingMessage: String?
+    @ObservedObject private var pairingService = OnDevicePairingService.shared
+    @State private var pairingPIN = ""
 
     @State private var importingP12 = false
     @State private var importingProfile = false
@@ -137,8 +139,45 @@ struct SettingsView: View {
                                 .foregroundStyle(.orange)
                         }
                     }
-                    Button("ペアリングファイルを読み込む") {
-                        importingPairing = true
+                    if pairingService.isRunning {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text(pairingService.phase == .waitingForPIN
+                                 ? "デバイスに表示された6桁のコードを入力してください"
+                                 : "デバイスの応答を待っています…")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack {
+                            TextField("6桁のコード", text: $pairingPIN)
+                                .keyboardType(.numberPad)
+                                .autocorrectionDisabled()
+                            Button("コードを入力する") {
+                                pairingService.submitPIN(pairingPIN)
+                                pairingPIN = ""
+                            }
+                            .disabled(pairingPIN.count != 6)
+                        }
+                        Button("ペアリングをやめる", role: .destructive) {
+                            pairingService.cancel()
+                            pairingPIN = ""
+                        }
+                    } else {
+                        Button(PairingStore.pairingFileURL() == nil ? "このデバイスとペアリングする" : "ペアリングを作り直す") {
+                            pairingService.start()
+                        }
+                        Button("ペアリングファイルを読み込む") {
+                            importingPairing = true
+                        }
+                    }
+                    if pairingService.phase == .succeeded {
+                        Text("ペアリングを作成しました。")
+                            .font(.footnote)
+                            .foregroundStyle(.green)
+                    } else if case .failed(let message) = pairingService.phase {
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundStyle(.red)
                     }
                     if let pairingMessage {
                         Text(pairingMessage)
@@ -148,7 +187,7 @@ struct SettingsView: View {
                 } header: {
                     Text("ペアリング")
                 } footer: {
-                    Text("通常はStickContainer本体が保持するペアリングファイルが自動で共有されます（本体やStikDebugが保持しているファイルは、コンテナ内を検索して自動で見つけます）。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                    Text("「このデバイスとペアリングする」では、この端末自身とペアリングしてファイルを作成します（LocalDevVPNをオンにしてから実行してください。途中でデバイスに表示される6桁のコードを入力します）。通常はStickContainer本体が保持するペアリングファイルも自動で共有されます（本体やStikDebugが保持しているファイルは、コンテナ内を検索して自動で見つけます）。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
                 }
 
                 // MARK: Install identity
@@ -382,7 +421,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.3.0）")
+                        Text("1.0.0（StickStore 9.3.1）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")

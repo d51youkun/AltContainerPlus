@@ -22,6 +22,18 @@ final class InstallCoordinator: ObservableObject {
     @Published var errorMessage: String?
     @Published var completionMessage: String?
 
+    /// Set by the cancel button on the progress overlay. Waits
+    /// and multi-step loops check it at their checkpoints and
+    /// stop early; a step already running inside the device
+    /// library finishes on its own, so cancellation is
+    /// best-effort rather than instant.
+    private var cancelRequested = false
+
+    func cancelCurrentOperation() {
+        cancelRequested = true
+        statusText = "キャンセルしています…"
+    }
+
     private var originalIPAURL: URL?
     private let pipeline = SigningPipeline()
 
@@ -91,6 +103,7 @@ final class InstallCoordinator: ObservableObject {
     func install(method: SigningMethod, bundleIDOverride: String?, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
         guard let preparedApp, let originalIPAURL else { return }
         Task {
+            cancelRequested = false
             isWorking = true
             progress = 0
             defer { isWorking = false }
@@ -169,6 +182,7 @@ final class InstallCoordinator: ObservableObject {
 
     func refresh(record: RefreshRegistry.Record, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
         Task {
+            cancelRequested = false
             isWorking = true
             progress = 0
             defer { isWorking = false }
@@ -192,6 +206,7 @@ final class InstallCoordinator: ObservableObject {
     /// user already has — most importantly StickContainer itself.
     func refreshAdoptable(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
         Task {
+            cancelRequested = false
             isWorking = true
             progress = 0
             defer { isWorking = false }
@@ -274,22 +289,43 @@ final class InstallCoordinator: ObservableObject {
 
     // MARK: Migration (install certificate -> the store's own)
 
-    /// Waits (bounded, ~90 seconds) for the device tunnel to
-    /// come up. Used before any flow whose steps need the
-    /// idevice connection while the VPN may still be starting.
-    func waitForConnectionIfNeeded() async {
-        guard !DeviceLink.shared.isConnected else { return }
+    /// Waits (bounded) for the device tunnel to come up. Used
+    /// before any flow whose steps need the idevice connection
+    /// while the VPN may still be starting.
+    ///
+    /// Checks the pairing file FIRST: without a usable one the
+    /// tunnel can never come up, and the previous behaviour —
+    /// spinning on a modal until a long counter ran out — left
+    /// the user stuck with no explanation. The deadline is a
+    /// wall clock (each probe also spends seconds in Bonjour
+    /// discovery and a blocking FFI connect, so counting only
+    /// the sleeps understated the real wait), and the overlay's
+    /// cancel button stops the wait at the next checkpoint.
+    /// Returns false (with errorMessage set) when the wait
+    /// cannot succeed, was cancelled, or timed out.
+    func waitForConnectionIfNeeded() async -> Bool {
+        if DeviceLink.shared.isConnected { return true }
+        guard PairingStore.usablePairingFileURL() != nil else {
+            errorMessage = "ペアリングファイルが未設定のため、デバイスに接続できません。設定の「ペアリング」から「このデバイスとペアリングする」で作成するか、LL Pairなどで書き出したファイルを読み込んでください。"
+            return false
+        }
         statusText = "デバイスへの接続を待っています…"
-        var waited = 0
-        while !DeviceLink.shared.isConnected && waited < 90 {
+        let deadline = Date().addingTimeInterval(60)
+        while !DeviceLink.shared.isConnected && Date() < deadline {
+            if cancelRequested { return false }
             // installedApps() blocks on FFI calls, so probe off
             // the main actor.
             let probe = Task.detached { try? DeviceLink.shared.installedApps() }
             _ = await probe.value
             if DeviceLink.shared.isConnected { break }
-            try? await Task.sleep(nanoseconds: 5_000_000_000)
-            waited += 5
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
         }
+        if cancelRequested { return false }
+        guard DeviceLink.shared.isConnected else {
+            errorMessage = "デバイスに接続できませんでした。LocalDevVPNがオンになっているか確認してください。繰り返し失敗する場合は、設定の「ペアリング」からペアリングを作り直してください。"
+            return false
+        }
+        return true
     }
 
     /// Migration for the "installed with someone else's
@@ -306,12 +342,21 @@ final class InstallCoordinator: ObservableObject {
     func migrateHostToOwnCertificate(accountStore: AccountStore, importedStore: ImportedCertificateStore, sourceStore: SourceStore) {
         Task {
             isWorking = true
+            cancelRequested = false
             progress = 0
             defer { isWorking = false }
             do {
                 guard let identity = InstallIdentity.current(),
                       let hostBundleID = identity.hostBundleIdentifier else {
                     throw NSError(domain: "StickContainer", code: -41, userInfo: [NSLocalizedDescriptionKey: "インストール情報を読み取れませんでした（プロファイルが見つかりません）。"])
+                }
+                // The reinstall step needs the device tunnel, and
+                // the tunnel needs a pairing file. Check BEFORE
+                // revoking anything: discovering this only after
+                // the install certificate is gone would strand
+                // the host.
+                guard PairingStore.usablePairingFileURL() != nil else {
+                    throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ペアリングファイルが未設定のため、移行を開始できません。設定の「ペアリング」から「このデバイスとペアリングする」で作成するか、ファイルを読み込んでから、もう一度お試しください。"])
                 }
                 let (_, session, team) = try await accountStore.ensureSession()
                 statusText = "インストール証明書を失効しています…"
@@ -322,7 +367,18 @@ final class InstallCoordinator: ObservableObject {
                 statusText = "新しい証明書を作成しています…"
                 _ = try await accountStore.developerCertificate(session: session, team: team)
 
-                await waitForConnectionIfNeeded()
+                guard await waitForConnectionIfNeeded() else {
+                    // The store's own certificate already exists
+                    // at this point; only the reinstall step is
+                    // missing. Say exactly where things stand
+                    // instead of the wait's generic message.
+                    if cancelRequested {
+                        errorMessage = "移行をキャンセルしました。新しい証明書は作成済みです。本体の入れ直しは、接続できる状態で「マイアプリ」から本体をリフレッシュすると完了します。"
+                    } else {
+                        errorMessage = "新しい証明書は作成できましたが、デバイスに接続できなかったため、本体の入れ直しが完了していません。ペアリングファイルとLocalDevVPNを確認してから、「マイアプリ」で本体をリフレッシュしてください。"
+                    }
+                    return
+                }
                 statusText = "本体アプリを確認しています…"
                 let installedApps = try await Task.detached(priority: .userInitiated) {
                     try DeviceLink.shared.installedApps()
@@ -355,14 +411,20 @@ final class InstallCoordinator: ObservableObject {
         let records = RefreshRegistry.records()
         guard !records.isEmpty else { return (0, 0, 0) }
         isWorking = true
+        cancelRequested = false
         progress = 0
         defer { isWorking = false }
 
-        await waitForConnectionIfNeeded()
+        guard await waitForConnectionIfNeeded() else {
+            // The wait has already set a specific errorMessage
+            // (missing pairing file, timeout, cancel).
+            return (0, records.count, records.count)
+        }
 
         var succeeded = 0
         var failed = 0
         for (index, record) in records.enumerated() {
+            if cancelRequested { break }
             statusText = "リフレッシュ中（\(index + 1)/\(records.count)）：\(record.name)"
             do {
                 try await performRefresh(record: record, accountStore: accountStore, importedStore: importedStore)

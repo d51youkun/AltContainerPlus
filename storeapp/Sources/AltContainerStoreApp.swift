@@ -88,6 +88,10 @@ struct AltContainerStoreApp: App {
                                     ProgressView(value: coordinator.progress)
                                         .frame(width: 200)
                                 }
+                                Button("キャンセル") {
+                                    coordinator.cancelCurrentOperation()
+                                }
+                                .font(.subheadline)
                             }
                             .padding(24)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))

@@ -144,7 +144,10 @@ final class DeviceLink {
     }
 
     private func createTunnel(hostname: String) throws -> TunnelHandles {
-        let pairingURL = try PairingStore.requirePairingFileURL()
+        // Only a file the RPPairing parser accepts can build the
+        // tunnel; a lockdown-format record found by the loose
+        // search would fail here with an opaque FFI error.
+        let pairingURL = try PairingStore.requireUsablePairingFileURL()
         var pairingFile: OpaquePointer?
         try Self.check(
             pairingURL.path.withCString { rp_pairing_file_read($0, &pairingFile) },

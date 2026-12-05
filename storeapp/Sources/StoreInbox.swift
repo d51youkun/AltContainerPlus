@@ -89,7 +89,10 @@ enum StoreInboxRunner {
             if result.total > 0 {
                 if result.failed == 0 {
                     coordinator.completionMessage = "\(result.total)件のアプリをリフレッシュしました。"
-                } else {
+                } else if coordinator.errorMessage == nil {
+                    // Keep a more specific message set by the
+                    // refresh itself (e.g. the pairing-file
+                    // guidance from the connection wait).
                     coordinator.errorMessage = "\(result.succeeded)件リフレッシュ、\(result.failed)件失敗しました。失敗したアプリは「マイアプリ」から個別にリフレッシュしてください。"
                 }
             }
