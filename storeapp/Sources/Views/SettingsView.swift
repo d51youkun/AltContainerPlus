@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var sharePayload: SharePayload?
     @State private var showingMigrationConfirm = false
     @State private var showingNewCertificateConfirm = false
+    @State private var isCheckingNewCertificate = false
     @State private var isCreatingCertificate = false
     @State private var newCertificateMessage: String?
 
@@ -79,7 +80,10 @@ struct SettingsView: View {
                             }
                         }
                         .font(.body.weight(.semibold))
-                        if accountStore.certificateBlockedByInstallCertificate {
+                        if accountStore.developerCertificateMatchesInstallProfile == false {
+                            Text("本体のプロファイル証明書とStickStoreの証明書が一致していません。証明書を再作成せず、「マイアプリ」で本体をリフレッシュしてください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。")
+                                .stikMessage(.red)
+                        } else if accountStore.certificateBlockedByInstallCertificate {
                             Text("このアプリは、インストールに使われた証明書（iLoaderやE-Sign等）で署名されています。その証明書がAppleに登録済みのため、新しい証明書を作成できませんでした。失効するとこのアプリ自体が起動できなくなるため、自動では失効しません。")
                                 .stikMessage(.orange)
                             Button("移行する（証明書を作り直して本体を入れ直す）") {
@@ -97,9 +101,9 @@ struct SettingsView: View {
                                 .stikMessage(.orange)
                         }
                         Button {
-                            showingNewCertificateConfirm = true
+                            confirmCreateNewCertificate()
                         } label: {
-                            if isCreatingCertificate {
+                            if isCreatingCertificate || isCheckingNewCertificate {
                                 ProgressView()
                             } else {
                                 HStack {
@@ -110,7 +114,7 @@ struct SettingsView: View {
                                 }
                             }
                         }
-                        .disabled(isCreatingCertificate)
+                        .disabled(isCreatingCertificate || isCheckingNewCertificate || accountStore.developerCertificateMatchesInstallProfile == false)
                         if let newCertificateMessage {
                             Text(newCertificateMessage)
                                 .stikGuidance()
@@ -156,11 +160,11 @@ struct SettingsView: View {
                 }
                 .alert("新しい証明書を作成しますか？", isPresented: $showingNewCertificateConfirm) {
                     Button("失効して新しい証明書を作成", role: .destructive) {
-                        createNewCertificate()
+                        createNewCertificate(revokingExisting: true)
                     }
                     Button("キャンセル", role: .cancel) {}
                 } message: {
-                    Text("登録済みの開発者証明書を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。この本体自体のインストール証明書が含まれる場合は、StickContainer自体も次回起動できなくなるため、新しい証明書で本体を入れ直す必要があります（入れ直しまで行う場合は「移行する」を使ってください）。")
+                    Text("登録済みの開発者証明書を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。本体のインストール証明書はこの操作では失効しません。")
                 }
 
                 // MARK: Pairing
@@ -249,11 +253,32 @@ struct SettingsView: View {
                         }
                         if let serial = identity.certificateSerials.first {
                             HStack {
-                                Text("証明書シリアル")
+                                Text("本体プロファイル証明書")
                                 Spacer()
                                 Text(String(serial.prefix(12)) + "…")
                                     .foregroundStyle(.secondary)
                             }
+                        }
+                        if let serial = accountStore.developerCertificateSerial {
+                            HStack {
+                                Text("StickStore証明書")
+                                Spacer()
+                                Text(String(serial.prefix(12)) + "…")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        HStack {
+                            Text("証明書の一致")
+                            Spacer()
+                            Text(accountStore.developerCertificateMatchesInstallProfile == true ? "一致" : (accountStore.developerCertificateMatchesInstallProfile == false ? "不一致" : "確認できません"))
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(accountStore.developerCertificateMatchesInstallProfile == true ? .green : (accountStore.developerCertificateMatchesInstallProfile == false ? .red : .orange))
+                        }
+                        HStack {
+                            Text("get-task-allow")
+                            Spacer()
+                            Text(identity.getTaskAllow == true ? "true" : (identity.getTaskAllow == false ? "false" : "不明"))
+                                .foregroundStyle(identity.getTaskAllow == true ? .green : .orange)
                         }
                         if let expiration = identity.expirationDate {
                             HStack {
@@ -470,7 +495,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.0）")
+                        Text("1.0.0（StickStore 9.5.1）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -520,12 +545,36 @@ struct SettingsView: View {
         }
     }
 
-    private func createNewCertificate() {
+    private func confirmCreateNewCertificate() {
+        guard accountStore.developerCertificateMatchesInstallProfile != false else {
+            newCertificateMessage = "本体のプロファイル証明書とStickStoreの証明書が一致していないため、証明書を再作成できません。「マイアプリ」で本体をリフレッシュしてください。"
+            return
+        }
+        isCheckingNewCertificate = true
+        newCertificateMessage = nil
+        Task {
+            do {
+                let requirement = try await accountStore.newCertificateRevocationRequirement()
+                if requirement.includesInstallCertificate {
+                    newCertificateMessage = CertificatePreparationError.installCertificateRevocationBlocked.errorDescription
+                } else if requirement.certificateCount == 0 {
+                    createNewCertificate(revokingExisting: false)
+                } else {
+                    showingNewCertificateConfirm = true
+                }
+            } catch {
+                newCertificateMessage = error.localizedDescription
+            }
+            isCheckingNewCertificate = false
+        }
+    }
+
+    private func createNewCertificate(revokingExisting: Bool) {
         isCreatingCertificate = true
         newCertificateMessage = nil
         Task {
             do {
-                _ = try await accountStore.createNewDeveloperCertificate(revokingExisting: true)
+                _ = try await accountStore.createNewDeveloperCertificate(revokingExisting: revokingExisting)
                 newCertificateMessage = "新しい証明書を作成しました。本体設定の「証明書を用意して本体に設定」でJITなしモード用に設定できます。"
             } catch {
                 newCertificateMessage = error.localizedDescription
