@@ -113,6 +113,16 @@ final class DeviceLink {
     static let shared = DeviceLink()
 
     private let lock = NSLock()
+    /// Serializes whole device operations (9.4.9). withHandles
+    /// used to copy the handles under `lock` and then run the
+    /// FFI body unlocked, so a concurrent disconnect() could
+    /// free adapter/handshake mid-operation and two operations
+    /// could drive the same tunnel at once — prime suspect for
+    /// the StickStore launch crash, where MyApps load, inbox
+    /// handling and the connection probe all start together.
+    /// Recursive so a nested call on the same thread cannot
+    /// self-deadlock; cross-thread use still serializes.
+    private let operationLock = NSRecursiveLock()
     private var adapter: OpaquePointer?
     private var handshake: OpaquePointer?
 
@@ -218,6 +228,24 @@ final class DeviceLink {
     }
 
     func disconnect() {
+        // Never free the handles while an operation is using
+        // them (9.4.9). If an operation is in flight, defer the
+        // teardown until it finishes instead of blocking the
+        // caller (often the main thread).
+        if operationLock.try() {
+            freeHandles()
+            operationLock.unlock()
+        } else {
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                guard let self else { return }
+                self.operationLock.lock()
+                self.freeHandles()
+                self.operationLock.unlock()
+            }
+        }
+    }
+
+    private func freeHandles() {
         lock.lock()
         defer { lock.unlock() }
         if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
@@ -225,6 +253,8 @@ final class DeviceLink {
     }
 
     private func withHandles<T>(_ body: (OpaquePointer, OpaquePointer) throws -> T) throws -> T {
+        operationLock.lock()
+        defer { operationLock.unlock() }
         try connect()
         lock.lock()
         let adapter = self.adapter
@@ -434,6 +464,10 @@ final class DeviceLink {
     /// then detaches so it keeps running with JIT enabled.
     /// Mirrors StikDebug's flow. Returns log lines.
     func enableJIT(bundleID: String, log: @escaping (String) -> Void) throws {
+        // Own tunnel, but the same FFI library: keep it from
+        // overlapping other device operations (9.4.9).
+        operationLock.lock()
+        defer { operationLock.unlock() }
         var tunnel = try createTunnel(hostname: "AltContainerJIT")
         defer { tunnel.free() }
         guard let adapter = tunnel.adapter, let handshake = tunnel.handshake else {

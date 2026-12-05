@@ -1,0 +1,28 @@
+StickContainer 9.4.9 (rebuild preview)
+
+■ JITレス診断が F_ADDFILESIGS_RETURN: Operation not permitted で
+失敗する問題への対応（速さ優先パッチ）
+9.4.8 で JITなしモードのゲスト署名（ZSign）を SHA-256 主に
+変更した際、CMS 署名属性（CDHashes / CDHashes2）に空の
+alternate CodeDirectory のハッシュが入ってしまい、カーネルが
+署名全体を受け付けなくなっていました。alternate が無い場合は
+primary CodeDirectory のハッシュを使うよう修正しました。
+
+■ StickStore が開いた瞬間にクラッシュする問題への対応
+- デバイス接続（idevice FFI）の操作を直列化し、同時使用と
+  使用中の切断（解放）による競合を防止
+- 起動時の受信トレイ処理の二重実行を防止（single-flight）
+- アプリ一覧・リフレッシュ記録の重複IDで落ちないよう防御
+- 起動ステップの診断ログを追加（次回起動時に、落ちた
+  ステップ名を表示します）
+- 署名時のエンタイトルメント挿入に範囲チェックを追加
+
+■ 確認してほしいこと
+1. StickStore が開いた瞬間に落ちなくなったか
+   （落ちた場合は次回起動時の表示文言を送ってください）
+2. JITレスモード診断のテストが通るか
+   （失敗時は理由表示を送ってください）
+3. 本体リフレッシュが完走するか
+
+■ ターミナルからのインストール（a-Shell 等）
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh

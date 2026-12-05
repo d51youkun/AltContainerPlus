@@ -210,8 +210,15 @@ provisioningProfiles:(NSArray<ALTProvisioningProfile *> *)profiles
         NSMutableString *entitlements = [[NSMutableString alloc] initWithData:entitlementsData encoding:NSUTF8StringEncoding];
         if (additionalEntitlements != nil)
         {
+            // Range-check before inserting (9.4.9): a profile
+            // whose entitlements serialize without a literal
+            // <dict> (e.g. empty entitlements) made this insert
+            // at NSNotFound and crash.
             NSRange entitlementsStartRange = [entitlements rangeOfString:@"<dict>"];
-            [entitlements insertString:additionalEntitlements atIndex:entitlementsStartRange.location + entitlementsStartRange.length];
+            if (entitlementsStartRange.location != NSNotFound)
+            {
+                [entitlements insertString:additionalEntitlements atIndex:entitlementsStartRange.location + entitlementsStartRange.length];
+            }
         }
 
         entitlementsByPath[app.fileURL.path] = entitlements;

@@ -30,7 +30,11 @@ struct MyAppsView: View {
     @State private var otherAppsExpanded = false
 
     private var records: [String: RefreshRegistry.Record] {
-        Dictionary(uniqueKeysWithValues: RefreshRegistry.records().map { ($0.bundleID, $0) })
+        // uniquingKeysWith, not uniqueKeysWithValues (9.4.9):
+        // a duplicated bundleID in the registry used to be a
+        // fatal error the moment this view first rendered.
+        Dictionary(RefreshRegistry.records().map { ($0.bundleID, $0) },
+                   uniquingKeysWith: { first, _ in first })
     }
 
     private func filtered(_ list: [DeviceLink.InstalledAppInfo]) -> [DeviceLink.InstalledAppInfo] {
@@ -367,11 +371,17 @@ struct MyAppsView: View {
     // MARK: Actions (logic carried over from InstalledView / JITView)
 
     private func load() {
+        LaunchDiagnostics.step("マイアプリ一覧取得")
         isLoading = true
         errorText = nil
         Task.detached(priority: .userInitiated) {
             do {
-                let fetched = try DeviceLink.shared.installedApps()
+                let all = try DeviceLink.shared.installedApps()
+                // Drop duplicate bundleIDs (9.4.9): row identity
+                // is the bundleID, duplicates confuse SwiftUI
+                // diffing and the records lookup.
+                var seen = Set<String>()
+                let fetched = all.filter { seen.insert($0.bundleID).inserted }
                 await MainActor.run {
                     apps = fetched
                     isLoading = false

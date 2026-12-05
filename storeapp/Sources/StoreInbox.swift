@@ -77,11 +77,22 @@ enum StoreInbox {
 
 @MainActor
 enum StoreInboxRunner {
+    /// Single-flight guard (9.4.9): the App-level .task, the
+    /// scenePhase handler and MyAppsView's .task can all call
+    /// run() at launch. Without this, two runs could consume
+    /// the same inbox hand-off concurrently. MainActor-isolated,
+    /// and the flag is set synchronously before the first await,
+    /// so re-entrant calls reliably no-op.
+    private static var isRunning = false
+
     /// Handles a pending refresh-all request first, then a
     /// pending IPA hand-off. Safe to call repeatedly: it no-ops
-    /// while the coordinator is busy.
+    /// while the coordinator is busy or another run is active.
     static func run(coordinator: InstallCoordinator, accountStore: AccountStore, importedStore: ImportedCertificateStore) async {
-        guard !coordinator.isWorking else { return }
+        guard !isRunning, !coordinator.isWorking else { return }
+        isRunning = true
+        defer { isRunning = false }
+        LaunchDiagnostics.step("受信トレイ処理")
         if StoreInbox.pendingRefreshRequest() {
             StoreInbox.consumeRefreshRequest()
             let result = await coordinator.refreshAll(accountStore: accountStore, importedStore: importedStore)

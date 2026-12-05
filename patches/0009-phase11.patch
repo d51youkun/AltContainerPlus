@@ -1,0 +1,23 @@
+diff --git a/ZSign/signing.cpp b/ZSign/signing.cpp
+index 5ae266c..8c671ec 100644
+--- a/ZSign/signing.cpp
++++ b/ZSign/signing.cpp
+@@ -605,7 +605,17 @@ bool ZSign::SlotBuildCMSSignature(ZSignAsset* pSignAsset,
+ 	string strCodeDirectorySlotSHA1;
+ 	string strAltnateCodeDirectorySlot256;
+ 	ZSHA::SHA1(strCodeDirectorySlot, strCodeDirectorySlotSHA1);
+-	ZSHA::SHA256(strAltnateCodeDirectorySlot, strAltnateCodeDirectorySlot256);
++	// StickContainer 9.4.9: in SHA-256-only mode the alternate
++	// CodeDirectory slot is empty (the SHA-256 CodeDirectory is
++	// the primary). Hashing the empty alternate put SHA-256("")
++	// into CDHashes/CDHashes2, so the kernel rejected the whole
++	// signature blob (F_ADDFILESIGS_RETURN: Operation not
++	// permitted in the JIT-less diagnostic on iOS 27.3). Fall
++	// back to the primary CodeDirectory: CDHashes becomes
++	// [SHA1(primary), SHA256(primary) truncated to 20 bytes]
++	// and CDHashes2 the full SHA256(primary).
++	ZSHA::SHA256(strAltnateCodeDirectorySlot.empty() ? strCodeDirectorySlot : strAltnateCodeDirectorySlot,
++		strAltnateCodeDirectorySlot256);
+ 
+ 	size_t cdHashSize = strCodeDirectorySlotSHA1.size();
+ 	jvHashes["cdhashes"][0].assign_data(strCodeDirectorySlotSHA1.data(), cdHashSize);

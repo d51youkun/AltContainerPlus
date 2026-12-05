@@ -38,12 +38,18 @@ final class InstallCoordinator: ObservableObject {
     private let pipeline = SigningPipeline()
 
     init() {
+        // Launch breadcrumbs (9.4.9): bracket the launch
+        // sequence so a launch crash names its step next time.
+        LaunchDiagnostics.begin()
+        LaunchDiagnostics.step("ストア初期化")
         // A previous install/refresh that terminated without
         // finishing (crash / jetsam) left its breadcrumb log
         // behind; name the exact step it died in instead of
         // the user only seeing the app vanish.
         if let interruptedStep = RefreshDiagnostics.consumeInterruptedStep() {
             errorMessage = "前回のインストール／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度お試しください。繰り返す場合は、この文言をそのまま報告してください。"
+        } else if let launchStep = LaunchDiagnostics.consumeInterruptedStep() {
+            errorMessage = "前回の起動は「\(launchStep)」の途中でアプリが終了しました。繰り返す場合は、この文言をそのまま報告してください。"
         }
     }
 
