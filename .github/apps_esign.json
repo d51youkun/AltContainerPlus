@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.1/StickContainer.ipa",
-      "iconURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AppIcon1024.png",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.2.0/StickContainer.ipa",
+      "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 26230121,
+      "size": 26242251,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.1.1",
-      "versionDate": "2026-12-05T02:28:12Z",
-      "versionDescription": "- 「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません\n- 置き換えていないもの：リンク先URLやバンドルIDなどの技術的な識別子は従来どおりです（ヘルプ内のFAQリンクの飛び先も上流のまま）。英語・日本語以外の言語の文言は上流の表記のままです\n- これはリビルドのフェーズ6残件です。nightlyリリース自体（7.10.0のIPA）は変更していません",
+      "version": "9.2.0",
+      "versionDate": "2026-12-05T02:46:46Z",
+      "versionDescription": "- リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています\n- 署名まわりの根本修正：E-Signなどから取り込んだ証明書ペア（.p12＋.mobileprovision）を第一の署名ソースにしました。プロファイルの対象と一致するアプリのリフレッシュでは、Apple IDより先にこのペアで署名します\n- エラー7460対策：チームに既存の開発者証明書（または保留中のリクエスト）がある場合、既存の証明書を失効させてから作り直すフォールバックを追加しました\n- 証明書の保存を二重化しました（キーチェーン＋ファイルミラー）。ホストの設定にある「StickStoreから証明書をインポート」も、キーチェーンに見つからない場合はミラーから読みます。「内蔵ストアに証明書がありません」のまま失敗し続ける状態を解消します\n- 証明書の保存結果を検証するようにしました。用意に失敗した場合は、理由を設定画面に表示します（サインイン成功扱いのまま静かに失敗するのをやめました）\n- ホストのアプリ一覧で、内蔵ストアの行の名前を「StickStore」にしました",
       "versions": [
+        {
+          "buildVersion": "9.2.0",
+          "date": "2026-12-05T02:46:46Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.2.0/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.2.0\n- リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています\n- 署名まわりの根本修正：E-Signなどから取り込んだ証明書ペア（.p12＋.mobileprovision）を第一の署名ソースにしました。プロファイルの対象と一致するアプリのリフレッシュでは、Apple IDより先にこのペアで署名します\n- エラー7460対策：チームに既存の開発者証明書（または保留中のリクエスト）がある場合、既存の証明書を失効させてから作り直すフォールバックを追加しました\n- 証明書の保存を二重化しました（キーチェーン＋ファイルミラー）。ホストの設定にある「StickStoreから証明書をインポート」も、キーチェーンに見つからない場合はミラーから読みます。「内蔵ストアに証明書がありません」のまま失敗し続ける状態を解消します\n- 証明書の保存結果を検証するようにしました。用意に失敗した場合は、理由を設定画面に表示します（サインイン成功扱いのまま静かに失敗するのをやめました）\n- ホストのアプリ一覧で、内蔵ストアの行の名前を「StickStore」にしました",
+          "size": 26242251,
+          "version": "9.2.0"
+        },
         {
           "buildVersion": "9.1.1",
           "date": "2026-12-05T02:28:12Z",
@@ -134,23 +142,24 @@
           "localizedDescription": "AltContainerPlus 5.1.2\n・AltStoreのソースから「アップデート」として上書きできるよう、バージョン表記を揃えた更新（機能変更なし）",
           "size": 79632073,
           "version": "5.1.2"
-        },
-        {
-          "buildVersion": "4.4.0",
-          "date": "2026-11-30T12:56:59Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AltContainer.ipa",
-          "localizedDescription": "AltContainerPlus 5.1.1\n・内蔵AltStoreとのApp Group設定を揃え、連携を安定化",
-          "size": 79632161,
-          "version": "5.1.1"
         }
       ]
     }
   ],
   "description": "AltContainerPlusのE-Sign向けアプリソースです。\n\nE-SignのApp Sourceにこのソースを追加すると、AltContainerをE-Signからそのままインストール・リフレッシュできます。\n\n新ビルドが出ると自動で最新を指します。",
-  "iconURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/AppIcon1024.png",
+  "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています",
+      "date": "2026-12-05T02:46:46Z",
+      "identifier": "stickcontainer-9.2.0",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.2.0"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません",
