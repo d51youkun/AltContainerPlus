@@ -39,5 +39,8 @@ struct RootView: View {
                 .padding(.bottom, 14)
         }
         .tint(SettingsStore.accentColor)
+        .onAppear {
+            LaunchDiagnostics.step("画面表示")
+        }
     }
 }
