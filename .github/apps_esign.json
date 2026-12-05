@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.4/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.5/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27791829,
+      "size": 28147603,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.5.4",
-      "versionDate": "2026-12-05T15:33:36Z",
-      "versionDescription": "- 本体側からStickStoreの機能を読み込む際、シンボルを本体全体へ公開しない方式（RTLD_LOCAL）に変更しました。署名・接続用ライブラリが本体側の同名ライブラリへ干渉する可能性をなくします。\n- 接続確認を、インストール済みアプリ全件の取得から、トンネル接続とUDID取得だけの軽量確認に変更しました。\n- 復旧の前段で本体アプリを確認するための全アプリ一覧取得もやめ、プロファイルから分かる本体のバンドルIDをそのまま使うようにしました。\n- Bonjourで解決したRemotePairingポートを保存し、本体側の復旧ではそのポートを再利用します。本体プロセスから改めてBonjour探索しなくて済むようになります。保存ポートで接続に失敗した場合は破棄して再探索し、1回だけ再試行します。\n- 接続の各段階（ポート探索・ポート確定・トンネル接続・接続完了）を診断ログへ記録します。\n- 本体設定 → Apple ID →「復旧」に、前回の復旧／リフレッシュがどのステップの途中で終了したかを表示します。",
+      "version": "9.5.5",
+      "versionDate": "2026-12-05T16:01:04Z",
+      "versionDescription": "- デバイス接続ライブラリ（idevice）のログをファイルへ出力するようにしました。万一また終了しても、次回起動時に原因の手がかりが残ります。\n- トンネル接続時に更新されるペアリングファイルを、接続のたびに書き戻して保存するようにしました。古いペアリング情報のまま接続を繰り返す状態を防ぎます。\n- 接続確認をトンネル確立のみに軽量化しました（lockdowndへの接続は接続確認では行いません）。\n- 接続後の各処理（AFC接続・転送・インストール実行など）を診断ログへ個別に記録します。終了した場合は、復旧画面に出る前回終了ステップの文言で、どの処理で終了したか特定できます。\n- 接続処理中に画面が固まらないよう、ロックの持ち方を見直しました。\n- 共有アカウントファイルの読み込みを寛容にしました。古いバージョンで書かれたファイルや、一部が壊れたファイルでも、アカウント全体が消えた扱いになりません。",
       "versions": [
+        {
+          "buildVersion": "9.5.5",
+          "date": "2026-12-05T16:01:04Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.5/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.5\n- デバイス接続ライブラリ（idevice）のログをファイルへ出力するようにしました。万一また終了しても、次回起動時に原因の手がかりが残ります。\n- トンネル接続時に更新されるペアリングファイルを、接続のたびに書き戻して保存するようにしました。古いペアリング情報のまま接続を繰り返す状態を防ぎます。\n- 接続確認をトンネル確立のみに軽量化しました（lockdowndへの接続は接続確認では行いません）。\n- 接続後の各処理（AFC接続・転送・インストール実行など）を診断ログへ個別に記録します。終了した場合は、復旧画面に出る前回終了ステップの文言で、どの処理で終了したか特定できます。\n- 接続処理中に画面が固まらないよう、ロックの持ち方を見直しました。\n- 共有アカウントファイルの読み込みを寛容にしました。古いバージョンで書かれたファイルや、一部が壊れたファイルでも、アカウント全体が消えた扱いになりません。\n- 読み取れない共有アカウントファイルは、上書き前にバックアップを残します。\n- 証明書を読み取れなかった場合でも、保存済みの証明書データを消さないようにしました（「証明書なし」が固定化するのを防ぎます）。\n- 片側でサインアウト状態を検知しても、もう片側の証明書やセッションを消さないようにしました。\n- 設定画面・Apple ID画面・アカウント画面で、行の背景をセクションごとに不透明化しました（従来はフォーム全体への指定で、実際には行へ届いていませんでした）。\n- フォーム自体の半透明なスクロール背景を隠し、画面遷移やスクロールで前の画面・前の位置の文字が透けて二重に見える状態を防ぎます。\n- 「移行して復旧」が「トンネル接続完了」の直後で終了せず完走し、証明書が「一致」になるか\n- 終了する場合は、本体設定 → Apple ID →「復旧」に出る前回終了ステップの文言（今回は処理ごとに細かく分かれています）\n- StickStoreが開いてエラー表示のOK後に終了しなくなったか\n- 入れ直し後にサインイン状態と証明書が残っているか\n- 設定画面・Apple ID画面の文字二重描画が減ったか\n- JITレス診断が通るか\n- 本体リフレッシュが完走するか",
+          "size": 28147603,
+          "version": "9.5.5"
+        },
         {
           "buildVersion": "9.5.4",
           "date": "2026-12-05T15:33:36Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.6\n- Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。\n- StickContainerはそのまま.p12化していたため、秘密鍵だけが入った1410バイトの壊れた.p12ができていました。証明書本体が無いので読み戻し検証に必ず失敗し、本体への証明書インポートも同じ理由で失敗していました（パスワードの問題ではありませんでした）。\n- AltStore本体と同じ方式にしました。証明書を作成した直後に証明書一覧を取り直し、シリアル番号が一致する証明書（こちらには本体データが含まれます）にCSRの秘密鍵を組み合わせてから.p12化します。一覧への反映が遅れる場合に備えて数回リトライします。\n- シリアル番号の比較は大文字・先行ゼロの表記ゆれを吸収して行うようにしました。\n- 失敗した場合は、秘密鍵が取れなかったのか、一覧に反映されなかったのか、証明書本体が取れなかったのかが分かるエラーを表示します。",
           "size": 27557053,
           "version": "9.4.6"
-        },
-        {
-          "buildVersion": "9.4.5",
-          "date": "2026-12-05T09:19:52Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.5/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.5\n- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。\n- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。\n- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。\n- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。\n- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。\n- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。\n- 作成した証明書はJITなしモード用として本体に設定され、共有アカウント保存／CertMirrorにも同期されるため、StickStore側にも反映されます。",
-          "size": 27551063,
-          "version": "9.4.5"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "デバイス接続ライブラリ（idevice）のログをファイルへ出力するようにしました。万一また終了しても、次回起動時に原因の手がかりが残ります。",
+      "date": "2026-12-05T16:01:04Z",
+      "identifier": "stickcontainer-9.5.5",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.5"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "本体側からStickStoreの機能を読み込む際、シンボルを本体全体へ公開しない方式（RTLD_LOCAL）に変更しました。署名・接続用ライブラリが本体側の同名ライブラリへ干渉する可能性をなくします。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.6"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。",
-      "date": "2026-12-05T09:19:52Z",
-      "identifier": "stickcontainer-9.4.5",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.5"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
