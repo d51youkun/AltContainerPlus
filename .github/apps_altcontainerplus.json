@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.2/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.3/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27763294,
+      "size": 27775115,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.5.2",
-      "versionDate": "2026-12-05T13:22:22Z",
-      "versionDescription": "- 本体設定 → Apple ID に「復旧」セクションを追加しました。\n- 「現在の証明書で本体を入れ直す」：StickStoreを開かずに、最新版をダウンロードして現在の証明書で署名し、本体に上書きインストールします。証明書の失効・再作成はしません。データは引き継がれます。LocalDevVPNとペアリングが必要です。\n- 「証明書とプロファイルを書き出す」：現在の証明書（.p12、パスワードなし）とプロファイルを外部インストーラ（E-Sign等）用に書き出せます。プロファイルはAppleから取得した最新版を優先します（取得できない場合は本体埋め込みのものを書き出し、説明ファイルにその旨を明記します）。\n- StickStoreの前回起動状態（正常完了／どのステップで終了したか）を本体側でも確認できます。\n- 起動後の遅延処理（受信トレイ処理・マイアプリ一覧取得・トンネル接続・ソース更新・証明書確認）の各ステップ開始前に記録を残すようにしました。落ちたステップが特定できます。\n- 前回起動が途中で終了していた場合、次回はセーフモードで起動します。自動処理を止め、マイアプリ画面のボタンで1つずつ手動実行できます。「通常起動に戻す」で通常の起動に戻ります。",
+      "version": "9.5.3",
+      "versionDate": "2026-12-05T14:59:58Z",
+      "versionDescription": "- 外部インストーラで本体を入れ直した際に、保存済みのStickStore証明書が失効し、登録済みなのが外部インストーラのインストール証明書だけになっていました。\n- その証明書の秘密鍵は端末内にないため、「現在の証明書で本体を入れ直す」では署名できませんでした。\n- 保存済みアカウントには古い証明書が残っていたため「証明書あり」と表示されていましたが、その証明書はもう登録済みではありませんでした。\n- 本体設定 → Apple ID →「復旧」に「移行して復旧（証明書を作り直して本体を入れ直す）」を追加しました。StickStoreを開かなくても実行できます。\n- 現在の証明書が使える場合は、失効・再作成せずそのまま本体を入れ直します。\n- 登録済みなのがインストール証明書だけの場合は、明示確認のうえでその証明書を失効し、新しい証明書を作成して、本体を新しい証明書で入れ直すまで一括で行います。",
       "versions": [
+        {
+          "buildVersion": "9.5.3",
+          "date": "2026-12-05T14:59:58Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.3/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.3\n- 外部インストーラで本体を入れ直した際に、保存済みのStickStore証明書が失効し、登録済みなのが外部インストーラのインストール証明書だけになっていました。\n- その証明書の秘密鍵は端末内にないため、「現在の証明書で本体を入れ直す」では署名できませんでした。\n- 保存済みアカウントには古い証明書が残っていたため「証明書あり」と表示されていましたが、その証明書はもう登録済みではありませんでした。\n- 本体設定 → Apple ID →「復旧」に「移行して復旧（証明書を作り直して本体を入れ直す）」を追加しました。StickStoreを開かなくても実行できます。\n- 現在の証明書が使える場合は、失効・再作成せずそのまま本体を入れ直します。\n- 登録済みなのがインストール証明書だけの場合は、明示確認のうえでその証明書を失効し、新しい証明書を作成して、本体を新しい証明書で入れ直すまで一括で行います。\n- 失効前に、ペアリング、LocalDevVPN接続、ソース、最新版IPAのダウンロードまで確認します。接続やダウンロードに失敗した場合は、証明書を変更せずに止まります。\n- 古い保存済み証明書のコピーは移行時に破棄します。復旧成功時は、JITなしモード用証明書も新しい証明書へ同期します。\n- StickStore設定でも、証明書不一致の状態から「移行する」を選べるようにしました。\n- 「移行して復旧」が完走し、証明書が「一致」になるか\n- StickStoreが開いた瞬間／表示後数秒で落ちなくなったか\n- JITレス診断が通るか\n- 本体リフレッシュが完走するか",
+          "size": 27775115,
+          "version": "9.5.3"
+        },
         {
           "buildVersion": "9.5.2",
           "date": "2026-12-05T13:22:22Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.4\n- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。\n- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。",
           "size": 27542442,
           "version": "9.4.4"
-        },
-        {
-          "buildVersion": "9.4.3",
-          "date": "2026-12-05T08:52:29Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.3/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.3\n- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
-          "size": 27542443,
-          "version": "9.4.3"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "外部インストーラで本体を入れ直した際に、保存済みのStickStore証明書が失効し、登録済みなのが外部インストーラのインストール証明書だけになっていました。",
+      "date": "2026-12-05T14:59:58Z",
+      "identifier": "stickcontainer-9.5.3",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.3"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "本体設定 → Apple ID に「復旧」セクションを追加しました。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.4"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。",
-      "date": "2026-12-05T08:52:29Z",
-      "identifier": "stickcontainer-9.4.3",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.3"
     }
   ],
   "subtitle": "AltContainerPlus公式AltStoreソース",
