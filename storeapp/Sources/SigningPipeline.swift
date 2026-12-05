@@ -284,31 +284,52 @@ final class SigningPipeline {
             }
 
             // App groups the bundle asks for.
+            //
+            // The identifiers in the bundle's entitlements are
+            // the original app's groups (for the host:
+            // group.com.SideStore.SideStore and
+            // group.com.rileytestut.AltStore). App group IDs are
+            // globally unique, so registering those verbatim
+            // under the user's team is rejected by Apple with
+            // result code 35 — "The provided app group is
+            // invalid." (observed on device, 9.4.0 host
+            // refresh). AltStore/SideStore (and iLoader)
+            // register "<groupID>.<teamID>" instead: unique to
+            // the team, and the same app-group container across
+            // refreshes. ALTSigner rewrites the signed
+            // entitlements to the profile's groups.
             if let groups = app.entitlements[ALTEntitlement.appGroups] as? [String], !groups.isEmpty {
                 if appGroupsCache == nil {
                     appGroupsCache = try await AltAPI.fetchAppGroups(team: team, session: session)
                 }
                 var assign: [ALTAppGroup] = []
+                var seenAdjustedIDs = Set<String>()
                 for groupID in groups {
-                    if let existing = appGroupsCache?.first(where: { Self.identifier($0.groupIdentifier, matches: groupID, teamID: team.identifier) }) {
+                    let adjustedID = Self.adjustedGroupIdentifier(groupID, teamID: team.identifier)
+                    guard seenAdjustedIDs.insert(adjustedID.lowercased()).inserted else { continue }
+                    if let existing = appGroupsCache?.first(where: { $0.groupIdentifier.caseInsensitiveCompare(adjustedID) == .orderedSame }) {
                         assign.append(existing)
-                    } else {
-                        do {
-                            let created = try await AltAPI.addAppGroup(name: groupID, groupIdentifier: groupID, team: team, session: session)
-                            appGroupsCache?.append(created)
-                            assign.append(created)
-                        } catch {
-                            // Same already-registered race as
-                            // App IDs: re-fetch and reuse.
-                            guard Self.isAlreadyRegisteredError(error) else {
-                                throw error
-                            }
-                            let refreshed = try await AltAPI.fetchAppGroups(team: team, session: session)
-                            appGroupsCache = refreshed
-                            guard let existing = refreshed.first(where: { Self.identifier($0.groupIdentifier, matches: groupID, teamID: team.identifier) }) else {
-                                throw error
-                            }
+                        continue
+                    }
+                    do {
+                        // Not all characters are allowed in group
+                        // names; periods become spaces (the same
+                        // sanitization SideStore applies).
+                        let name = "StickStore " + groupID.replacingOccurrences(of: ".", with: " ")
+                        let created = try await AltAPI.addAppGroup(name: name, groupIdentifier: adjustedID, team: team, session: session)
+                        appGroupsCache?.append(created)
+                        assign.append(created)
+                    } catch {
+                        // Already-registered race: re-fetch and
+                        // reuse instead of dying.
+                        let refreshed = try await AltAPI.fetchAppGroups(team: team, session: session)
+                        appGroupsCache = refreshed
+                        if let existing = refreshed.first(where: { $0.groupIdentifier.caseInsensitiveCompare(adjustedID) == .orderedSame }) {
                             assign.append(existing)
+                        } else if Self.isAlreadyRegisteredError(error) || Self.isInvalidAppGroupError(error) {
+                            throw NSError(domain: "StickContainer", code: -25, userInfo: [NSLocalizedDescriptionKey: "Appグループ「\(adjustedID)」を登録できませんでした。アカウントタブでApp ID一覧を確認するか、インストール時と同じApple IDに切り替えてください。"])
+                        } else {
+                            throw error
                         }
                     }
                 }
@@ -419,6 +440,27 @@ final class SigningPipeline {
     /// the description text.
     static func isAlreadyRegisteredError(_ error: Error) -> Bool {
         (error as NSError).localizedDescription.localizedCaseInsensitiveContains("already been registered")
+    }
+
+    /// The app group identifier to register for this team:
+    /// the bundle's original group ID with the team ID
+    /// appended (the AltStore/SideStore/iLoader convention),
+    /// unless it already ends with this team's ID — re-signing
+    /// an already-adjusted bundle must not stack suffixes.
+    static func adjustedGroupIdentifier(_ groupID: String, teamID: String) -> String {
+        let suffix = "." + teamID
+        if groupID.lowercased().hasSuffix(suffix.lowercased()) {
+            return groupID
+        }
+        return groupID + suffix
+    }
+
+    /// Portal result code 35 on addApplicationGroup, surfaced
+    /// by the pinned AltSign as ALTAppleAPIErrorInvalidAppGroup
+    /// ("The provided app group is invalid."). Detected by
+    /// content like the other portal errors.
+    static func isInvalidAppGroupError(_ error: Error) -> Bool {
+        (error as NSError).localizedDescription.localizedCaseInsensitiveContains("app group is invalid")
     }
 
     static func profile(_ profileBundleID: String, matches appBundleID: String) -> Bool {

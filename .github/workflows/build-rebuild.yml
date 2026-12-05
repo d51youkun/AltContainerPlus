@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.4.0"
+  ACP_VERSION: "9.4.1"
 
 jobs:
   build:
-    name: Build StickContainer 9.4.0 (rebuild)
+    name: Build StickContainer 9.4.1 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -35,6 +35,7 @@ jobs:
           git apply ../acp/patches/0003-phase5.patch
           git apply ../acp/patches/0004-phase6.patch
           git apply ../acp/patches/0005-phase7.patch
+          git apply ../acp/patches/0006-phase8.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
@@ -162,7 +163,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.4.0
+    name: Release rebuild-9.4.1
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -183,11 +184,11 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.4.0
+      - name: Publish prerelease rebuild-9.4.1
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.4.0
-          name: StickContainer 9.4.0 (rebuild preview)
+          tag_name: rebuild-9.4.1
+          name: StickContainer 9.4.1 (rebuild preview)
           prerelease: true
           body_path: release_notes/9.4.0.txt
           files: |

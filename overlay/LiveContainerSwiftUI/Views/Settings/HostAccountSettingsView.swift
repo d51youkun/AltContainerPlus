@@ -283,8 +283,8 @@ struct HostAccountSettingsView: View {
 
     private func prepareAndInstallCertificateAsync() async throws {
         let p12 = try await accountStore.prepareDeveloperCertificate()
-        try installCertificate(p12)
-        message = "証明書を用意して本体に設定しました。"
+        let certificate = try installCertificate(p12)
+        message = "証明書を用意して本体に設定しました（シリアル \(certificate.serialNumber)）。"
     }
 
     private func applyExistingCertificate() {
@@ -295,14 +295,39 @@ struct HostAccountSettingsView: View {
     /// Installs a developer-certificate .p12 (empty password) as
     /// the host's JIT-less certificate, validated the same way
     /// as a file import or the StickStore import.
-    private func installCertificate(_ p12: Data) throws {
-        guard LCUtils.getCertTeamId(withKeyData: p12, password: "") != nil else {
-            throw NSError(domain: "StickContainer", code: -33, userInfo: [NSLocalizedDescriptionKey: "証明書を検証できませんでした。"])
-        }
+    @discardableResult
+    private func installCertificate(_ p12: Data) throws -> ALTCertificate {
+        let certificate = try CertificateP12Validator.validate(p12, password: "")
         LCUtils.appGroupUserDefault.set(p12, forKey: "LCCertificateData")
         LCUtils.appGroupUserDefault.set("", forKey: "LCCertificatePassword")
         LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
         UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
         certificateInstalled = true
+        return certificate
+    }
+}
+
+/// Validates a developer-certificate .p12 by parsing it with
+/// AltSign — the same parser StickStore signs with.
+///
+/// LCUtils.getCertTeamId delegates to ZSigner
+/// (Frameworks/ZSign.dylib); on device (9.4.0) it returned nil
+/// for the very .p12 StickStore had created and just signed
+/// with, so the host login flow and the StickStore import both
+/// failed with a bare "could not verify" even though the
+/// account showed a certificate. Parsing here keeps the check
+/// meaningful (right password, intact PKCS#12 carrying a
+/// private key) and lets failures say what actually went
+/// wrong. Used by this screen and by LCSettingsView's
+/// certificate imports (patch 0006).
+enum CertificateP12Validator {
+    static func validate(_ p12: Data, password: String) throws -> ALTCertificate {
+        guard !p12.isEmpty else {
+            throw NSError(domain: "StickContainer", code: -33, userInfo: [NSLocalizedDescriptionKey: "証明書データが空です。StickStoreでサインインし直してから、もう一度お試しください。"])
+        }
+        guard let certificate = ALTCertificate(p12Data: p12, password: password) else {
+            throw NSError(domain: "StickContainer", code: -34, userInfo: [NSLocalizedDescriptionKey: "証明書（.p12、\(p12.count)バイト）を読み取れませんでした。パスワードが違うか、データが壊れています。"])
+        }
+        return certificate
     }
 }

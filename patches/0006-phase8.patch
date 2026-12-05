@@ -1,0 +1,105 @@
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+index 71aa0ff..60b5f5c 100644
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -330,6 +330,17 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                     }
+                 }
+             }
++            // StickContainer (9.4.1): the install entry point.
++            // Patch 0001 replaced upstream's top-leading "+"
++            // menu with the store / StikDebug icon buttons, which
++            // left the empty-state text ("tap + to install")
++            // pointing at a button that no longer existed
++            // (reported on device, 9.4.0). Restore it as a
++            // floating button at the bottom, where it was in the
++            // AltContainer days and where StickStore puts its own.
++            .overlay(alignment: .bottomTrailing) {
++                addAppButton
++            }
+         }
+         .navigationViewStyle(StackNavigationViewStyle())
+         .alert("lc.common.error".loc, isPresented: $errorShow){
+@@ -629,6 +640,44 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+         }
+     }
+ 
++    /// Floating "+" install button (bottom-trailing), restoring
++    /// the install-from-IPA / install-from-URL menu upstream
++    /// keeps in the toolbar. Hidden in secondary multi-container
++    /// mode, matching upstream's condition for the menu; while an
++    /// install is running it shows progress instead, also like
++    /// upstream.
++    @ViewBuilder
++    var addAppButton: some View {
++        if sharedModel.multiLCStatus != 2 {
++            Menu {
++                Button("lc.appList.installFromIpa".loc, systemImage: "doc.badge.plus", action: {
++                    choosingIPA = true
++                })
++                Button("lc.appList.installFromUrl".loc, systemImage: "link.badge.plus", action: {
++                    Task{ await startInstallFromUrl() }
++                })
++            } label: {
++                if installprogressVisible {
++                    ProgressView()
++                        .frame(width: 56, height: 56)
++                        .background(.ultraThinMaterial, in: Circle())
++                        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
++                } else {
++                    Image(systemName: "plus")
++                        .font(.title2.weight(.semibold))
++                        .foregroundStyle(.white)
++                        .frame(width: 56, height: 56)
++                        .background(Color.accentColor, in: Circle())
++                        .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
++                }
++            }
++            .disabled(installprogressVisible)
++            .padding(.trailing, 20)
++            .padding(.bottom, 20)
++            .accessibilityLabel("lc.appList.installFromIpa".loc)
++        }
++    }
++
+     func onAppear() {
+         // StickContainer: guest local notifications are
+         // delivered under this app's identity; hold the
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index ea0aac2..0414a6b 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -721,8 +721,15 @@ struct LCSettingsView: View {
+             errorShow = true
+             return
+         }
+-        guard LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword) != nil else {
+-            errorInfo = "lc.settings.invalidCertError".loc
++        // StickContainer (9.4.1): validate with AltSign, not
++        // LCUtils.getCertTeamId. The latter delegates to ZSigner
++        // (Frameworks/ZSign.dylib) and returned nil on device
++        // for the very .p12 StickStore had created and signed
++        // with, so this import always failed as "invalid".
++        do {
++            _ = try CertificateP12Validator.validate(certificateData, password: certificatePassword)
++        } catch {
++            errorInfo = error.localizedDescription
+             errorShow = true
+             return
+         }
+@@ -754,8 +761,13 @@ struct LCSettingsView: View {
+             return
+         }
+         
+-        guard let _ = LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword) else {
+-            errorInfo = "lc.settings.invalidCertError".loc
++        // StickContainer (9.4.1): AltSign-based validation; see
++        // importCertificateFromStickContainerStore for why
++        // LCUtils.getCertTeamId (ZSigner) is not used here.
++        do {
++            _ = try CertificateP12Validator.validate(certificateData, password: certificatePassword)
++        } catch {
++            errorInfo = error.localizedDescription
+             errorShow = true
+             return
+         }
