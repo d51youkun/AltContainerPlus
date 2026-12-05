@@ -138,6 +138,17 @@ struct MyAppsView: View {
                     .padding(.bottom, 100)
             }
             .task {
+                // Safe launch (9.5.1): do not call the device
+                // FFI, consume the inbox or fetch sources until
+                // the first screen has had a chance to render.
+                // Later appearances find the delay already
+                // elapsed and proceed immediately.
+                let delay = LaunchDiagnostics.initialDelayRemaining()
+                if delay > 0 {
+                    if apps.isEmpty { isLoading = true }
+                    try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                }
                 if apps.isEmpty { load() }
                 // Pick up a host hand-off (multi-container IPA,
                 // refresh-all request) even when the store was
