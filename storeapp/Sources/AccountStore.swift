@@ -261,6 +261,22 @@ final class AccountStore: ObservableObject {
         }
     }
 
+    /// Writes the Apple ID developer certificate (.p12, empty
+    /// password) to a temporary file so the user can share /
+    /// back it up （吸い出し）. Nil before the first signing,
+    /// when no certificate exists yet.
+    func exportDeveloperCertificate() -> URL? {
+        guard let p12 = Keychain.data(forKey: Keys.certificateP12) else { return nil }
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("StickContainerCertificate.p12")
+        do {
+            try p12.write(to: url, options: .atomic)
+            return url
+        } catch {
+            return nil
+        }
+    }
+
     /// Returns a live (account, session, team), re-authenticating from
     /// the stored credentials when there is no in-memory session.
     func ensureSession() async throws -> (account: ALTAccount, session: ALTAppleAPISession, team: ALTTeam) {

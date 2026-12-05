@@ -158,7 +158,7 @@ IPA 内の `.app` の Info.plist（`CFBundleIcons`）と Assets.car からアイ
 
 ## リビルド版「StickContainer」（rebuildブランチ）
 
-リビルド版は全面作り直しです。土台は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコードで、内蔵アプリはAltStore（AltSign）＋StikDebug（idevice）を組み合わせた自前の統合アプリ「StickContainer」です。UIはStikStoreのデザインをiPad向けに移植し、8.4.0でLiquid Glassマテリアルを採用しました。ペアリングファイルはホストが保持し、内蔵アプリとStikDebugへ自動共有されます。最新版は rebuild-8.4.0 リリースから入手でき、公開ソース（StickContainer）にも最新版として掲載されるため、内蔵アプリのソースからそのまま更新できます。
+リビルド版は全面作り直しです。土台は上流LiveContainerのbeta（nightly 2026-11-27、コミット f7965ef）のクリーンコードで、内蔵アプリはAltStore（AltSign）＋StikDebug（idevice）を組み合わせた自前の統合アプリ「StickContainer」です。UIはStikStoreのデザインをiPad向けに移植し、8.4.0でLiquid Glassマテリアルを採用しました。ペアリングファイルはホストが保持し、内蔵アプリとStikDebugへ自動共有されます。9.0.0では正式アイコンの全面統一、ホストのマイアプリ上部の「システムアプリ」セクション、内蔵ストアと本体のあいだの証明書インポート／書き出し、最大3つのStickContainer（マルチコンテナ）、ショートカット対応（「すべてのアプリをリフレッシュ」アクションと、VPN接続→全リフレッシュ→VPN切断の自動ショートカット）、JITスクリプトの保存先（ファイル > StickContainer > JIT）に対応しました。最新版は rebuild-9.0.0 リリースから入手でき、公開ソース（StickContainer）にも最新版として掲載されるため、内蔵アプリのソースからそのまま更新できます。
 
 インストール（ターミナル）:
 curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh

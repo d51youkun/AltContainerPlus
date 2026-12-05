@@ -14,6 +14,9 @@ struct SettingsView: View {
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var sourceStore: SourceStore
     @EnvironmentObject private var importedStore: ImportedCertificateStore
+    @Environment(\.openURL) private var openURL
+
+    @State private var sharePayload: SharePayload?
 
     @State private var appleID = ""
     @State private var password = ""
@@ -61,6 +64,11 @@ struct SettingsView: View {
                                 Spacer()
                                 Text(team.name)
                                     .foregroundStyle(.secondary)
+                            }
+                        }
+                        Button("開発者証明書を書き出す（.p12）") {
+                            if let url = accountStore.exportDeveloperCertificate() {
+                                sharePayload = SharePayload(urls: [url])
                             }
                         }
                         Button("サインアウト", role: .destructive) {
@@ -178,6 +186,12 @@ struct SettingsView: View {
                                     .foregroundStyle(.secondary)
                             }
                         }
+                        Button("証明書を書き出す（.p12＋プロファイル）") {
+                            let urls = importedStore.exportFiles()
+                            if !urls.isEmpty {
+                                sharePayload = SharePayload(urls: urls)
+                            }
+                        }
                         Button("証明書を削除", role: .destructive) {
                             importedStore.removeAll()
                         }
@@ -210,7 +224,7 @@ struct SettingsView: View {
                 } header: {
                     Text("証明書インポート署名")
                 } footer: {
-                    Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。")
+                    Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。証明書の書き出し（吸い出し）もここからできます。なお、StickContainer本体のJITなしモード用証明書は、本体の設定にある「StickContainerから証明書をインポート」でこのストアからそのまま取り込めるため、書き出しは不要です。")
                 }
 
                 // MARK: Anisette
@@ -274,6 +288,24 @@ struct SettingsView: View {
                     Text("ソースの追加は「見つける」タブの＋からもできます。")
                 }
 
+                // MARK: Shortcuts
+                Section {
+                    Button {
+                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FAltContainerPlus%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
+                            openURL(url)
+                        }
+                    } label: {
+                        Text("自動リフレッシュ用ショートカットを追加")
+                    }
+                    Text("ショートカットアプリには、本体の「すべてのアプリをリフレッシュ」アクションも用意されています（「ショートカットを作成」からStickContainerで検索）。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                } header: {
+                    Text("ショートカット")
+                } footer: {
+                    Text("追加されるショートカットは「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」の順に自動実行します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。")
+                }
+
                 // MARK: About
                 Section("このアプリについて") {
                     HStack {
@@ -285,7 +317,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickContainer 8.4.0）")
+                        Text("1.0.0（StickContainer 9.0.0）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickContainerは、署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -321,6 +353,9 @@ struct SettingsView: View {
                     pendingProfileURL = url
                 }
             }
+            .sheet(item: $sharePayload) { payload in
+                ActivityView(activityItems: payload.urls)
+            }
         }
     }
 
@@ -350,4 +385,20 @@ struct SettingsView: View {
             certificateMessage = error.localizedDescription
         }
     }
+}
+
+/// Files handed to the share sheet (certificate export).
+private struct SharePayload: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+}
+
+private struct ActivityView: UIViewControllerRepresentable {
+    let activityItems: [Any]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

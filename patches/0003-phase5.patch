@@ -1,0 +1,300 @@
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+index 28c2835..a3b1aa3 100644
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -130,7 +130,38 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                         EmptyView()
+                 })
+                 .hidden()
+-                
++
++                // StickContainer: system apps (the integrated store and
++                // StikDebug) pinned above the guest apps.
++                if searchContext.debouncedQuery == "" && (UserDefaults.storeAppExist() || UserDefaults.stikDebugExist()) {
++                    LazyVStack {
++                        HStack {
++                            Text("acp.appList.systemApps".loc)
++                                .font(.system(.title2).bold())
++                            Spacer()
++                        }
++                        if UserDefaults.storeAppExist() {
++                            systemAppRow(
++                                icon: BuiltInStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon),
++                                name: "StickContainer",
++                                subtitle: "com.altcontainer.store"
++                            ) {
++                                LCUtils.openStore(delegate: self)
++                            }
++                        }
++                        if UserDefaults.stikDebugExist() {
++                            systemAppRow(
++                                icon: BuiltInStikDebugAppInfo.shared.iconIsDarkIcon(darkModeIcon),
++                                name: "StikDebug",
++                                subtitle: "com.stik.stikdebug"
++                            ) {
++                                LCUtils.openStikDebug(delegate: self)
++                            }
++                        }
++                    }
++                    .padding()
++                }
++
+                 LazyVStack {
+                     ForEach(filteredApps, id: \.self) { app in
+                         LCAppBanner(appModel: app, delegate: self)
+@@ -491,6 +522,36 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+         await openWebView(urlString: urlToOpen)
+         
+     }
++    @ViewBuilder
++    private func systemAppRow(icon: UIImage?, name: String, subtitle: String, action: @escaping () -> Void) -> some View {
++        Button(action: action) {
++            HStack(spacing: 12) {
++                if let icon {
++                    IconImageView(icon: icon)
++                        .frame(width: 56, height: 56)
++                }
++                VStack(alignment: .leading, spacing: 2) {
++                    Text(name)
++                        .font(.headline)
++                        .foregroundStyle(.primary)
++                    Text(subtitle)
++                        .font(.subheadline)
++                        .foregroundStyle(.secondary)
++                }
++                Spacer()
++                Text("acp.appList.run".loc)
++                    .font(.subheadline.weight(.semibold))
++                    .padding(.horizontal, 14)
++                    .padding(.vertical, 6)
++                    .background(Color.accentColor.opacity(0.15), in: Capsule())
++                    .foregroundStyle(Color.accentColor)
++            }
++            .padding(12)
++            .background(Color(UIColor.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
++        }
++        .buttonStyle(.plain)
++    }
++
+     func onAppear() {
+         // AltContainerPlus: pick up pairing files created inside guest
+         // apps and share the newest one with the built-in store and the
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCMultiLCManagementView.swift b/LiveContainerSwiftUI/Views/Settings/LCMultiLCManagementView.swift
+index ef7cd69..3751903 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCMultiLCManagementView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCMultiLCManagementView.swift
+@@ -21,9 +21,9 @@ private struct LaunchPriorityLC: Identifiable, Hashable {
+ }
+ 
+ private let knownLiveContainers = [
+-    LaunchPriorityLC(scheme: "livecontainer", displayName: "LiveContainer"),
+-    LaunchPriorityLC(scheme: "livecontainer2", displayName: "LiveContainer2"),
+-    LaunchPriorityLC(scheme: "livecontainer3", displayName: "LiveContainer3")
++    LaunchPriorityLC(scheme: "livecontainer", displayName: "StickContainer"),
++    LaunchPriorityLC(scheme: "stickcontainer2", displayName: "StickContainer2"),
++    LaunchPriorityLC(scheme: "stickcontainer3", displayName: "StickContainer3")
+ ]
+ 
+ struct InstallAnotherLCButton : View {
+@@ -82,8 +82,8 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
+     var body: some View {
+         Form {
+             Section {
+-                InstallAnotherLCButton(lcName: "LiveContainer2", delegate: self)
+-                InstallAnotherLCButton(lcName: "LiveContainer3", delegate: self)
++                InstallAnotherLCButton(lcName: "StickContainer2", delegate: self)
++                InstallAnotherLCButton(lcName: "StickContainer3", delegate: self)
+             } header: {
+                 Text("lc.settings.multiLCInstall".loc)
+             }
+@@ -117,11 +117,11 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
+             reloadLaunchPriorityItems()
+         }
+         .alert("lc.settings.multiLCInstall".loc, isPresented: $installLC2Alert.show) {
+-            if(UserDefaults.sideStoreExist()) {
++            if(UserDefaults.storeAppExist()) {
+                 Button {
+                     installLC2Alert.close(result: 2)
+                 } label: {
+-                    Text("lc.settings.multiLCInstall.installWithBuiltInSideStore".loc)
++                    Text("acp.multiLC.installWithStore".loc)
+                 }
+             }
+             
+@@ -135,7 +135,7 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
+                 installLC2Alert.close(result: 0)
+             }
+         } message: {
+-            Text("lc.settings.multiLCInstallAlertDesc %@".localizeWithFormat(storeName))
++            Text("acp.multiLC.installAlertDesc".loc)
+         }
+         .sheet(isPresented: $showShareSheet) {
+             if let shareURL = shareURL {
+@@ -186,12 +186,11 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
+     }
+ 
+     func installAnotherLC(name: String) async {
+-        if !LCUtils.isAppGroupAltStoreLike() {
+-            errorInfo = "lc.settings.unsupportedInstallMethod".loc
+-            errorShow = true
+-            return;
+-        }
+-        
++        // StickContainer: the upstream AltStore-like app-group gate is
++        // dropped. The integrated store route and the share route both
++        // work without an AltStore-like group; the additional instance
++        // then runs as an independent container.
++
+         guard let result = await installLC2Alert.open(), result != 0 else {
+             return
+         }
+@@ -210,14 +209,18 @@ struct LCMultiLCManagementView : View, InstallAnotherLCButtonDelegate {
+             shareURL = packedIpaUrl
+             
+             if(result == 2) {
+-                let launchURLStr = packedIpaUrl.absoluteString
+-                let bookmark = try packedIpaUrl.bookmarkData(
+-                    options: URL.BookmarkCreationOptions(rawValue: 1 << 11),
+-                    includingResourceValuesForKeys: nil,
+-                    relativeTo: nil
+-                )
+-                LCUtils.appGroupUserDefault.set(bookmark, forKey: "LCLaunchExtensionFileBookmark")
+-                LCUtils.openSideStore(urlStr: launchURLStr)
++                // StickContainer: hand the packed IPA to the integrated
++                // store through its inbox, then open the store; it
++                // picks the IPA up and shows its install screen.
++                let inbox = LCPath.docPath
++                    .appendingPathComponent("Store/Documents/Inbox", isDirectory: true)
++                try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
++                let destination = inbox.appendingPathComponent(packedIpaUrl.lastPathComponent)
++                if FileManager.default.fileExists(atPath: destination.path) {
++                    try FileManager.default.removeItem(at: destination)
++                }
++                try FileManager.default.copyItem(at: packedIpaUrl, to: destination)
++                LCUtils.openStore()
+                 return
+             }
+             
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index a62e630..5294a7d 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -112,7 +112,18 @@ struct LCSettingsView: View {
+                                 }
+                             }
+                         }
+-                        
++                        if UserDefaults.storeAppExist() {
++                            Button {
++                                Task{ await importCertificateFromStickContainerStore() }
++                            } label: {
++                                if certificateDataFound {
++                                    Text("acp.settings.refreshCertificateFromStickContainer".loc)
++                                } else {
++                                    Text("acp.settings.importCertificateFromStickContainer".loc)
++                                }
++                            }
++                        }
++
+                         NavigationLink {
+                             LCJITLessDiagnoseView()
+                         } label: {
+@@ -125,7 +136,7 @@ struct LCSettingsView: View {
+                         Text("lc.settings.jitLessDesc".loc)
+                     }
+                 }
+-                if (store != .Unknown && store != .ADP) || LCUtils.isAppGroupAltStoreLike() {
++                if (store != .Unknown && store != .ADP) || LCUtils.isAppGroupAltStoreLike() || UserDefaults.storeAppExist() {
+                     Section{
+                         NavigationLink {
+                             LCMultiLCManagementView()
+@@ -150,7 +161,26 @@ struct LCSettingsView: View {
+                         Text("lc.settings.multiLCDesc".loc)
+                     }
+                 }
+-                
++
++                // StickContainer: one-tap install of the refresh
++                // automation shortcut (VPN on -> refresh all -> VPN off).
++                Section {
++                    Button {
++                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FAltContainerPlus%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
++                            UIApplication.shared.open(url)
++                        }
++                    } label: {
++                        Text("acp.settings.shortcuts.addAutomation".loc)
++                    }
++                    Text("acp.settings.shortcuts.note".loc)
++                        .font(.footnote)
++                        .foregroundStyle(.secondary)
++                } header: {
++                    Text("acp.settings.shortcuts.header".loc)
++                } footer: {
++                    Text("acp.settings.shortcuts.footer".loc)
++                }
++
+                 if #available(iOS 16.1, *) {
+                     Section {
+                         NavigationLink {
+@@ -625,6 +655,61 @@ struct LCSettingsView: View {
+         manager?.perform(NSSelectorFromString("showExplorer"))
+     }
+     
++    // StickContainer: import the signing certificate held by the
++    // integrated store app. The store runs inside this process, so its
++    // keychain items (service "com.altcontainer.store") are readable
++    // here directly. The Apple ID developer certificate (empty
++    // password) is preferred; an imported .p12 pair is the fallback.
++    // The pair is validated exactly like a file import, so a broken
++    // pair surfaces the usual error instead of being stored.
++    func importCertificateFromStickContainerStore() async {
++        func readStoreKeychain(_ account: String) -> Data? {
++            let query: [String: Any] = [
++                kSecClass as String: kSecClassGenericPassword,
++                kSecAttrService as String: "com.altcontainer.store",
++                kSecAttrAccount as String: account,
++                kSecReturnData as String: true,
++                kSecMatchLimit as String: kSecMatchLimitOne
++            ]
++            var item: CFTypeRef?
++            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else {
++                return nil
++            }
++            return item as? Data
++        }
++
++        var certificateData: Data? = nil
++        var certificatePassword = ""
++        if let developerP12 = readStoreKeychain("signingCertificateP12") {
++            certificateData = developerP12
++            certificatePassword = ""
++        } else if let importedP12 = readStoreKeychain("importedCertificateP12") {
++            certificateData = importedP12
++            if let passwordData = readStoreKeychain("importedCertificatePassword"),
++               let password = String(data: passwordData, encoding: .utf8) {
++                certificatePassword = password
++            }
++        }
++
++        guard let certificateData else {
++            errorInfo = "acp.settings.importCertFromStore.notFound".loc
++            errorShow = true
++            return
++        }
++        guard LCUtils.getCertTeamId(withKeyData: certificateData, password: certificatePassword) != nil else {
++            errorInfo = "lc.settings.invalidCertError".loc
++            errorShow = true
++            return
++        }
++        LCUtils.appGroupUserDefault.set(certificateData, forKey: "LCCertificateData")
++        LCUtils.appGroupUserDefault.set(certificatePassword, forKey: "LCCertificatePassword")
++        LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
++        certificateDataFound = true
++        UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
++        successInfo = "acp.settings.importCertFromStore.done".loc
++        successShow = true
++    }
++
+     func importCertificate() async {
+         guard let doImport = await certificateImportAlert.open(), doImport else {
+             return

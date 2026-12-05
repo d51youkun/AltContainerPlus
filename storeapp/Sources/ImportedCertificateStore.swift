@@ -63,6 +63,25 @@ final class ImportedCertificateStore: ObservableObject {
         reload()
     }
 
+    /// Writes the stored pair to temporary files so the user can
+    /// share / back them up （吸い出し）. Returns the file URLs
+    /// (.p12 first, then .mobileprovision).
+    func exportFiles() -> [URL] {
+        var urls: [URL] = []
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CertificateExport", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        if let p12 = Keychain.data(forKey: Keys.p12) {
+            let url = dir.appendingPathComponent("certificate.p12")
+            if (try? p12.write(to: url, options: .atomic)) != nil { urls.append(url) }
+        }
+        if let profile = Keychain.data(forKey: Keys.profile) {
+            let url = dir.appendingPathComponent("profile.mobileprovision")
+            if (try? profile.write(to: url, options: .atomic)) != nil { urls.append(url) }
+        }
+        return urls
+    }
+
     /// The (certificate, profile) pair for signing, if imported.
     nonisolated func signingPair() -> (certificate: ALTCertificate, profile: ALTProvisioningProfile)? {
         guard let p12 = Keychain.data(forKey: Keys.p12),

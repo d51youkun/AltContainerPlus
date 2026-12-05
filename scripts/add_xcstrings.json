@@ -40,7 +40,55 @@
     "ja": "使うスクリプト（最新のもの）"
   },
   "lc.settings.autoJIT.footer": {
-    "en": "Uses the newest JIT script in the JITスクリプト folder and skips the enable-JIT confirmation sheet. Scripts imported for an app are also saved into that folder automatically. Once an app has been launched with JIT, its script is remembered and JIT is enabled automatically on every later launch.",
-    "ja": "「JITスクリプト」フォルダ内の最新のJITスクリプトを自動で使い、有効化の確認シートもスキップします。アプリに取り込んだスクリプトは、このフォルダにも自動で保存されます。一度JITで起動したアプリはスクリプトが記録され、次回以降は自動でJITが有効化されます。"
+    "en": "Uses the newest JIT script in the Documents > StickContainer > JIT folder and skips the enable-JIT confirmation sheet. Scripts imported for an app are also saved into that folder automatically. Once an app has been launched with JIT, its script is remembered and JIT is enabled automatically on every later launch.",
+    "ja": "「ファイル」アプリの StickContainer > JIT フォルダ内にある最新のJITスクリプトを自動で使い、有効化の確認シートもスキップします。アプリに取り込んだスクリプトは、このフォルダにも自動で保存されます。一度JITで起動したアプリはスクリプトが記録され、次回以降は自動でJITが有効化されます。"
+  },
+  "acp.appList.systemApps": {
+    "en": "System Apps",
+    "ja": "システムアプリ"
+  },
+  "acp.appList.run": {
+    "en": "Open",
+    "ja": "実行"
+  },
+  "acp.settings.importCertificateFromStickContainer": {
+    "en": "Import Certificate from StickContainer",
+    "ja": "StickContainerから証明書をインポート"
+  },
+  "acp.settings.refreshCertificateFromStickContainer": {
+    "en": "Re-import Certificate from StickContainer",
+    "ja": "StickContainerから証明書を再インポート"
+  },
+  "acp.settings.importCertFromStore.notFound": {
+    "en": "No certificate in the integrated store yet. Sign in or import a certificate in the store first.",
+    "ja": "内蔵ストアに証明書がありません。先に内蔵ストアでサインインするか、証明書をインポートしてください。"
+  },
+  "acp.settings.importCertFromStore.done": {
+    "en": "Certificate imported from the integrated store.",
+    "ja": "内蔵ストアから証明書を取り込みました。"
+  },
+  "acp.settings.shortcuts.header": {
+    "en": "Shortcuts",
+    "ja": "ショートカット"
+  },
+  "acp.settings.shortcuts.addAutomation": {
+    "en": "Add the Auto-Refresh Shortcut",
+    "ja": "自動リフレッシュ用ショートカットを追加"
+  },
+  "acp.settings.shortcuts.note": {
+    "en": "The Shortcuts app also offers a “Refresh All Apps” action from StickContainer.",
+    "ja": "ショートカットアプリには「すべてのアプリをリフレッシュ」アクションも用意されています。"
+  },
+  "acp.settings.shortcuts.footer": {
+    "en": "The added shortcut runs in order: turn on LocalDevVPN, refresh all apps, then disconnect the VPN. If asked to choose a VPN while adding it, pick LocalDevVPN.",
+    "ja": "追加されるショートカットは「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」の順に自動実行します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。"
+  },
+  "acp.multiLC.installWithStore": {
+    "en": "Install with the Integrated Store (StickContainer)",
+    "ja": "統合ストア（StickContainer）でインストール"
+  },
+  "acp.multiLC.installAlertDesc": {
+    "en": "A new StickContainer has been packed. Open it in the integrated store to install it, or share it to install another way.",
+    "ja": "新しいStickContainerをパックしました。統合ストアで開いてインストールするか、共有して別の方法でインストールできます。"
   }
 }

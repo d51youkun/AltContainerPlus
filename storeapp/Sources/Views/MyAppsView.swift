@@ -26,6 +26,7 @@ struct MyAppsView: View {
     @State private var searchText = ""
     @State private var confirmUninstall: DeviceLink.InstalledAppInfo?
     @State private var importingIPA = false
+    @State private var otherAppsExpanded = false
 
     private var records: [String: RefreshRegistry.Record] {
         Dictionary(uniqueKeysWithValues: RefreshRegistry.records().map { ($0.bundleID, $0) })
@@ -71,7 +72,7 @@ struct MyAppsView: View {
 
                     appSection(title: "Apple IDで署名", apps: appleIDApps)
                     appSection(title: "証明書で署名", apps: certificateApps)
-                    appSection(title: "その他のアプリ", apps: otherApps)
+                    otherAppsSection(apps: otherApps)
 
                     if apps.isEmpty && !isLoading {
                         Text("デバイス上のアプリを取得できていません。VPN（LocalDevVPN等）とペアリングを確認してください。")
@@ -163,17 +164,54 @@ struct MyAppsView: View {
         }
     }
 
+    /// "その他のアプリ" lives behind an expand bar: the apps this
+    /// store manages (above) are the ones that matter day to day.
+    /// While searching, matches are shown without expanding.
+    @ViewBuilder
+    private func otherAppsSection(apps sectionApps: [DeviceLink.InstalledAppInfo]) -> some View {
+        let expanded = otherAppsExpanded || !searchText.isEmpty
+        if !sectionApps.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { otherAppsExpanded.toggle() }
+                } label: {
+                    HStack {
+                        Text("その他のアプリ")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(sectionApps.count)個のアプリ")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if expanded {
+                    StikCard {
+                        VStack(spacing: 0) {
+                            ForEach(Array(sectionApps.enumerated()), id: \.element.id) { index, app in
+                                if index > 0 {
+                                    Divider().padding(.leading, 76)
+                                }
+                                appRow(app)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     private func appRow(_ app: DeviceLink.InstalledAppInfo) -> some View {
         let record = records[app.bundleID]
         return HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 12)
-                .fill(SettingsStore.accentColor.opacity(0.15))
-                .frame(width: 52, height: 52)
-                .overlay {
-                    Text(String(app.name.prefix(1)))
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(SettingsStore.accentColor)
-                }
+            ManagedAppIconView(bundleID: app.bundleID, name: app.name, managed: record != nil)
             VStack(alignment: .leading, spacing: 2) {
                 Text(app.name)
                     .font(.body.weight(.semibold))
@@ -184,6 +222,19 @@ struct MyAppsView: View {
                     .lineLimit(1)
             }
             Spacer()
+            if let record {
+                Button {
+                    coordinator.refresh(record: record, accountStore: accountStore, importedStore: importedStore)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(SettingsStore.accentColor)
+                        .padding(8)
+                        .background(SettingsStore.accentColor.opacity(0.12), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .disabled(coordinator.isWorking)
+            }
             if let record, let days = ExpiryCalculator.daysRemaining(for: record, importedStore: importedStore) {
                 ExpiryPill(daysRemaining: days)
             }
@@ -239,6 +290,42 @@ struct MyAppsView: View {
                 }
             } catch {
                 await MainActor.run { errorText = error.localizedDescription }
+            }
+        }
+    }
+}
+
+/// Row icon: the real app icon extracted from the cached IPA
+/// for apps this store manages, the letter placeholder for the
+/// rest (no icon source exists on device for those).
+private struct ManagedAppIconView: View {
+    let bundleID: String
+    let name: String
+    let managed: Bool
+
+    @State private var icon: UIImage?
+
+    var body: some View {
+        Group {
+            if let icon {
+                Image(uiImage: icon)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+            } else {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(SettingsStore.accentColor.opacity(0.15))
+                    .overlay {
+                        Text(String(name.prefix(1)))
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(SettingsStore.accentColor)
+                    }
+            }
+        }
+        .frame(width: 52, height: 52)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .task(id: bundleID) {
+            if managed, icon == nil {
+                icon = await ManagedAppIcon.loadIcon(bundleID: bundleID)
             }
         }
     }

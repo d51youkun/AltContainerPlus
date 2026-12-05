@@ -114,7 +114,10 @@ struct BrowseView: View {
 
     @ViewBuilder
     private var newsSection: some View {
-        let news = sourceStore.sources.flatMap { $0.news ?? [] }
+        // One card per source: only its newest news item is shown.
+        let news = sourceStore.sources.compactMap { source in
+            (source.news ?? []).max { ($0.date ?? "") < ($1.date ?? "") }
+        }
         if !news.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("ニュース")

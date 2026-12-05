@@ -14,6 +14,11 @@ This script rewrites both JSONs in place:
     (downloadURL is the version-tagged rebuild-<version> asset)
   * a new entry is prepended to the app's "versions" history
     (built from the release notes bullet lines)
+  * iconURL (source- and app-level) -> the official icon, served
+    from the nightly assets (AppIcon1024.png)
+  * a news item for this release is prepended to the source's
+    "news" (and news from the old AltContainerPlus line, whose
+    identifiers start with "altcontainerplus-", is dropped)
 
 Usage:
   update_sources.py --version 8.3.0 --ipa StickContainer.ipa \
@@ -27,7 +32,16 @@ import sys
 import urllib.request
 from datetime import datetime, timezone
 
+# NOTE: the GitHub repository is still named AltContainerPlus.
+# Renaming it to StickContainer needs the Administration
+# permission, which the automation token does not have; until the
+# owner renames it in the repo settings, all URLs must keep the
+# current name (GitHub redirects the old name after a rename, so
+# flipping this constant afterwards is safe).
 REPO = "d51youkun/AltContainerPlus"
+ICON_URL = (
+    f"https://github.com/{REPO}/releases/download/nightly/AppIcon1024.png"
+)
 BUNDLE_ID = "com.kdt.livecontainer"
 APP_NAME = "StickContainer"
 DEVELOPER_NAME = "StickContainerチーム"
@@ -80,15 +94,37 @@ def main():
     version_description = "\n".join(bullets[:6]) or f"StickContainer {args.version}"
     entry_description = f"StickContainer {args.version}\n" + "\n".join(bullets)
 
+    news_caption = version_description.split("\n")[0].lstrip("- ").strip()
+    news_item = {
+        "title": f"StickContainer {args.version}",
+        "identifier": f"stickcontainer-{args.version}",
+        "caption": news_caption or f"StickContainer {args.version} を公開しました。",
+        "date": now,
+        "tintColor": TINT_COLOR,
+        "appID": BUNDLE_ID,
+        "notify": True,
+    }
+
     for filename in FILES:
         data, path = load_source(args.repo_dir, filename)
         data["name"] = APP_NAME
+        data["iconURL"] = ICON_URL
+        # Prepend this release's news; drop the old AltContainerPlus
+        # line's items so the feed only shows the current product.
+        news = [
+            item for item in data.get("news", [])
+            if item.get("identifier") != news_item["identifier"]
+            and not str(item.get("identifier", "")).startswith("altcontainerplus-")
+        ]
+        news.insert(0, news_item)
+        data["news"] = news[:10]
         for app in data.get("apps", []):
             if app.get("bundleIdentifier") != BUNDLE_ID:
                 continue
             app["name"] = APP_NAME
             app["developerName"] = DEVELOPER_NAME
             app["tintColor"] = TINT_COLOR
+            app["iconURL"] = ICON_URL
             app["localizedDescription"] = DESCRIPTION
             app["version"] = args.version
             app["versionDate"] = now

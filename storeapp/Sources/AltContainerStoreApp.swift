@@ -18,6 +18,7 @@ struct AltContainerStoreApp: App {
     @StateObject private var importedStore = ImportedCertificateStore()
     @StateObject private var coordinator = InstallCoordinator()
     @State private var verificationCode = ""
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -27,6 +28,16 @@ struct AltContainerStoreApp: App {
                 .environmentObject(importedStore)
                 .environmentObject(coordinator)
                 .tint(SettingsStore.accentColor)
+                .task {
+                    await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
+                }
+                .onChange(of: scenePhase) { phase in
+                    if phase == .active {
+                        Task {
+                            await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
+                        }
+                    }
+                }
                 .alert("確認コード", isPresented: $accountStore.isVerificationCodeNeeded) {
                     TextField("6桁のコード", text: $verificationCode)
                         .keyboardType(.numberPad)

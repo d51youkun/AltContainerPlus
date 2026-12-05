@@ -1,14 +1,14 @@
-name: Build Rebuild (8.4.0)
+name: Build StickContainer (rebuild)
 
 on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "8.4.0"
+  ACP_VERSION: "9.0.0"
 
 jobs:
   build:
-    name: Build StickContainer 8.4.0 (rebuild)
+    name: Build StickContainer 9.0.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -27,15 +27,25 @@ jobs:
           cd upstream
           git checkout f7965ef83fe281f008de180c2ac4a90f093451f9
           git submodule update --init --recursive
-      - name: Apply AltContainerPlus patch and overlay
+      - name: Apply StickContainer patches and overlay
         working-directory: upstream
         run: |
           git apply ../acp/patches/0001-altcontainerplus-core.patch
           git apply ../acp/patches/0002-jit-auto.patch
+          git apply ../acp/patches/0003-phase5.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
+          cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift LiveContainerSwiftUI/Models/
+          # Official icon: overwrite the upstream app icons (the
+          # home-screen icon and the multi-container grey variant).
+          cp ../acp/packaging/icons/AppIcon1024.png Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
+          cp ../acp/packaging/icons/AppIconDark1024.png Resources/Assets.xcassets/AppIcon.appiconset/AppIconDark1024.png
+          cp "../acp/packaging/icons/AppIconDark1024 1.png" "Resources/Assets.xcassets/AppIcon.appiconset/AppIconDark1024 1.png"
+          cp ../acp/packaging/icons/AppIconGrey1024.png Resources/Assets.xcassets/AppIconGrey.appiconset/AppIconGrey1024.png
+          cp ../acp/packaging/icons/AppIconGreyDark1024.png Resources/Assets.xcassets/AppIconGrey.appiconset/AppIconGreyDark1024.png
+          cp "../acp/packaging/icons/AppIconGreyDark1024 1.png" "Resources/Assets.xcassets/AppIconGrey.appiconset/AppIconGreyDark1024 1.png"
           python3 ../acp/scripts/merge_xcstrings.py Resources/Localizable.xcstrings ../acp/scripts/add_xcstrings.json
       - name: Fetch store app dependencies (AltSign + idevice)
         run: |
@@ -91,6 +101,29 @@ jobs:
       - name: Package IPAs
         run: |
           bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$STORE_APP_PATH" "$PWD/out"
+      - name: Build refresh shortcut (sign if possible)
+        # The automation shortcut (VPN on -> refresh all -> VPN
+        # off) ships as a signed .shortcut on the nightly assets;
+        # the in-app buttons link to it. Signing needs the macOS
+        # `shortcuts` CLI; if this runner cannot sign, the file is
+        # skipped (with a warning) instead of failing the build.
+        run: |
+          set +e
+          plutil -convert binary1 -o /tmp/StickContainer-Refresh.shortcut acp/scripts/refresh-shortcut.plist
+          if shortcuts sign --mode anyone --input /tmp/StickContainer-Refresh.shortcut --output out/StickContainer-Refresh.shortcut; then
+            echo "SHORTCUT_SIGNED=yes" >> "$GITHUB_ENV"
+            ls -la out/StickContainer-Refresh.shortcut
+          else
+            echo "::warning::shortcuts sign failed on this runner; the .shortcut will not be published"
+            rm -f out/StickContainer-Refresh.shortcut
+            echo "SHORTCUT_SIGNED=no" >> "$GITHUB_ENV"
+          fi
+      - name: Upload StickContainer-Refresh.shortcut
+        if: env.SHORTCUT_SIGNED == 'yes'
+        uses: actions/upload-artifact@v7
+        with:
+          name: StickContainer-Refresh.shortcut
+          path: out/StickContainer-Refresh.shortcut
       - name: Upload StickContainer.ipa
         uses: actions/upload-artifact@v7
         with:
@@ -103,7 +136,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-8.4.0
+    name: Release rebuild-9.0.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -119,16 +152,22 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: StickContainer-Lite.ipa
-      - name: Publish prerelease rebuild-8.4.0
+      - name: Download StickContainer-Refresh.shortcut (if signed)
+        uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: StickContainer-Refresh.shortcut
+      - name: Publish prerelease rebuild-9.0.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-8.4.0
-          name: StickContainer 8.4.0 (rebuild preview)
+          tag_name: rebuild-9.0.0
+          name: StickContainer 9.0.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/8.4.0.txt
+          body_path: release_notes/9.0.0.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa
+            StickContainer-Refresh.shortcut
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Update published sources to this release
@@ -146,7 +185,10 @@ jobs:
             --ipa StickContainer.ipa \
             --notes "release_notes/$ACP_VERSION.txt" \
             --repo-dir .
-          gh release upload nightly .github/apps_altcontainerplus.json .github/apps_esign.json --clobber
+          gh release upload nightly .github/apps_altcontainerplus.json .github/apps_esign.json .github/AppIcon1024.png --clobber
+          if [ -f StickContainer-Refresh.shortcut ]; then
+            gh release upload nightly StickContainer-Refresh.shortcut --clobber
+          fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add .github/apps_altcontainerplus.json .github/apps_esign.json
