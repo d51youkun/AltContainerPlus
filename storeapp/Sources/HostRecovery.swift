@@ -41,12 +41,12 @@ import Foundation
 /// (negative when indeterminate). Called on the main
 /// thread. The string is strdup'ed; the host owns it and
 /// must free() it after copying.
-typealias HostRecoveryProgressCallback = @convention(c) (UnsafePointer<CChar>?, Double) -> Void
+public typealias HostRecoveryProgressCallback = @convention(c) (UnsafePointer<CChar>?, Double) -> Void
 
 /// Completion callback: nil on success, otherwise a
 /// Japanese error message (UTF-8, strdup'ed; host frees).
 /// Called once, on the main thread.
-typealias HostRecoveryCompletionCallback = @convention(c) (UnsafePointer<CChar>?) -> Void
+public typealias HostRecoveryCompletionCallback = @convention(c) (UnsafePointer<CChar>?) -> Void
 
 @MainActor
 enum HostRecovery {
