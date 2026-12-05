@@ -1,0 +1,14 @@
+StickContainer 9.2.0
+
+- リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています
+- 署名まわりの根本修正：E-Signなどから取り込んだ証明書ペア（.p12＋.mobileprovision）を第一の署名ソースにしました。プロファイルの対象と一致するアプリのリフレッシュでは、Apple IDより先にこのペアで署名します
+- エラー7460対策：チームに既存の開発者証明書（または保留中のリクエスト）がある場合、既存の証明書を失効させてから作り直すフォールバックを追加しました
+- 証明書の保存を二重化しました（キーチェーン＋ファイルミラー）。ホストの設定にある「StickStoreから証明書をインポート」も、キーチェーンに見つからない場合はミラーから読みます。「内蔵ストアに証明書がありません」のまま失敗し続ける状態を解消します
+- 証明書の保存結果を検証するようにしました。用意に失敗した場合は、理由を設定画面に表示します（サインイン成功扱いのまま静かに失敗するのをやめました）
+- ホストのアプリ一覧で、内蔵ストアの行の名前を「StickStore」にしました
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh
+
+IPA:
+https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.2.0/StickContainer.ipa

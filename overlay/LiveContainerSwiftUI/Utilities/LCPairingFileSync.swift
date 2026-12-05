@@ -2,7 +2,7 @@
 //  LCPairingFileSync.swift
 //  LiveContainerSwiftUI
 //
-//  AltContainerPlus (rebuild): AltContainer holds the JIT pairing file
+//  StickContainer (rebuild): AltContainer holds the JIT pairing file
 //  itself and shares it with the integrated store app and the embedded
 //  StikDebug.
 //

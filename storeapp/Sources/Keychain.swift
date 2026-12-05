@@ -13,7 +13,12 @@ import Security
 enum Keychain {
     private static let service = "com.altcontainer.store"
 
-    static func set(_ data: Data, forKey key: String) {
+    /// Stores data, returning the SecItemAdd status. Until 9.1.0 the
+    /// result was discarded, so a failed save (e.g. of the signing
+    /// certificate) looked exactly like success and only surfaced
+    /// later as "no certificate" on the host side.
+    @discardableResult
+    static func set(_ data: Data, forKey key: String) -> OSStatus {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -23,7 +28,7 @@ enum Keychain {
         var attributes = query
         attributes[kSecValueData as String] = data
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlock
-        SecItemAdd(attributes as CFDictionary, nil)
+        return SecItemAdd(attributes as CFDictionary, nil)
     }
 
     static func data(forKey key: String) -> Data? {

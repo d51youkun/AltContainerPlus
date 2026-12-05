@@ -71,6 +71,15 @@ struct SettingsView: View {
                                 sharePayload = SharePayload(urls: [url])
                             }
                         }
+                        if let certificateError = accountStore.certificateError {
+                            Text(certificateError)
+                                .font(.footnote)
+                                .foregroundStyle(.red)
+                        } else if !accountStore.hasDeveloperCertificate {
+                            Text("開発者証明書はまだ用意できていません。ストアを開き直すと自動で用意します。")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                        }
                         Button("サインアウト", role: .destructive) {
                             accountStore.signOut()
                         }
@@ -291,7 +300,7 @@ struct SettingsView: View {
                 // MARK: Shortcuts
                 Section {
                     Button {
-                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FAltContainerPlus%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
+                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FStickContainer%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
                             openURL(url)
                         }
                     } label: {

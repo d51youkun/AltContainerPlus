@@ -212,10 +212,28 @@ final class InstallCoordinator: ObservableObject {
                     statusText = "バンドルIDを変更しています…"
                     try pipeline.rewriteBundleID(prepared: prepared, newBundleID: installed.bundleID)
                 }
-                // Prefer the imported certificate only when it is
-                // the user's sole signing method; the Apple ID
-                // flow is the default (it also renews profiles).
-                let method: SigningMethod = (!accountStore.isSignedIn && importedStore.signingPair() != nil) ? .importedCertificate : .appleID
+                // The imported pair (e.g. from E-Sign) is the
+                // primary signing source whenever its profile
+                // covers the on-device bundle ID — per the user's
+                // setup, that pair is what everything should
+                // complete with. The Apple ID flow is the fallback
+                // (it also renews profiles). Until 9.1.0 a
+                // signed-in user always took the Apple ID path,
+                // which died with error 7460 when the team already
+                // had a certificate whose key was lost.
+                let method: SigningMethod
+                if let pair = importedStore.signingPair(),
+                   SigningPipeline.profile(pair.profile.bundleIdentifier, matches: installed.bundleID) {
+                    method = .importedCertificate
+                } else if accountStore.isSignedIn {
+                    method = .appleID
+                } else if importedStore.signingPair() != nil {
+                    // Surfaces the profile-mismatch error with
+                    // guidance instead of a sign-in demand.
+                    method = .importedCertificate
+                } else {
+                    method = .appleID
+                }
                 try await pipeline.sign(
                     prepared: prepared,
                     method: method,

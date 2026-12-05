@@ -28,8 +28,10 @@ final class ImportedCertificateStore: ObservableObject {
     }
 
     func reload() {
-        hasCertificate = Keychain.data(forKey: Keys.p12) != nil && Keychain.data(forKey: Keys.profile) != nil
-        if let profileData = Keychain.data(forKey: Keys.profile),
+        // Keychain first, file mirror as fallback (see CertMirror).
+        hasCertificate = (Keychain.data(forKey: Keys.p12) ?? CertMirror.importedP12()) != nil
+            && (Keychain.data(forKey: Keys.profile) ?? CertMirror.importedProfile()) != nil
+        if let profileData = Keychain.data(forKey: Keys.profile) ?? CertMirror.importedProfile(),
            let profile = ALTProvisioningProfile(data: profileData) {
             profileName = profile.name
             profileBundleIdentifier = profile.bundleIdentifier
@@ -53,6 +55,7 @@ final class ImportedCertificateStore: ObservableObject {
         Keychain.set(p12Data, forKey: Keys.p12)
         Keychain.setString(password, forKey: Keys.p12Password)
         Keychain.set(profileData, forKey: Keys.profile)
+        CertMirror.syncImported(p12: p12Data, password: password, profile: profileData)
         reload()
     }
 
@@ -60,6 +63,7 @@ final class ImportedCertificateStore: ObservableObject {
         Keychain.remove(forKey: Keys.p12)
         Keychain.remove(forKey: Keys.p12Password)
         Keychain.remove(forKey: Keys.profile)
+        CertMirror.clearImported()
         reload()
     }
 
@@ -71,11 +75,11 @@ final class ImportedCertificateStore: ObservableObject {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("CertificateExport", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        if let p12 = Keychain.data(forKey: Keys.p12) {
+        if let p12 = Keychain.data(forKey: Keys.p12) ?? CertMirror.importedP12() {
             let url = dir.appendingPathComponent("certificate.p12")
             if (try? p12.write(to: url, options: .atomic)) != nil { urls.append(url) }
         }
-        if let profile = Keychain.data(forKey: Keys.profile) {
+        if let profile = Keychain.data(forKey: Keys.profile) ?? CertMirror.importedProfile() {
             let url = dir.appendingPathComponent("profile.mobileprovision")
             if (try? profile.write(to: url, options: .atomic)) != nil { urls.append(url) }
         }
@@ -83,11 +87,13 @@ final class ImportedCertificateStore: ObservableObject {
     }
 
     /// The (certificate, profile) pair for signing, if imported.
+    /// Each piece falls back to the file mirror when the keychain
+    /// copy is missing (see CertMirror).
     nonisolated func signingPair() -> (certificate: ALTCertificate, profile: ALTProvisioningProfile)? {
-        guard let p12 = Keychain.data(forKey: Keys.p12),
-              let password = Keychain.string(forKey: Keys.p12Password),
+        guard let p12 = Keychain.data(forKey: Keys.p12) ?? CertMirror.importedP12(),
+              let password = Keychain.string(forKey: Keys.p12Password) ?? CertMirror.importedPassword(),
               let certificate = ALTCertificate(p12Data: p12, password: password),
-              let profileData = Keychain.data(forKey: Keys.profile),
+              let profileData = Keychain.data(forKey: Keys.profile) ?? CertMirror.importedProfile(),
               let profile = ALTProvisioningProfile(data: profileData) else {
             return nil
         }

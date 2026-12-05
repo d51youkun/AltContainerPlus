@@ -87,6 +87,18 @@ enum AltAPI {
         }
     }
 
+    static func revokeCertificate(_ certificate: ALTCertificate, team: ALTTeam, session: ALTAppleAPISession) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            ALTAppleAPI.shared.revoke(certificate, for: team, session: session) { error in
+                if let error {
+                    continuation.resume(throwing: error)
+                } else {
+                    continuation.resume(returning: ())
+                }
+            }
+        }
+    }
+
     static func fetchAppIDs(team: ALTTeam, session: ALTAppleAPISession) async throws -> [ALTAppID] {
         try await withCheckedThrowingContinuation { continuation in
             ALTAppleAPI.shared.fetchAppIDs(for: team, session: session) { appIDs, error in
@@ -179,6 +191,13 @@ final class AccountStore: ObservableObject {
     @Published private(set) var account: ALTAccount?
     @Published private(set) var team: ALTTeam?
     @Published var isVerificationCodeNeeded = false
+    /// Why preparing the developer certificate last failed, if it
+    /// did. Surfaced in Settings: until 9.1.0 these failures were
+    /// swallowed whole, so sign-in "succeeded", no .p12 was ever
+    /// stored, and both refresh (error 7460) and the host-side
+    /// certificate import ("no certificate") failed downstream.
+    @Published private(set) var certificateError: String?
+    @Published private(set) var hasDeveloperCertificate = false
 
     private(set) var session: ALTAppleAPISession?
     private var pendingCodeCompletion: ((String?) -> Void)?
@@ -205,6 +224,7 @@ final class AccountStore: ObservableObject {
             restored.identifier = identifier
             account = restored
         }
+        hasDeveloperCertificate = Keychain.data(forKey: Keys.certificateP12) != nil || CertMirror.developerP12() != nil
     }
 
     func submitVerificationCode(_ code: String?) {
@@ -258,8 +278,15 @@ final class AccountStore: ObservableObject {
         // first signing operation, so a user who had merely signed
         // in was told (wrongly) that no certificate exists.
         // Failure here must not fail the sign-in itself; signing
-        // flows retry on demand.
-        _ = try? await developerCertificate(session: session, team: loadedTeam)
+        // flows retry on demand. The failure is recorded and
+        // shown in Settings (until 9.1.0 it vanished silently,
+        // which is how sign-in could "succeed" while no usable
+        // certificate was ever stored).
+        do {
+            _ = try await developerCertificate(session: session, team: loadedTeam)
+        } catch {
+            recordCertificateError(error)
+        }
     }
 
     /// Ensures the developer certificate exists in the keychain,
@@ -267,15 +294,20 @@ final class AccountStore: ObservableObject {
     /// was restored from a previous sign-in (the certificate may
     /// predate the sign-in-time creation, e.g. accounts signed in
     /// on 9.0.0 or earlier). No-ops when signed out or when the
-    /// .p12 is already stored.
+    /// .p12 is already stored (keychain or file mirror). Failures
+    /// are recorded in certificateError and shown in Settings.
     func ensureSigningCertificate() async {
-        guard Keychain.data(forKey: Keys.certificateP12) == nil else { return }
+        if Keychain.data(forKey: Keys.certificateP12) != nil || CertMirror.developerP12() != nil {
+            hasDeveloperCertificate = true
+            return
+        }
         guard appleID != nil else { return }
         do {
             let (_, session, team) = try await ensureSession()
             _ = try await developerCertificate(session: session, team: team)
         } catch {
             // Non-fatal: install / refresh flows retry on demand.
+            recordCertificateError(error)
         }
     }
 
@@ -286,6 +318,9 @@ final class AccountStore: ObservableObject {
         for key in [Keys.appleID, Keys.password, Keys.dsid, Keys.authToken, Keys.accountIdentifier, Keys.teamIdentifier, Keys.certificateP12, Keys.certificateSerial] {
             Keychain.remove(forKey: key)
         }
+        CertMirror.clearDeveloper()
+        hasDeveloperCertificate = false
+        certificateError = nil
     }
 
     /// Writes the Apple ID developer certificate (.p12, empty
@@ -294,7 +329,7 @@ final class AccountStore: ObservableObject {
     /// sign-in time (and ensured at launch), so this is nil only
     /// when the user has never signed in.
     func exportDeveloperCertificate() -> URL? {
-        guard let p12 = Keychain.data(forKey: Keys.certificateP12) else { return nil }
+        guard let p12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12() else { return nil }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("StickContainerCertificate.p12")
         do {
@@ -357,20 +392,67 @@ final class AccountStore: ObservableObject {
     /// one while Apple still lists its serial number, otherwise
     /// creates (and stores) a new one.
     func developerCertificate(session: ALTAppleAPISession, team: ALTTeam) async throws -> ALTCertificate {
-        if let p12 = Keychain.data(forKey: Keys.certificateP12),
-           let serial = Keychain.string(forKey: Keys.certificateSerial),
+        // Reuse the stored .p12 while Apple still lists its
+        // serial. The keychain is primary; the file mirror is the
+        // fallback (see CertMirror).
+        var storedP12 = Keychain.data(forKey: Keys.certificateP12)
+        var storedSerial = Keychain.string(forKey: Keys.certificateSerial)
+        if storedP12 == nil || storedSerial == nil,
+           let mirroredP12 = CertMirror.developerP12(),
+           let mirroredSerial = CertMirror.developerSerial() {
+            storedP12 = mirroredP12
+            storedSerial = mirroredSerial
+            // Backfill the keychain so later reads see it too.
+            Keychain.set(mirroredP12, forKey: Keys.certificateP12)
+            Keychain.setString(mirroredSerial, forKey: Keys.certificateSerial)
+        }
+        let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        if let p12 = storedP12,
+           let serial = storedSerial,
+           registered.contains(where: { $0.serialNumber == serial }),
            let certificate = ALTCertificate(p12Data: p12, password: "") {
-            let registered = try await AltAPI.fetchCertificates(team: team, session: session)
-            if registered.contains(where: { $0.serialNumber == serial }) {
-                return certificate
+            markCertificateReady()
+            return certificate
+        }
+        // Create a new certificate. When the team already has a
+        // development certificate (or a pending request) the
+        // portal rejects creation with error 7460 — exactly the
+        // on-device state: the existing certificate's private key
+        // lived in a previous install's keychain, so it can never
+        // be reused. Revoke the listed certificates, retry once.
+        let certificate: ALTCertificate
+        do {
+            certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
+        } catch let error as NSError where error.code == 7460 {
+            for existing in registered {
+                try? await AltAPI.revokeCertificate(existing, team: team, session: session)
             }
+            certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
         }
-        let machineName = "StickStore"
-        let certificate = try await AltAPI.addCertificate(machineName: machineName, team: team, session: session)
-        if let p12 = certificate.p12Data() {
-            Keychain.set(p12, forKey: Keys.certificateP12)
-            Keychain.setString(certificate.serialNumber, forKey: Keys.certificateSerial)
+        guard let p12 = certificate.p12Data() else {
+            throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "証明書の.p12データを取得できませんでした"])
         }
+        // Persist to the keychain AND the file mirror; fail loudly
+        // if neither accepted the data. (Until 9.1.0 the save
+        // result was ignored, so a failed save surfaced much later
+        // as the host-side "no certificate" error.)
+        let keychainStatus = Keychain.set(p12, forKey: Keys.certificateP12)
+        Keychain.setString(certificate.serialNumber, forKey: Keys.certificateSerial)
+        CertMirror.syncDeveloper(p12: p12, serial: certificate.serialNumber)
+        guard keychainStatus == 0 || CertMirror.developerP12() == p12 else {
+            throw NSError(domain: "StickContainer", code: -31, userInfo: [NSLocalizedDescriptionKey: "証明書の保存に失敗しました（キーチェーン status \(keychainStatus)）"])
+        }
+        markCertificateReady()
         return certificate
+    }
+
+    private func markCertificateReady() {
+        hasDeveloperCertificate = true
+        certificateError = nil
+    }
+
+    private func recordCertificateError(_ error: Error) {
+        let nsError = error as NSError
+        certificateError = "開発者証明書を用意できませんでした: \(nsError.localizedDescription)（\(nsError.code)）"
     }
 }

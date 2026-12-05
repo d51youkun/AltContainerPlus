@@ -2,7 +2,7 @@
 //  BuiltInStikDebugAppInfo.swift
 //  LiveContainer
 //
-//  AltContainerPlus (rebuild): app info for the embedded StikDebug,
+//  StickContainer (rebuild): app info for the embedded StikDebug,
 //  mirroring BuiltInSideStoreAppInfo.
 //
 

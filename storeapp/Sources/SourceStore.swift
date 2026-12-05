@@ -115,7 +115,7 @@ final class SourceStore: ObservableObject {
     @Published private(set) var isLoading = false
     @Published var lastError: String?
 
-    static let defaultSourceURL = "https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/apps_altcontainerplus.json"
+    static let defaultSourceURL = "https://github.com/d51youkun/StickContainer/releases/download/nightly/apps_altcontainerplus.json"
 
     private let urlsKey = "storeSourceURLs"
 

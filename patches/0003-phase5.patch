@@ -1,5 +1,5 @@
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-index 28c2835..a3b1aa3 100644
+index 28c2835..21fb164 100644
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 @@ -130,7 +130,38 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
@@ -20,7 +20,7 @@ index 28c2835..a3b1aa3 100644
 +                        if UserDefaults.storeAppExist() {
 +                            systemAppRow(
 +                                icon: BuiltInStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon),
-+                                name: "StickContainer",
++                                name: "StickStore",
 +                                subtitle: "com.altcontainer.store"
 +                            ) {
 +                                LCUtils.openStore(delegate: self)
@@ -176,7 +176,7 @@ index ef7cd69..3751903 100644
              }
              
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-index a62e630..5294a7d 100644
+index a62e630..f3bf1ab 100644
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 @@ -112,7 +112,18 @@ struct LCSettingsView: View {
@@ -218,7 +218,7 @@ index a62e630..5294a7d 100644
 +                // automation shortcut (VPN on -> refresh all -> VPN off).
 +                Section {
 +                    Button {
-+                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FAltContainerPlus%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
++                        if let url = URL(string: "shortcuts://import-shortcut?url=https%3A%2F%2Fgithub.com%2Fd51youkun%2FStickContainer%2Freleases%2Fdownload%2Fnightly%2FStickContainer-Refresh.shortcut") {
 +                            UIApplication.shared.open(url)
 +                        }
 +                    } label: {
@@ -236,7 +236,7 @@ index a62e630..5294a7d 100644
                  if #available(iOS 16.1, *) {
                      Section {
                          NavigationLink {
-@@ -625,6 +655,61 @@ struct LCSettingsView: View {
+@@ -625,6 +655,80 @@ struct LCSettingsView: View {
          manager?.perform(NSSelectorFromString("showExplorer"))
      }
      
@@ -245,6 +245,11 @@ index a62e630..5294a7d 100644
 +    // keychain items (service "com.altcontainer.store") are readable
 +    // here directly. The Apple ID developer certificate (empty
 +    // password) is preferred; an imported .p12 pair is the fallback.
++    // When the keychain has nothing, the store's file mirror
++    // (Library/CertMirror inside the store's home) is read instead:
++    // keychain writes made from the store's execution context turned
++    // out not to be visible to this query on real devices, which is
++    // how the import reported "no certificate" right after sign-in.
 +    // The pair is validated exactly like a file import, so a broken
 +    // pair surfaces the usual error instead of being stored.
 +    func importCertificateFromStickContainerStore() async {
@@ -273,6 +278,20 @@ index a62e630..5294a7d 100644
 +            if let passwordData = readStoreKeychain("importedCertificatePassword"),
 +               let password = String(data: passwordData, encoding: .utf8) {
 +                certificatePassword = password
++            }
++        }
++
++        if certificateData == nil {
++            let mirror = LCPath.docPath
++                .appendingPathComponent("Store/Library/CertMirror")
++            if let developerP12 = try? Data(contentsOf: mirror.appendingPathComponent("signingCertificate.p12")) {
++                certificateData = developerP12
++                certificatePassword = ""
++            } else if let importedP12 = try? Data(contentsOf: mirror.appendingPathComponent("importedCertificate.p12")) {
++                certificateData = importedP12
++                if let password = try? String(contentsOf: mirror.appendingPathComponent("importedCertificatePassword.txt"), encoding: .utf8) {
++                    certificatePassword = password
++                }
 +            }
 +        }
 +

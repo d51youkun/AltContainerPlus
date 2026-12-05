@@ -32,13 +32,9 @@ import sys
 import urllib.request
 from datetime import datetime, timezone
 
-# NOTE: the GitHub repository is still named AltContainerPlus.
-# Renaming it to StickContainer needs the Administration
-# permission, which the automation token does not have; until the
-# owner renames it in the repo settings, all URLs must keep the
-# current name (GitHub redirects the old name after a rename, so
-# flipping this constant afterwards is safe).
-REPO = "d51youkun/AltContainerPlus"
+# The repository was renamed by the owner to StickContainer on
+# 2026-12-05; all published URLs use the new name directly.
+REPO = "d51youkun/StickContainer"
 ICON_URL = (
     f"https://github.com/{REPO}/releases/download/nightly/AppIcon1024.png"
 )

@@ -3,7 +3,7 @@
 //  LiveContainer
 //
 //  StickContainer (rebuild): shared store for JIT launch scripts,
-//  ported from the classic AltContainerPlus line (7.3.0).
+//  ported from the classic line (7.3.0).
 //
 //  Scripts live in the "StickContainer/JIT" folder inside the
 //  host's Documents (Files > StickContainer > JIT). Scripts stored

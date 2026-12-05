@@ -2,7 +2,7 @@
 //  BuiltInStoreAppInfo.swift
 //  LiveContainer
 //
-//  AltContainerPlus (rebuild): app info for the embedded Store,
+//  StickContainer (rebuild): app info for the embedded Store,
 //  mirroring BuiltInSideStoreAppInfo.
 //
 
