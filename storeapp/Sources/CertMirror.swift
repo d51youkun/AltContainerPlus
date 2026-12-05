@@ -18,6 +18,17 @@
 import Foundation
 
 enum CertMirror {
+    /// The one and only password developer-certificate .p12 data
+    /// is ever written or read with, on both sides. AltSign's
+    /// `ALTCertificate.p12Data()` exports with the empty
+    /// password; every reader (store reuse, host login, host
+    /// import from StickStore) must use this same constant
+    /// instead of spelling "" (or anything else) locally, so
+    /// the write path and the read path cannot drift apart —
+    /// the device kept reporting "password mismatch" for a
+    /// .p12 one side had written and the other side read.
+    static let developerP12Password = ""
+
     static let developerP12Name = "signingCertificate.p12"
     static let developerSerialName = "signingCertificateSerial.txt"
     static let importedP12Name = "importedCertificate.p12"

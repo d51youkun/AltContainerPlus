@@ -39,9 +39,11 @@ targets:
         SWIFT_VERSION: "5.0"
         ENABLE_BITCODE: NO
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
-        # -ObjC is REQUIRED: AltSign is linked as a static archive and
-        # its Objective-C categories (ALTAppleAPI+Authentication,
-        # NSError+ALTErrors, NSFileManager+Apps) live in category-only
-        # object files that the linker otherwise never pulls in, which
-        # caused an unrecognized-selector crash on sign-in.
+        # AltSign is a dynamic framework (embed: false above):
+        # the single copy ships in the host app's Frameworks and
+        # is resolved via @executable_path/Frameworks. Until
+        # 9.4.1 it was statically linked into both the host
+        # framework and this app, duplicating every AltSign
+        # class (and OpenSSL/ldid) in the process. -ObjC stays
+        # for the idevice static archive's categories.
         OTHER_LDFLAGS: "-ObjC $(SRCROOT)/Vendor/idevice/libidevice_ffi.a -framework Security -framework SystemConfiguration -liconv -lresolv"

@@ -289,7 +289,21 @@ struct HostAccountSettingsView: View {
 
     private func applyExistingCertificate() {
         guard let p12 = CertMirror.developerP12() else { return }
-        try? installCertificate(p12)
+        do {
+            try installCertificate(p12)
+        } catch {
+            // A mirrored .p12 that does not parse with the
+            // canonical password is broken leftovers from an
+            // older build. Discard it (and the keychain copy)
+            // so the next preparation recreates a verified
+            // one, instead of failing this same way on every
+            // visit to this screen.
+            CertMirror.clearDeveloper()
+            Keychain.remove(forKey: "signingCertificateP12")
+            Keychain.remove(forKey: "signingCertificateSerial")
+            certificateInstalled = false
+            errorMessage = "保存されていた証明書が読み取れなかったため破棄しました。「証明書を用意して本体に設定」で作り直してください。"
+        }
     }
 
     /// Installs a developer-certificate .p12 (empty password) as
@@ -297,9 +311,9 @@ struct HostAccountSettingsView: View {
     /// as a file import or the StickStore import.
     @discardableResult
     private func installCertificate(_ p12: Data) throws -> ALTCertificate {
-        let certificate = try CertificateP12Validator.validate(p12, password: "")
+        let certificate = try CertificateP12Validator.validate(p12, password: CertMirror.developerP12Password)
         LCUtils.appGroupUserDefault.set(p12, forKey: "LCCertificateData")
-        LCUtils.appGroupUserDefault.set("", forKey: "LCCertificatePassword")
+        LCUtils.appGroupUserDefault.set(CertMirror.developerP12Password, forKey: "LCCertificatePassword")
         LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
         UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
         certificateInstalled = true

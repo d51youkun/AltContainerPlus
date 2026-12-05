@@ -123,6 +123,7 @@ git apply "$REPO_ROOT/patches/0003-phase5.patch"
 git apply "$REPO_ROOT/patches/0004-phase6.patch"
 git apply "$REPO_ROOT/patches/0005-phase7.patch"
 git apply "$REPO_ROOT/patches/0006-phase8.patch"
+git apply "$REPO_ROOT/patches/0007-phase9.patch"
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift" LiveContainerSwiftUI/Utilities/
@@ -160,14 +161,14 @@ fi
 git -C "$TMP_DIR/altsign" submodule update --init --recursive
 
 # ----------------------------------------------------------------
-step "AltSign のビルド（静的フレームワーク）"
+step "AltSign のビルド（動的フレームワーク・1本化）"
 # ----------------------------------------------------------------
 run_logged "$LOG_DIR/altsign-build.log" xcodebuild build \
     -project "$TMP_DIR/altsign/AltSign.xcodeproj" \
     -scheme AltSign -sdk iphoneos -configuration Release \
     -destination 'generic/platform=iOS' \
     -derivedDataPath "$TMP_DIR/altsign-derived" \
-    IPHONEOS_DEPLOYMENT_TARGET=15.0 MACH_O_TYPE=staticlib CODE_SIGNING_ALLOWED=NO
+    IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO
 rm -rf "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework"
 cp -r "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework" "$REPO_ROOT/storeapp/Vendor/AltSignBuild/"
 file "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign"
@@ -182,6 +183,11 @@ for f in AccountStore AnisetteClient Keychain CertMirror InstallIdentity SharedA
 done
 cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$REPO_ROOT/packaging/apple.pem"
 cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$UPSTREAM_DIR/LiveContainerSwiftUI/apple.pem"
+# 9.4.2: AltSign は動的フレームワークを本体アプリに1本だけ同梱する
+# （ホストとストアの静的リンク重複＝クラス/OpenSSL二重登録を解消）。
+rm -rf "$REPO_ROOT/packaging/AltSign.framework"
+cp -r "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework" "$REPO_ROOT/packaging/AltSign.framework"
+cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$REPO_ROOT/packaging/AltSign.framework/apple.pem"
 
 # ----------------------------------------------------------------
 step "内蔵ストア（StickStore）のビルド"
@@ -196,11 +202,8 @@ run_logged "$LOG_DIR/store-build.log" xcodebuild build \
     CODE_SIGNING_ALLOWED=NO
 STORE_APP_PATH="$TMP_DIR/store-derived/Build/Products/Release-iphoneos/StoreApp.app"
 cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$STORE_APP_PATH/apple.pem"
-if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
-    echo "AltSign は動的リンクのためストアへ埋め込みます"
-    mkdir -p "$STORE_APP_PATH/Frameworks"
-    cp -r Vendor/AltSignBuild/AltSign.framework "$STORE_APP_PATH/Frameworks/"
-fi
+# AltSign はストアへ埋め込まない（本体アプリ側の1本を
+# @executable_path/Frameworks 経由で共有する。9.4.2）。
 ls -la "$STORE_APP_PATH"
 
 # ----------------------------------------------------------------

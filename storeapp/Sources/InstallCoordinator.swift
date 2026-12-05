@@ -37,6 +37,16 @@ final class InstallCoordinator: ObservableObject {
     private var originalIPAURL: URL?
     private let pipeline = SigningPipeline()
 
+    init() {
+        // A previous install/refresh that terminated without
+        // finishing (crash / jetsam) left its breadcrumb log
+        // behind; name the exact step it died in instead of
+        // the user only seeing the app vanish.
+        if let interruptedStep = RefreshDiagnostics.consumeInterruptedStep() {
+            errorMessage = "前回のインストール／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度お試しください。繰り返す場合は、この文言をそのまま報告してください。"
+        }
+    }
+
     // MARK: Prepare
 
     func prepareFromSourceApp(_ app: SourceApp) {
@@ -106,7 +116,11 @@ final class InstallCoordinator: ObservableObject {
             cancelRequested = false
             isWorking = true
             progress = 0
-            defer { isWorking = false }
+            RefreshDiagnostics.begin("インストール: \(preparedApp.bundleID)")
+            defer {
+                isWorking = false
+                RefreshDiagnostics.end()
+            }
             do {
                 if let bundleIDOverride, bundleIDOverride != preparedApp.bundleID {
                     statusText = "バンドルIDを変更しています…"
@@ -195,7 +209,11 @@ final class InstallCoordinator: ObservableObject {
             cancelRequested = false
             isWorking = true
             progress = 0
-            defer { isWorking = false }
+            RefreshDiagnostics.begin("リフレッシュ: \(record.bundleID)")
+            defer {
+                isWorking = false
+                RefreshDiagnostics.end()
+            }
             do {
                 try await performRefresh(record: record, accountStore: accountStore, importedStore: importedStore)
                 completionMessage = "「\(record.name)」をリフレッシュしました。"
@@ -219,7 +237,11 @@ final class InstallCoordinator: ObservableObject {
             cancelRequested = false
             isWorking = true
             progress = 0
-            defer { isWorking = false }
+            RefreshDiagnostics.begin("取り込みリフレッシュ: \(installed.bundleID)")
+            defer {
+                isWorking = false
+                RefreshDiagnostics.end()
+            }
             do {
                 let result = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: nil, accountStore: accountStore, importedStore: importedStore)
                 if result.finalBundleID == installed.bundleID {
@@ -427,7 +449,11 @@ final class InstallCoordinator: ObservableObject {
         isWorking = true
         cancelRequested = false
         progress = 0
-        defer { isWorking = false }
+        RefreshDiagnostics.begin("全アプリリフレッシュ")
+        defer {
+            isWorking = false
+            RefreshDiagnostics.end()
+        }
 
         guard await waitForConnectionIfNeeded() else {
             // The wait has already set a specific errorMessage

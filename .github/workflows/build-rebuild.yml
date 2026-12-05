@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.4.1"
+  ACP_VERSION: "9.4.2"
 
 jobs:
   build:
-    name: Build StickContainer 9.4.1 (rebuild)
+    name: Build StickContainer 9.4.2 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -36,6 +36,7 @@ jobs:
           git apply ../acp/patches/0004-phase6.patch
           git apply ../acp/patches/0005-phase7.patch
           git apply ../acp/patches/0006-phase8.patch
+          git apply ../acp/patches/0007-phase9.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
@@ -65,10 +66,10 @@ jobs:
           cd /tmp/altsign
           git checkout 1c44cfdcafc1ef301c9a0a20a96be0983bb5a003
           git submodule update --init --recursive
-      - name: Build AltSign (static framework)
+      - name: Build AltSign (dynamic framework, single copy)
         run: |
           set +e
-          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/altsign-derived IPHONEOS_DEPLOYMENT_TARGET=15.0 MACH_O_TYPE=staticlib CODE_SIGNING_ALLOWED=NO > /tmp/altsign-build.log 2>&1
+          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/altsign-derived IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO > /tmp/altsign-build.log 2>&1
           code=$?
           tail -80 /tmp/altsign-build.log
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/altsign-build.log | head -30; exit $code; fi
@@ -76,11 +77,21 @@ jobs:
           file acp/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign
       - name: Embed account support into host
         # 9.4.0: the host signs in with the Apple ID and prepares
-        # the JIT-less certificate itself. It links the same
-        # AltSign static framework and compiles the same account
-        # sources as the store (single source of truth in
-        # storeapp/Sources), so both sides share one account
+        # the JIT-less certificate itself. It compiles the same
+        # account sources as the store (single source of truth
+        # in storeapp/Sources), so both sides share one account
         # state through SharedAccountStorage.
+        # 9.4.2: AltSign is a DYNAMIC framework embedded ONCE in
+        # the host app (packaging copies it from acp/packaging).
+        # Until 9.4.1 it was statically linked into BOTH the
+        # host framework and the store guest, so the process
+        # carried two copies of every AltSign class plus two
+        # OpenSSL/ldid copies — duplicate ObjC class registration
+        # with undefined which copy wins. That is the prime
+        # suspect for the refresh crash during App ID/profile
+        # preparation and for the host rejecting a .p12 the
+        # store had just created. Both sides now link the same
+        # single dynamic copy via @executable_path/Frameworks.
         run: |
           mkdir -p upstream/Vendor/AltSignBuild
           cp -r acp/storeapp/Vendor/AltSignBuild/AltSign.framework upstream/Vendor/AltSignBuild/
@@ -94,6 +105,10 @@ jobs:
           # acp/packaging). It was missing entirely before 9.4.0.
           cp /tmp/altsign/AltSign/Resources/apple.pem acp/packaging/apple.pem
           cp /tmp/altsign/AltSign/Resources/apple.pem upstream/LiveContainerSwiftUI/apple.pem
+          rm -rf acp/packaging/AltSign.framework
+          cp -r acp/storeapp/Vendor/AltSignBuild/AltSign.framework acp/packaging/AltSign.framework
+          cp /tmp/altsign/AltSign/Resources/apple.pem acp/packaging/AltSign.framework/apple.pem
+          file acp/packaging/AltSign.framework/AltSign | grep -q "dynamically linked" || { echo "AltSign is not dynamic; refusing to ship duplicate static copies"; exit 1; }
       - name: Build integrated store app
         run: |
           brew install xcodegen >/dev/null 2>&1 || true
@@ -106,11 +121,12 @@ jobs:
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/store-build.log | head -40; exit $code; fi
           APP=/tmp/store-derived/Build/Products/Release-iphoneos/StoreApp.app
           cp /tmp/altsign/AltSign/Resources/apple.pem "$APP/apple.pem"
-          if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
-            echo "AltSign is dynamic; embedding it into the store app"
-            mkdir -p "$APP/Frameworks"
-            cp -r Vendor/AltSignBuild/AltSign.framework "$APP/Frameworks/"
-          fi
+          # AltSign is NOT embedded into the store app: the
+          # single dynamic copy lives in the host app's
+          # Frameworks (see packaging), and StoreApp resolves
+          # it through @executable_path/Frameworks. Embedding
+          # a second copy here would reintroduce the duplicate
+          # AltSign/OpenSSL classes 9.4.2 removes.
           ls -la "$APP"
           echo "STORE_APP_PATH=$APP" >> "$GITHUB_ENV"
       - name: Prepare Dependencies
@@ -163,7 +179,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.4.1
+    name: Release rebuild-9.4.2
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -184,13 +200,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.4.1
+      - name: Publish prerelease rebuild-9.4.2
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.4.1
-          name: StickContainer 9.4.1 (rebuild preview)
+          tag_name: rebuild-9.4.2
+          name: StickContainer 9.4.2 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.4.0.txt
+          body_path: release_notes/9.4.2.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa

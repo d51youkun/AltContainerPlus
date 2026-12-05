@@ -222,17 +222,20 @@ final class SigningPipeline {
 
         progress("App IDとプロファイルを準備しています…")
         var profiles: [ALTProvisioningProfile] = []
+        RefreshDiagnostics.step("App ID一覧の取得")
         var existingAppIDs = try await AltAPI.fetchAppIDs(team: team, session: session)
         var appGroupsCache: [ALTAppGroup]?
 
         for app in prepared.allApplications {
             let bundleID = app.bundleIdentifier
+            RefreshDiagnostics.step("App ID準備: \(bundleID)")
             let appID: ALTAppID
             if let existing = existingAppIDs.first(where: { Self.identifier($0.bundleIdentifier, matches: bundleID, teamID: team.identifier) }) {
                 appID = existing
             } else {
                 let appName = app.name.isEmpty ? bundleID : app.name
                 do {
+                    RefreshDiagnostics.step("App ID登録: \(bundleID)")
                     appID = try await AltAPI.addAppID(name: appName, bundleIdentifier: bundleID, team: team, session: session)
                     existingAppIDs.append(appID)
                 } catch {
@@ -279,8 +282,18 @@ final class SigningPipeline {
                     features[feature] = NSNumber(value: true)
                 }
             }
-            if !features.isEmpty {
-                appID.features = features
+            // Only push a feature update when something
+            // actually differs (AltStore's updateFeatures):
+            // re-applying identical features on every refresh
+            // is an extra portal round trip in the exact phase
+            // the 9.4.1 crash was reported in, for no effect.
+            var featuresChanged = false
+            for (feature, value) in features {
+                let current = appID.features[feature] as AnyObject?
+                if current == nil || !(value as AnyObject).isEqual(current) {
+                    featuresChanged = true
+                    break
+                }
             }
 
             // App groups the bundle asks for.
@@ -300,6 +313,7 @@ final class SigningPipeline {
             // entitlements to the profile's groups.
             if let groups = app.entitlements[ALTEntitlement.appGroups] as? [String], !groups.isEmpty {
                 if appGroupsCache == nil {
+                    RefreshDiagnostics.step("Appグループ一覧の取得")
                     appGroupsCache = try await AltAPI.fetchAppGroups(team: team, session: session)
                 }
                 var assign: [ALTAppGroup] = []
@@ -316,6 +330,7 @@ final class SigningPipeline {
                         // names; periods become spaces (the same
                         // sanitization SideStore applies).
                         let name = "StickStore " + groupID.replacingOccurrences(of: ".", with: " ")
+                        RefreshDiagnostics.step("Appグループ登録: \(adjustedID)")
                         let created = try await AltAPI.addAppGroup(name: name, groupIdentifier: adjustedID, team: team, session: session)
                         appGroupsCache?.append(created)
                         assign.append(created)
@@ -334,22 +349,41 @@ final class SigningPipeline {
                     }
                 }
                 if !assign.isEmpty {
+                    RefreshDiagnostics.step("Appグループ割り当て: \(bundleID)")
                     try await AltAPI.assignAppID(appID, toGroups: assign, team: team, session: session)
                 }
             }
 
-            if !features.isEmpty {
-                _ = try await AltAPI.updateAppID(appID, team: team, session: session)
+            if featuresChanged {
+                RefreshDiagnostics.step("App ID機能の更新: \(bundleID)")
+                let updatedAppID = appID.copy() as! ALTAppID
+                var mergedFeatures = appID.features
+                for (feature, value) in features {
+                    mergedFeatures[feature] = value
+                }
+                updatedAppID.features = mergedFeatures
+                _ = try await AltAPI.updateAppID(updatedAppID, team: team, session: session)
             }
 
+            RefreshDiagnostics.step("プロファイル取得: \(bundleID)")
             let profile = try await AltAPI.fetchProvisioningProfile(for: appID, team: team, session: session)
             profiles.append(profile)
         }
 
         progress("署名しています…")
+        RefreshDiagnostics.step("署名")
         let signer = ALTSigner(team: team, certificate: certificate)
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            // Resume-once: a second callback would trap on the
+            // checked continuation and kill the app mid-refresh.
+            let lock = NSLock()
+            var resumed = false
             _ = signer.signApp(at: prepared.appURL, provisioningProfiles: profiles) { success, error in
+                lock.lock()
+                let shouldResume = !resumed
+                resumed = true
+                lock.unlock()
+                guard shouldResume else { return }
                 if success {
                     continuation.resume(returning: ())
                 } else {
@@ -485,6 +519,7 @@ final class SigningPipeline {
         try fm.zipItem(at: prepared.workDirectory, to: outURL, shouldKeepParent: false)
         defer { try? fm.removeItem(at: outURL) }
 
+        RefreshDiagnostics.step("デバイスへ転送してインストール")
         progress("デバイスへ転送してインストールしています…", 0)
         try await Task.detached(priority: .userInitiated) {
             try DeviceLink.shared.installIPA(at: outURL) { fraction in

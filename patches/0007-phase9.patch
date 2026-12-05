@@ -1,0 +1,136 @@
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index 0414a6b..ab5a300 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -689,57 +689,91 @@ struct LCSettingsView: View {
+             return item as? Data
+         }
+ 
+-        var certificateData: Data? = nil
+-        var certificatePassword = ""
+-        if let developerP12 = readStoreKeychain("signingCertificateP12") {
+-            certificateData = developerP12
+-            certificatePassword = ""
+-        } else if let importedP12 = readStoreKeychain("importedCertificateP12") {
+-            certificateData = importedP12
+-            if let passwordData = readStoreKeychain("importedCertificatePassword"),
+-               let password = String(data: passwordData, encoding: .utf8) {
+-                certificatePassword = password
++        // StickContainer (9.4.2): try EVERY stored copy, in a
++        // fixed order, and use the first one that actually
++        // validates. Until 9.4.1 the first copy found won
++        // unconditionally: a stale, unreadable .p12 in the
++        // keychain (left by an older build) shadowed the good
++        // copy in the file mirror / shared account record, and
++        // the import failed with "password mismatch" no matter
++        // how many times the store re-prepared the certificate.
++        // Developer-certificate copies all use the one canonical
++        // password (CertMirror.developerP12Password), the same
++        // constant the store writes with.
++        let mirror = LCPath.docPath
++            .appendingPathComponent("Store/Library/CertMirror")
++        let mirrorDeveloperP12 = try? Data(contentsOf: mirror.appendingPathComponent("signingCertificate.p12"))
++        let mirrorImportedP12 = try? Data(contentsOf: mirror.appendingPathComponent("importedCertificate.p12"))
++        let mirrorImportedPassword = try? String(contentsOf: mirror.appendingPathComponent("importedCertificatePassword.txt"), encoding: .utf8)
++        let keychainImportedPassword = readStoreKeychain("importedCertificatePassword")
++            .flatMap { String(data: $0, encoding: .utf8) }
++
++        var candidates: [(label: String, data: Data, password: String)] = []
++        if let mirrorDeveloperP12 {
++            candidates.append(("StickStoreの証明書ミラー", mirrorDeveloperP12, CertMirror.developerP12Password))
++        }
++        let sharedState = SharedAccountStorage.load()
++        if let activeID = sharedState.activeAppleID,
++           let record = sharedState.accounts.first(where: { $0.id == activeID.lowercased() }),
++           let recordP12 = record.certificateP12 {
++            candidates.append(("共有アカウントの証明書", recordP12, CertMirror.developerP12Password))
++        }
++        if let keychainDeveloperP12 = readStoreKeychain("signingCertificateP12") {
++            candidates.append(("キーチェーンの証明書", keychainDeveloperP12, CertMirror.developerP12Password))
++        }
++        if let mirrorImportedP12 {
++            if let mirrorImportedPassword {
++                candidates.append(("インポート済み証明書（ミラー）", mirrorImportedP12, mirrorImportedPassword))
++            }
++            if let keychainImportedPassword, keychainImportedPassword != mirrorImportedPassword {
++                candidates.append(("インポート済み証明書（ミラー）", mirrorImportedP12, keychainImportedPassword))
+             }
+         }
+-
+-        if certificateData == nil {
+-            let mirror = LCPath.docPath
+-                .appendingPathComponent("Store/Library/CertMirror")
+-            if let developerP12 = try? Data(contentsOf: mirror.appendingPathComponent("signingCertificate.p12")) {
+-                certificateData = developerP12
+-                certificatePassword = ""
+-            } else if let importedP12 = try? Data(contentsOf: mirror.appendingPathComponent("importedCertificate.p12")) {
+-                certificateData = importedP12
+-                if let password = try? String(contentsOf: mirror.appendingPathComponent("importedCertificatePassword.txt"), encoding: .utf8) {
+-                    certificatePassword = password
+-                }
++        if let keychainImportedP12 = readStoreKeychain("importedCertificateP12") {
++            if let keychainImportedPassword {
++                candidates.append(("インポート済み証明書（キーチェーン）", keychainImportedP12, keychainImportedPassword))
++            }
++            if let mirrorImportedPassword, mirrorImportedPassword != keychainImportedPassword {
++                candidates.append(("インポート済み証明書（キーチェーン）", keychainImportedP12, mirrorImportedPassword))
+             }
+         }
+ 
+-        guard let certificateData else {
++        guard !candidates.isEmpty else {
+             errorInfo = "acp.settings.importCertFromStore.notFound".loc
+             errorShow = true
+             return
+         }
+-        // StickContainer (9.4.1): validate with AltSign, not
+-        // LCUtils.getCertTeamId. The latter delegates to ZSigner
+-        // (Frameworks/ZSign.dylib) and returned nil on device
+-        // for the very .p12 StickStore had created and signed
+-        // with, so this import always failed as "invalid".
+-        do {
+-            _ = try CertificateP12Validator.validate(certificateData, password: certificatePassword)
+-        } catch {
+-            errorInfo = error.localizedDescription
+-            errorShow = true
++
++        // Validate with AltSign, not LCUtils.getCertTeamId
++        // (ZSigner returned nil for valid .p12 data on device).
++        var failures: [String] = []
++        for candidate in candidates {
++            do {
++                _ = try CertificateP12Validator.validate(candidate.data, password: candidate.password)
++            } catch {
++                failures.append("\(candidate.label): \(error.localizedDescription)")
++                continue
++            }
++            LCUtils.appGroupUserDefault.set(candidate.data, forKey: "LCCertificateData")
++            LCUtils.appGroupUserDefault.set(candidate.password, forKey: "LCCertificatePassword")
++            LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
++            certificateDataFound = true
++            UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
++            successInfo = "acp.settings.importCertFromStore.done".loc
++            successShow = true
+             return
+         }
+-        LCUtils.appGroupUserDefault.set(certificateData, forKey: "LCCertificateData")
+-        LCUtils.appGroupUserDefault.set(certificatePassword, forKey: "LCCertificatePassword")
+-        LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
+-        certificateDataFound = true
+-        UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
+-        successInfo = "acp.settings.importCertFromStore.done".loc
+-        successShow = true
++
++        // Every stored copy is unreadable. Drop the broken
++        // developer-certificate mirror so it stops shadowing
++        // future preparations, and tell the user the one action
++        // that recreates a verified certificate.
++        if mirrorDeveloperP12 != nil {
++            try? FileManager.default.removeItem(at: mirror.appendingPathComponent("signingCertificate.p12"))
++            try? FileManager.default.removeItem(at: mirror.appendingPathComponent("signingCertificateSerial.txt"))
++        }
++        errorInfo = "保存されている証明書をどれも読み取れませんでした。StickStoreでサインインし直すか、本体の「Apple IDでログインして証明書を用意」で作り直してから、もう一度お試しください。\n" + failures.joined(separator: "\n")
++        errorShow = true
+     }
+ 
+     func importCertificate() async {

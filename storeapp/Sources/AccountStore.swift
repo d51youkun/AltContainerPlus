@@ -14,14 +14,49 @@
 
 import Foundation
 
+
+/// Resume-once guard for CheckedContinuation. AltSign's
+/// completion handlers are Objective-C blocks; if one ever
+/// fires twice (duplicate class registration made this a real
+/// risk while AltSign was statically linked into both the
+/// host framework and the store guest), resuming a checked
+/// continuation a second time traps and kills the app with
+/// no error UI — exactly the "refresh just exits" report.
+/// Every AltAPI wrapper routes through this guard.
+private final class OnceResumer<T> {
+    private var continuation: CheckedContinuation<T, Error>?
+    private let lock = NSLock()
+
+    init(_ continuation: CheckedContinuation<T, Error>) {
+        self.continuation = continuation
+    }
+
+    func resume(returning value: T) {
+        lock.lock()
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume(returning: value)
+    }
+
+    func resume(throwing error: Error) {
+        lock.lock()
+        let continuation = self.continuation
+        self.continuation = nil
+        lock.unlock()
+        continuation?.resume(throwing: error)
+    }
+}
+
 enum AltAPI {
     static func authenticate(appleID: String, password: String, anisetteData: ALTAnisetteData, verificationHandler: @escaping (@escaping (String?) -> Void) -> Void) async throws -> (ALTAccount, ALTAppleAPISession) {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.authenticate(appleID: appleID, password: password, anisetteData: anisetteData, verificationHandler: verificationHandler) { account, session, error in
                 if let account, let session {
-                    continuation.resume(returning: (account, session))
+                    once.resume(returning: (account, session))
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "サインインに失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "サインインに失敗しました"]))
                 }
             }
         }
@@ -29,11 +64,12 @@ enum AltAPI {
 
     static func fetchTeams(account: ALTAccount, session: ALTAppleAPISession) async throws -> [ALTTeam] {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchTeams(for: account, session: session) { teams, error in
                 if let teams {
-                    continuation.resume(returning: teams)
+                    once.resume(returning: teams)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "チームの取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "チームの取得に失敗しました"]))
                 }
             }
         }
@@ -41,11 +77,12 @@ enum AltAPI {
 
     static func fetchDevices(team: ALTTeam, session: ALTAppleAPISession) async throws -> [ALTDevice] {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchDevices(for: team, session: session) { devices, error in
                 if let devices {
-                    continuation.resume(returning: devices)
+                    once.resume(returning: devices)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイス一覧の取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイス一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -53,11 +90,12 @@ enum AltAPI {
 
     static func registerDevice(name: String, identifier: String, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTDevice {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.registerDevice(name: name, identifier: identifier, team: team, session: session) { device, error in
                 if let device {
-                    continuation.resume(returning: device)
+                    once.resume(returning: device)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイスの登録に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "デバイスの登録に失敗しました"]))
                 }
             }
         }
@@ -65,11 +103,12 @@ enum AltAPI {
 
     static func fetchCertificates(team: ALTTeam, session: ALTAppleAPISession) async throws -> [ALTCertificate] {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchCertificates(for: team, session: session) { certificates, error in
                 if let certificates {
-                    continuation.resume(returning: certificates)
+                    once.resume(returning: certificates)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書一覧の取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -77,11 +116,12 @@ enum AltAPI {
 
     static func addCertificate(machineName: String, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTCertificate {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.addCertificate(machineName: machineName, to: team, session: session) { certificate, error in
                 if let certificate {
-                    continuation.resume(returning: certificate)
+                    once.resume(returning: certificate)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書の作成に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "証明書の作成に失敗しました"]))
                 }
             }
         }
@@ -89,11 +129,12 @@ enum AltAPI {
 
     static func revokeCertificate(_ certificate: ALTCertificate, team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.revoke(certificate, for: team, session: session) { _, error in
                 if let error {
-                    continuation.resume(throwing: error)
+                    once.resume(throwing: error)
                 } else {
-                    continuation.resume(returning: ())
+                    once.resume(returning: ())
                 }
             }
         }
@@ -101,11 +142,12 @@ enum AltAPI {
 
     static func fetchAppIDs(team: ALTTeam, session: ALTAppleAPISession) async throws -> [ALTAppID] {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchAppIDs(for: team, session: session) { appIDs, error in
                 if let appIDs {
-                    continuation.resume(returning: appIDs)
+                    once.resume(returning: appIDs)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App ID一覧の取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App ID一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -113,11 +155,12 @@ enum AltAPI {
 
     static func addAppID(name: String, bundleIdentifier: String, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTAppID {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.addAppID(withName: name, bundleIdentifier: bundleIdentifier, team: team, session: session) { appID, error in
                 if let appID {
-                    continuation.resume(returning: appID)
+                    once.resume(returning: appID)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの作成に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの作成に失敗しました"]))
                 }
             }
         }
@@ -125,11 +168,12 @@ enum AltAPI {
 
     static func updateAppID(_ appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTAppID {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.update(appID, team: team, session: session) { updated, error in
                 if let updated {
-                    continuation.resume(returning: updated)
+                    once.resume(returning: updated)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの更新に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの更新に失敗しました"]))
                 }
             }
         }
@@ -137,11 +181,12 @@ enum AltAPI {
 
     static func deleteAppID(_ appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.delete(appID, for: team, session: session) { success, error in
                 if success {
-                    continuation.resume(returning: ())
+                    once.resume(returning: ())
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの削除に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの削除に失敗しました"]))
                 }
             }
         }
@@ -149,11 +194,12 @@ enum AltAPI {
 
     static func fetchProvisioningProfile(for appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTProvisioningProfile {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, team: team, session: session) { profile, error in
                 if let profile {
-                    continuation.resume(returning: profile)
+                    once.resume(returning: profile)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "プロビジョニングプロファイルの取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "プロビジョニングプロファイルの取得に失敗しました"]))
                 }
             }
         }
@@ -161,11 +207,12 @@ enum AltAPI {
 
     static func fetchAppGroups(team: ALTTeam, session: ALTAppleAPISession) async throws -> [ALTAppGroup] {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.fetchAppGroups(for: team, session: session) { groups, error in
                 if let groups {
-                    continuation.resume(returning: groups)
+                    once.resume(returning: groups)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループ一覧の取得に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループ一覧の取得に失敗しました"]))
                 }
             }
         }
@@ -173,11 +220,12 @@ enum AltAPI {
 
     static func addAppGroup(name: String, groupIdentifier: String, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTAppGroup {
         try await withCheckedThrowingContinuation { continuation in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.addAppGroup(withName: name, groupIdentifier: groupIdentifier, team: team, session: session) { group, error in
                 if let group {
-                    continuation.resume(returning: group)
+                    once.resume(returning: group)
                 } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループの作成に失敗しました"]))
+                    once.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "Appグループの作成に失敗しました"]))
                 }
             }
         }
@@ -185,11 +233,12 @@ enum AltAPI {
 
     static func assignAppID(_ appID: ALTAppID, toGroups groups: [ALTAppGroup], team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            let once = OnceResumer(continuation)
             ALTAppleAPI.shared.assign(appID, to: groups, team: team, session: session) { _, error in
                 if let error {
-                    continuation.resume(throwing: error)
+                    once.resume(throwing: error)
                 } else {
-                    continuation.resume(returning: ())
+                    once.resume(returning: ())
                 }
             }
         }
@@ -363,12 +412,27 @@ final class AccountStore: ObservableObject {
     }
 
     private func activateCertificate(from record: SavedAccountRecord?) {
-        if let p12 = record?.certificateP12, let serial = record?.certificateSerial {
+        // Only activate a .p12 that parses with the canonical
+        // password and matches its serial. A broken copy saved
+        // by an older build is dropped (and cleared from the
+        // record) so the next preparation recreates it instead
+        // of resurrecting the same unreadable data on every
+        // account switch.
+        if let p12 = record?.certificateP12, let serial = record?.certificateSerial,
+           ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == serial {
             Keychain.set(p12, forKey: Keys.certificateP12)
             Keychain.setString(serial, forKey: Keys.certificateSerial)
             CertMirror.syncDeveloper(p12: p12, serial: serial)
             hasDeveloperCertificate = true
         } else {
+            if record?.certificateP12 != nil, let recordID = record?.id,
+               let index = savedAccounts.firstIndex(where: { $0.id == recordID }) {
+                savedAccounts[index].certificateP12 = nil
+                savedAccounts[index].certificateSerial = nil
+                SharedAccountStorage.update {
+                    $0.accounts = savedAccounts
+                }
+            }
             Keychain.remove(forKey: Keys.certificateP12)
             Keychain.remove(forKey: Keys.certificateSerial)
             CertMirror.clearDeveloper()
@@ -396,8 +460,20 @@ final class AccountStore: ObservableObject {
             record.teamIdentifier = team.identifier
             record.teamName = team.name
         }
-        record.certificateP12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12()
-        record.certificateSerial = Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial()
+        // Persist only a .p12 that parses with the canonical
+        // password; a broken copy must not be carried into the
+        // shared record, where it would shadow every later
+        // preparation attempt on both sides.
+        let candidateP12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12()
+        let candidateSerial = Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial()
+        if let candidateP12, let candidateSerial,
+           ALTCertificate(p12Data: candidateP12, password: CertMirror.developerP12Password)?.serialNumber == candidateSerial {
+            record.certificateP12 = candidateP12
+            record.certificateSerial = candidateSerial
+        } else {
+            record.certificateP12 = nil
+            record.certificateSerial = nil
+        }
         record.lastUsedAt = Date()
         savedAccounts.removeAll { $0.id == record.id }
         savedAccounts.append(record)
@@ -595,9 +671,19 @@ final class AccountStore: ObservableObject {
     /// .p12 is already stored (keychain or file mirror). Failures
     /// are recorded in certificateError and shown in Settings.
     func ensureSigningCertificate() async {
-        if Keychain.data(forKey: Keys.certificateP12) != nil || CertMirror.developerP12() != nil {
-            hasDeveloperCertificate = true
-            return
+        if let stored = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12() {
+            // Presence is not enough: a .p12 left behind by an
+            // older build may not parse with the canonical
+            // password at all (the host import then fails with
+            // "password mismatch" forever). Validate through
+            // the exact read path the host uses; a broken copy
+            // is discarded here so the creation below replaces
+            // it with a fresh, verified one.
+            if ALTCertificate(p12Data: stored, password: CertMirror.developerP12Password) != nil {
+                hasDeveloperCertificate = true
+                return
+            }
+            clearStoredDeveloperCertificate()
         }
         guard appleID != nil else { return }
         do {
@@ -616,12 +702,45 @@ final class AccountStore: ObservableObject {
     /// going through StickStore first.
     func prepareDeveloperCertificate() async throws -> Data {
         let (_, session, team) = try await ensureSession()
-        _ = try await developerCertificate(session: session, team: team)
-        guard let p12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12() else {
+        let certificate = try await developerCertificate(session: session, team: team)
+        // Re-export from the validated certificate object and
+        // verify the bytes parse back with the canonical
+        // password, instead of re-reading whatever happens to
+        // sit in the keychain / mirror. The data handed to the
+        // host is therefore exactly the data this side just
+        // proved readable through the host's own read path;
+        // the stores are then synced to those same bytes.
+        guard let p12 = certificate.p12Data(),
+              ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == certificate.serialNumber else {
             throw NSError(domain: "StickContainer", code: -32, userInfo: [NSLocalizedDescriptionKey: "証明書データを取得できませんでした。"])
         }
+        Keychain.set(p12, forKey: Keys.certificateP12)
+        Keychain.setString(certificate.serialNumber, forKey: Keys.certificateSerial)
+        CertMirror.syncDeveloper(p12: p12, serial: certificate.serialNumber)
         persistActiveAccount()
         return p12
+    }
+
+    /// Discards every stored copy of the developer certificate
+    /// (keychain, file mirror and the saved-account record).
+    /// Used when a stored .p12 does not parse with the
+    /// canonical password: keeping it only makes every later
+    /// import fail the same way, so the next preparation
+    /// creates and stores a fresh, verified one instead.
+    private func clearStoredDeveloperCertificate() {
+        Keychain.remove(forKey: Keys.certificateP12)
+        Keychain.remove(forKey: Keys.certificateSerial)
+        CertMirror.clearDeveloper()
+        hasDeveloperCertificate = false
+        if let activeID = account?.appleID.lowercased(),
+           let index = savedAccounts.firstIndex(where: { $0.id == activeID }) {
+            savedAccounts[index].certificateP12 = nil
+            savedAccounts[index].certificateSerial = nil
+            SharedAccountStorage.update {
+                $0.accounts = savedAccounts
+            }
+            refreshSummaries()
+        }
     }
 
     /// Signs out of the active account. The saved account
@@ -773,11 +892,25 @@ final class AccountStore: ObservableObject {
             Keychain.set(mirroredP12, forKey: Keys.certificateP12)
             Keychain.setString(mirroredSerial, forKey: Keys.certificateSerial)
         }
+        // A stored .p12 that does not parse with the canonical
+        // password (or whose serial does not match the stored
+        // serial) is broken beyond use: discard every copy now
+        // so the creation path below replaces it, instead of
+        // leaving it in place for the host import to trip over
+        // again and again.
+        if let p12 = storedP12 {
+            let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)
+            if parsed == nil || (storedSerial != nil && parsed?.serialNumber != storedSerial) {
+                clearStoredDeveloperCertificate()
+                storedP12 = nil
+                storedSerial = nil
+            }
+        }
         let registered = try await AltAPI.fetchCertificates(team: team, session: session)
         if let p12 = storedP12,
            let serial = storedSerial,
            registered.contains(where: { $0.serialNumber == serial }),
-           let certificate = ALTCertificate(p12Data: p12, password: "") {
+           let certificate = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
             markCertificateReady()
             return certificate
         }
@@ -839,6 +972,15 @@ final class AccountStore: ObservableObject {
         guard let p12 = certificate.p12Data() else {
             throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "証明書の.p12データを取得できませんでした"])
         }
+        // Self-test at save time, through the host's exact read
+        // path (ALTCertificate parse with the canonical
+        // password): if the exported bytes do not read back as
+        // the same certificate, fail here with a specific
+        // error instead of storing a .p12 the host will reject
+        // later as a password mismatch.
+        guard ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == certificate.serialNumber else {
+            throw NSError(domain: "StickContainer", code: -35, userInfo: [NSLocalizedDescriptionKey: "作成した証明書（.p12、\(p12.count)バイト）を読み戻して検証できませんでした。もう一度お試しください。"])
+        }
         // Persist to the keychain AND the file mirror; fail loudly
         // if neither accepted the data. (Until 9.1.0 the save
         // result was ignored, so a failed save surfaced much later
@@ -846,7 +988,13 @@ final class AccountStore: ObservableObject {
         let keychainStatus = Keychain.set(p12, forKey: Keys.certificateP12)
         Keychain.setString(certificate.serialNumber, forKey: Keys.certificateSerial)
         CertMirror.syncDeveloper(p12: p12, serial: certificate.serialNumber)
-        guard keychainStatus == 0 || CertMirror.developerP12() == p12 else {
+        // The mirror is what the host import reads, so prove
+        // the mirrored bytes themselves parse back — not just
+        // that a file exists.
+        let mirrorVerified = CertMirror.developerP12().flatMap {
+            ALTCertificate(p12Data: $0, password: CertMirror.developerP12Password)
+        }?.serialNumber == certificate.serialNumber
+        guard keychainStatus == 0 || mirrorVerified else {
             throw NSError(domain: "StickContainer", code: -31, userInfo: [NSLocalizedDescriptionKey: "証明書の保存に失敗しました（キーチェーン status \(keychainStatus)）"])
         }
         markCertificateReady()

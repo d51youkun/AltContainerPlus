@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.4.1 (rebuild) packaging.
+# StickContainer 9.4.2 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.4.1
+#   - host rebranded to "StickContainer", version 9.4.2
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.1" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.4.1" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.2" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.4.2" "$INFO_PLIST"
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,
@@ -66,6 +66,17 @@ if [ -f "$PACKAGING_DIR/apple.pem" ]; then
   if [ -d Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework ]; then
     cp "$PACKAGING_DIR/apple.pem" Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/apple.pem
   fi
+fi
+
+# AltSign: ONE dynamic copy in the host app's Frameworks.
+# The host framework and StoreApp both link it via
+# @executable_path/Frameworks. Until 9.4.1 AltSign (and its
+# OpenSSL/ldid) was statically linked into both, duplicating
+# every ObjC class in the process.
+if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
+  rm -rf Payload/LiveContainer.app/Frameworks/AltSign.framework
+  cp -r "$PACKAGING_DIR/AltSign.framework" Payload/LiveContainer.app/Frameworks/AltSign.framework
+  ldid -S"" Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
 fi
 
 # Integrated store app -> StoreApp.framework
