@@ -98,8 +98,12 @@ struct HostAccountSettingsView: View {
                     Text(certificateInstalled ? "設定済み" : "未設定")
                         .foregroundStyle(certificateInstalled ? .green : .orange)
                 }
-                if accountStore.certificateBlockedByInstallCertificate {
-                    Text("インストールに使われた証明書が登録済みのため、自動では新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直すか、下の「既存を失効して新しい証明書を作成」で失効を承知のうえ作り直してください（その場合も本体の入れ直しが必要です）。")
+                if jitLessCertificateMatchesInstallProfile == false {
+                    Text("本体のプロファイル証明書とJITなしモード用証明書が一致していません。この状態ではJITなし診断やStickStore起動が失敗することがあります。証明書を再作成せず、現在の証明書で本体をリフレッシュ／再インストールしてください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.red)
+                } else if accountStore.certificateBlockedByInstallCertificate {
+                    Text("インストールに使われた証明書が登録済みのため、通常の証明書再作成では失効できません。StickStoreの設定にある「移行する」から、証明書を作り直して本体を入れ直すまで一括で行ってください。")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.orange)
                 } else if let certificateError = accountStore.certificateError {
@@ -136,7 +140,7 @@ struct HostAccountSettingsView: View {
                         }
                     }
                 }
-                .disabled(isWorking)
+                .disabled(isWorking || jitLessCertificateMatchesInstallProfile == false)
                 Button("サインアウト", role: .destructive) {
                     accountStore.signOut()
                 }
@@ -145,6 +149,7 @@ struct HostAccountSettingsView: View {
                 Text("サインインしていません。下からサインインすると、JITなしモード用証明書をこの画面で用意できます。")
                     .foregroundStyle(.secondary)
             }
+            certificateDiagnosticRows
             if let message {
                 Text(message)
                     .font(.subheadline.weight(.semibold))
@@ -271,6 +276,74 @@ struct HostAccountSettingsView: View {
         }
     }
 
+    /// Serial of the certificate currently installed as the
+    /// host's JIT-less certificate, parsed from the same
+    /// app-group defaults the signer reads.
+    private var jitLessCertificateSerial: String? {
+        guard let data = LCUtils.appGroupUserDefault.data(forKey: "LCCertificateData") else {
+            return nil
+        }
+        let password = LCUtils.appGroupUserDefault.string(forKey: "LCCertificatePassword") ?? ""
+        return ALTCertificate(p12Data: data, password: password)?.serialNumber
+    }
+
+    /// Whether the JIT-less certificate is the same
+    /// certificate the embedded provisioning profile was
+    /// issued for. `nil` when either side is unknown.
+    private var jitLessCertificateMatchesInstallProfile: Bool? {
+        guard let serial = jitLessCertificateSerial,
+              let identity = accountStore.installIdentity,
+              !identity.certificateSerials.isEmpty else {
+            return nil
+        }
+        let normalized = InstallIdentity.normalizedSerial(serial)
+        return identity.certificateSerials.contains {
+            InstallIdentity.normalizedSerial($0) == normalized
+        }
+    }
+
+    @ViewBuilder
+    private var certificateDiagnosticRows: some View {
+        if let identity = accountStore.installIdentity {
+            HStack(alignment: .firstTextBaseline) {
+                Text("本体プロファイル証明書")
+                Spacer()
+                Text(identity.certificateSerials.isEmpty ? "不明" : identity.certificateSerials.joined(separator: ", "))
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .textSelection(.enabled)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text("JITなし証明書")
+                Spacer()
+                Text(jitLessCertificateSerial ?? "未設定")
+                    .font(.system(.footnote, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .textSelection(.enabled)
+            }
+            HStack {
+                Text("証明書の一致")
+                Spacer()
+                Text(jitLessCertificateMatchesInstallProfile == true ? "一致" : (jitLessCertificateMatchesInstallProfile == false ? "不一致" : "確認できません"))
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(jitLessCertificateMatchesInstallProfile == true ? .green : (jitLessCertificateMatchesInstallProfile == false ? .red : .orange))
+            }
+            HStack {
+                Text("get-task-allow")
+                Spacer()
+                Text(identity.getTaskAllow == true ? "true" : (identity.getTaskAllow == false ? "false" : "不明"))
+                    .foregroundStyle(identity.getTaskAllow == true ? .green : .orange)
+            }
+            if identity.getTaskAllow == false {
+                Text("プロファイルのget-task-allowがfalseです。JITなしモードには開発用プロファイルでインストールされた本体が必要です。外部インストーラで入れ直してください。")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
     private func teamDescription(_ summary: SavedAccountSummary) -> String {
         var parts: [String] = []
         if let teamName = summary.teamName {
@@ -325,10 +398,10 @@ struct HostAccountSettingsView: View {
             do {
                 try await prepareAndInstallCertificateAsync()
             } catch CertificatePreparationError.installCertificateOnly {
-                // Only the install certificate is registered:
-                // offer the explicit revocation confirmation
-                // (with its impact warning) instead of leaving
-                // the user at a dead-end error.
+                // Only the install certificate is registered.
+                // The normal route must not revoke it (9.5.1);
+                // present the migration guidance instead of a
+                // destructive confirmation.
                 await presentRevocationConfirmation()
             } catch {
                 errorMessage = error.localizedDescription
@@ -338,21 +411,18 @@ struct HostAccountSettingsView: View {
     }
 
     /// Fetches what creating a new certificate would have to
-    /// revoke and presents the confirmation alert. Falls back
-    /// to a generic strongest-warning requirement when the
-    /// portal list does not reflect the registered
-    /// certificate (the 9.4.5 dead end: the pre-check saw an
-    /// empty list, creation then refused with "revoke first",
-    /// and no revocation UI ever appeared).
+    /// revoke and presents the confirmation alert only when
+    /// the install certificate is not among them. When the
+    /// portal list lags or the install certificate is
+    /// included, show migration guidance instead of offering
+    /// a destructive route that would strand the host
+    /// profile on a revoked certificate (9.5.1).
     private func presentRevocationConfirmation() async {
         let latest = try? await accountStore.newCertificateRevocationRequirement()
-        if let latest, latest.certificateCount > 0 {
+        if let latest, latest.certificateCount > 0, !latest.includesInstallCertificate {
             newCertificateRequirement = latest
         } else {
-            newCertificateRequirement = AccountStore.NewCertificateRevocationRequirement(
-                certificateCount: 1,
-                includesInstallCertificate: true
-            )
+            errorMessage = CertificatePreparationError.installCertificateRevocationBlocked.errorDescription
         }
     }
 
@@ -365,17 +435,11 @@ struct HostAccountSettingsView: View {
     /// Impact text for the 「新しい証明書を作成」
     /// confirmation. Revoking is never done silently: the
     /// dialog states how many certificates would be revoked
-    /// and what stops working, with a stronger warning when
-    /// the certificate this app itself was installed with is
-    /// among them.
+    /// and what stops working. The install certificate is
+    /// never part of this route (9.5.1).
     private var newCertificateConfirmationMessage: String {
         guard let requirement = newCertificateRequirement else { return "" }
-        var text = "登録済みの開発者証明書 \(requirement.certificateCount) 件を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。"
-        if requirement.includesInstallCertificate {
-            text += "\n\nこの本体自体のインストールに使われた証明書も含まれます。失効すると、StickContainer自体も次回起動できなくなるため、新しい証明書で本体を入れ直す必要があります（StickStoreの設定にある「移行する」なら入れ直しまで一括で行えます）。"
-        }
-        text += "\n\n作成した証明書はJITなしモード用として本体に設定され、StickStore側にも反映されます。"
-        return text
+        return "登録済みの開発者証明書 \(requirement.certificateCount) 件を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。本体のインストール証明書はこの操作では失効しません。\n\n作成した証明書はJITなしモード用として本体に設定され、StickStore側にも反映されます。"
     }
 
     /// 「新しい証明書を作成」: check what would have to be
@@ -383,13 +447,19 @@ struct HostAccountSettingsView: View {
     /// away; otherwise show the confirmation dialog and only
     /// revoke after the user accepts the impact.
     private func confirmCreateNewCertificate() {
+        guard jitLessCertificateMatchesInstallProfile != false else {
+            errorMessage = "本体のプロファイル証明書とJITなしモード用証明書が一致していないため、証明書を再作成できません。現在の証明書で本体をリフレッシュ／再インストールしてください。"
+            return
+        }
         isWorking = true
         message = nil
         errorMessage = nil
         Task {
             do {
                 let requirement = try await accountStore.newCertificateRevocationRequirement()
-                if requirement.certificateCount == 0 {
+                if requirement.includesInstallCertificate {
+                    errorMessage = CertificatePreparationError.installCertificateRevocationBlocked.errorDescription
+                } else if requirement.certificateCount == 0 {
                     do {
                         try await createNewCertificateAsync(revokingExisting: false)
                     } catch CertificatePreparationError.existingCertificatesRequireRevocation {
