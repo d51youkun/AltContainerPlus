@@ -185,9 +185,19 @@ cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$REPO_ROOT/packaging/apple.pe
 cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$UPSTREAM_DIR/LiveContainerSwiftUI/apple.pem"
 # 9.4.2: AltSign は動的フレームワークを本体アプリに1本だけ同梱する
 # （ホストとストアの静的リンク重複＝クラス/OpenSSL二重登録を解消）。
+# 9.4.3: 動的 AltSign が依存する自前の openssl.framework（小文字、
+# OpenSSL 1.0.2系）も必ず同梱する。9.4.2 はこれを欠き、上流の
+# OpenSSL.framework 3.6系に解決されてシンボル不足で起動即クラッシュした。
 rm -rf "$REPO_ROOT/packaging/AltSign.framework"
 cp -r "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework" "$REPO_ROOT/packaging/AltSign.framework"
 cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$REPO_ROOT/packaging/AltSign.framework/apple.pem"
+if [ ! -d "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/openssl.framework" ]; then
+    echo "エラー: AltSign のビルド成果物に openssl.framework がありません" >&2
+    exit 1
+fi
+rm -rf "$REPO_ROOT/packaging/openssl.framework"
+cp -r "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/openssl.framework" "$REPO_ROOT/packaging/openssl.framework"
+file "$REPO_ROOT/packaging/openssl.framework/openssl"
 
 # ----------------------------------------------------------------
 step "内蔵ストア（StickStore）のビルド"
@@ -224,6 +234,9 @@ run_logged "$LOG_DIR/archive-build.log" xcodebuild archive \
 step "未署名 IPA のパッケージング"
 # ----------------------------------------------------------------
 bash "$REPO_ROOT/packaging/build_package.sh" "$WORK_DIR/archive.xcarchive" "$REPO_ROOT/packaging" "$STORE_APP_PATH" "$OUT_DIR"
+# 9.4.3: 動的リンクの整合チェック（9.4.2 の起動即クラッシュ再発防止）
+python3 "$REPO_ROOT/scripts/verify_ipa_links.py" "$OUT_DIR/StickContainer.ipa"
+python3 "$REPO_ROOT/scripts/verify_ipa_links.py" "$OUT_DIR/StickContainer-Lite.ipa"
 
 # ----------------------------------------------------------------
 step "リフレッシュ用ショートカットの署名（任意）"

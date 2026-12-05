@@ -1,0 +1,19 @@
+StickContainer 9.4.3（緊急修正）
+
+9.4.2 が開いた瞬間にクラッシュする問題を修正しました。
+
+原因: 9.4.2 で AltSign を動的フレームワーク1本化した際、AltSign 自身が依存する OpenSSL（openssl.framework、小文字・1.0.2系）を同梱し忘れていました。そのため起動時に上流同梱の OpenSSL.framework（3.6系）へ解決され、AltSign が必要とするシンボル（_sk_new など）が無く、dyld が本体を即座に終了させていました。
+
+修正:
+- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。
+- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。
+- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。
+
+確認してほしいこと:
+1. StickContainer 本体が起動するか
+2. StickStore が起動し、サインインできるか
+3. 本体リフレッシュが落ちずに完走するか
+4. 証明書インポート／本体での証明書用意が「設定済み」になるか
+
+ターミナル（a-Shell）からインストール:
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh

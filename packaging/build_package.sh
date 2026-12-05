@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.4.2 (rebuild) packaging.
+# StickContainer 9.4.3 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.4.2
+#   - host rebranded to "StickContainer", version 9.4.3
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.2" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.4.2" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.3" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.4.3" "$INFO_PLIST"
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,
@@ -73,10 +73,22 @@ fi
 # @executable_path/Frameworks. Until 9.4.1 AltSign (and its
 # OpenSSL/ldid) was statically linked into both, duplicating
 # every ObjC class in the process.
+# 9.4.3: dynamic AltSign also needs ITS OWN OpenSSL 1.0.2-era
+# openssl.framework (lowercase) beside it. 9.4.2 omitted it and
+# dyld resolved @rpath/openssl.framework/openssl to upstream's
+# OpenSSL.framework 3.6.x (case-insensitive match), which lacks
+# symbols AltSign imports, crashing the host instantly at launch.
 if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
+  if [ ! -d "$PACKAGING_DIR/openssl.framework" ]; then
+    echo "ERROR: packaging/openssl.framework is missing; AltSign would crash at launch" >&2
+    exit 1
+  fi
   rm -rf Payload/LiveContainer.app/Frameworks/AltSign.framework
   cp -r "$PACKAGING_DIR/AltSign.framework" Payload/LiveContainer.app/Frameworks/AltSign.framework
   ldid -S"" Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
+  rm -rf Payload/LiveContainer.app/Frameworks/openssl.framework
+  cp -r "$PACKAGING_DIR/openssl.framework" Payload/LiveContainer.app/Frameworks/openssl.framework
+  ldid -S"" Payload/LiveContainer.app/Frameworks/openssl.framework/openssl
 fi
 
 # Integrated store app -> StoreApp.framework

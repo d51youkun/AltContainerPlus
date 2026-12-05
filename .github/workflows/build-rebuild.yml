@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.4.2"
+  ACP_VERSION: "9.4.3"
 
 jobs:
   build:
-    name: Build StickContainer 9.4.2 (rebuild)
+    name: Build StickContainer 9.4.3 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -109,6 +109,19 @@ jobs:
           cp -r acp/storeapp/Vendor/AltSignBuild/AltSign.framework acp/packaging/AltSign.framework
           cp /tmp/altsign/AltSign/Resources/apple.pem acp/packaging/AltSign.framework/apple.pem
           file acp/packaging/AltSign.framework/AltSign | grep -q "dynamically linked" || { echo "AltSign is not dynamic; refusing to ship duplicate static copies"; exit 1; }
+          # 9.4.3: dynamic AltSign links ITS OWN OpenSSL 1.0.2-era
+          # @rpath/openssl.framework/openssl (built by the AltSign
+          # scheme into the same products directory). 9.4.2 shipped
+          # without it: the only OpenSSL in the IPA was upstream's
+          # OpenSSL.framework 3.6.x, which matched case-insensitively
+          # but lacks _sk_new/_sk_push/_sk_pop_free/
+          # _OPENSSL_add_all_algorithms_noconf, so dyld killed the
+          # host instantly at launch. Embed AltSign's copy too.
+          ls /tmp/altsign-derived/Build/Products/Release-iphoneos/
+          test -d /tmp/altsign-derived/Build/Products/Release-iphoneos/openssl.framework || { echo "openssl.framework missing from AltSign build products"; exit 1; }
+          rm -rf acp/packaging/openssl.framework
+          cp -r /tmp/altsign-derived/Build/Products/Release-iphoneos/openssl.framework acp/packaging/openssl.framework
+          file acp/packaging/openssl.framework/openssl
       - name: Build integrated store app
         run: |
           brew install xcodegen >/dev/null 2>&1 || true
@@ -144,6 +157,16 @@ jobs:
       - name: Package IPAs
         run: |
           bash acp/packaging/build_package.sh "$PWD/upstream/archive.xcarchive" "$PWD/acp/packaging" "$STORE_APP_PATH" "$PWD/out"
+      - name: Verify IPA dynamic links
+        # 9.4.3: fail the build if any @rpath dependency of the
+        # host framework / store / AltSign does not resolve inside
+        # the IPA (case-sensitively), or if symbols imported from
+        # AltSign/openssl are not exported by the embedded copies.
+        # This is the check that would have caught the 9.4.2
+        # launch crash (missing openssl.framework).
+        run: |
+          python3 acp/scripts/verify_ipa_links.py out/StickContainer.ipa
+          python3 acp/scripts/verify_ipa_links.py out/StickContainer-Lite.ipa
       - name: Build refresh shortcut (sign if possible)
         # The automation shortcut (VPN on -> refresh all -> VPN
         # off) ships as a signed .shortcut on the nightly assets;
@@ -179,7 +202,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.4.2
+    name: Release rebuild-9.4.3
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -200,13 +223,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.4.2
+      - name: Publish prerelease rebuild-9.4.3
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.4.2
-          name: StickContainer 9.4.2 (rebuild preview)
+          tag_name: rebuild-9.4.3
+          name: StickContainer 9.4.3 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.4.2.txt
+          body_path: release_notes/9.4.3.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa
