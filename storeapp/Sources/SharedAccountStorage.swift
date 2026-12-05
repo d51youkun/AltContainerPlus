@@ -167,6 +167,7 @@ enum LaunchDiagnostics {
 
     private static let lock = NSLock()
     private static let interruptedKey = "interruptedLaunchStep"
+    private static var beginDate: Date?
 
     /// Starts a fresh launch log. If the previous launch left
     /// BEGIN without END, its last step is stashed for
@@ -179,6 +180,7 @@ enum LaunchDiagnostics {
         guard SharedAccountStorage.isStoreGuest else { return }
         lock.lock()
         defer { lock.unlock() }
+        beginDate = Date()
         if let contents = try? String(contentsOf: fileURL, encoding: .utf8) {
             let lines = contents.split(separator: "\n").map(String.init)
             if let beginIndex = lines.lastIndex(where: { $0.hasPrefix("BEGIN") }),
@@ -192,6 +194,19 @@ enum LaunchDiagnostics {
         let dir = fileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? "BEGIN launch\n".write(to: fileURL, atomically: true, encoding: .utf8)
+    }
+
+    /// How much longer launch work should wait so the first
+    /// screen can render before device FFI, inbox handling,
+    /// source fetching or certificate preparation starts
+    /// (9.5.1 safe launch). Zero outside the store guest or
+    /// once the minimum interval has elapsed.
+    static func initialDelayRemaining(minimum: TimeInterval = 1.2) -> TimeInterval {
+        guard SharedAccountStorage.isStoreGuest else { return 0 }
+        lock.lock()
+        defer { lock.unlock() }
+        guard let beginDate else { return 0 }
+        return max(0, minimum - Date().timeIntervalSince(beginDate))
     }
 
     static func step(_ step: String) {
