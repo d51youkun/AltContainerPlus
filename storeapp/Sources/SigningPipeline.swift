@@ -533,20 +533,73 @@ final class SigningPipeline {
 
     // MARK: Package + install
 
+    /// Whether installing this bundle replaces the running
+    /// StickContainer itself (exact on-device bundle ID
+    /// match). Installing the base ID while the host runs
+    /// under a team-suffixed ID is a separate copy and does
+    /// not terminate this process.
+    static func isSelfReinstall(bundleID: String) -> Bool {
+        guard let hostBundleID = InstallIdentity.current()?.hostBundleIdentifier else {
+            return false
+        }
+        return bundleID.caseInsensitiveCompare(hostBundleID) == .orderedSame
+    }
+
     /// Re-zips the (signed) Payload into an IPA and installs it on the
     /// device through AFC + installation_proxy.
-    func packageAndInstall(prepared: PreparedApp, progress: @escaping (String, Double) -> Void) async throws {
+    ///
+    /// Self-reinstall (9.5.7): when the target is
+    /// StickContainer itself, iOS terminates this process
+    /// while the bundle is replaced — on device the app
+    /// simply vanished mid-install and the next launch
+    /// reported it as a crash in 「インストール実行
+    /// （FFI）」. The transfer and the install are now
+    /// separate steps: after the transfer completes,
+    /// `confirmSelfReinstall` asks the user to approve
+    /// the final install (which closes the app), and the
+    /// expected termination is recorded before the
+    /// install FFI runs so the next launch treats it as
+    /// the normal ending it is.
+    func packageAndInstall(
+        prepared: PreparedApp,
+        progress: @escaping (String, Double) -> Void,
+        confirmSelfReinstall: (() async -> Bool)? = nil
+    ) async throws {
         progress("パッケージを作成しています…", 0)
         let fm = FileManager.default
         let outURL = fm.temporaryDirectory.appendingPathComponent("acp-signed-\(UUID().uuidString).ipa")
         try fm.zipItem(at: prepared.workDirectory, to: outURL, shouldKeepParent: false)
         defer { try? fm.removeItem(at: outURL) }
 
-        RefreshDiagnostics.step("デバイスへ転送してインストール")
-        progress("デバイスへ転送してインストールしています…", 0)
+        RefreshDiagnostics.step("デバイスへ転送")
+        progress("デバイスへ転送しています…", 0)
+        let remotePath = try await Task.detached(priority: .userInitiated) {
+            try DeviceLink.shared.stageIPA(at: outURL) { fraction in
+                progress("デバイスへ転送しています…", 0.5 * fraction)
+            }
+        }.value
+
+        if Self.isSelfReinstall(bundleID: prepared.bundleID) {
+            progress("転送が完了しました。インストールを開始すると、このアプリは自動的に終了します。", 0.5)
+            RefreshDiagnostics.step("自己再インストール確認待ち")
+            let approved: Bool
+            if let confirmSelfReinstall {
+                approved = await confirmSelfReinstall()
+            } else {
+                approved = true
+            }
+            guard approved else {
+                throw NSError(domain: "StickContainer", code: -60, userInfo: [NSLocalizedDescriptionKey: "転送は完了しましたが、インストールを開始せずにキャンセルしました。もう一度リフレッシュ／復旧を実行してください。"])
+            }
+            RefreshDiagnostics.markExpectedSelfTermination(bundleID: prepared.bundleID)
+            RefreshDiagnostics.step("自己再インストール開始（正常終了予定）")
+        }
+
+        RefreshDiagnostics.step("デバイスへインストール")
+        progress("デバイスへインストールしています…", 0.5)
         try await Task.detached(priority: .userInitiated) {
-            try DeviceLink.shared.installIPA(at: outURL) { fraction in
-                progress("デバイスへ転送してインストールしています…", fraction)
+            try DeviceLink.shared.installStagedIPA(remotePath: remotePath) { fraction in
+                progress("デバイスへインストールしています…", 0.5 + 0.5 * fraction)
             }
         }.value
         progress("完了", 1)

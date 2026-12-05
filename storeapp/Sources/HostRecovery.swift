@@ -52,6 +52,13 @@ public typealias HostRecoveryProgressCallback = @convention(c) (UnsafePointer<CC
 /// Called once, on the main thread.
 public typealias HostRecoveryCompletionCallback = @convention(c) (UnsafePointer<CChar>?) -> Void
 
+/// Self-reinstall confirmation callback (9.5.7): called
+/// on the main thread after the package transfer has
+/// completed, before the final install that terminates
+/// the app. The host shows the prompt and answers via
+/// StickStoreResolveSelfReinstallConfirmation.
+public typealias HostRecoveryConfirmationCallback = @convention(c) () -> Void
+
 @MainActor
 enum HostRecovery {
     private static var activeCoordinator: InstallCoordinator?
@@ -60,6 +67,7 @@ enum HostRecovery {
     static func reinstallHost(
         allowMigration: Bool,
         progress: HostRecoveryProgressCallback?,
+        confirmation: HostRecoveryConfirmationCallback?,
         completion: HostRecoveryCompletionCallback?
     ) {
         guard activeCoordinator == nil else {
@@ -88,6 +96,16 @@ enum HostRecovery {
                 }
             }
             .store(in: &cancellables)
+        // Self-reinstall confirmation (9.5.7): the host UI
+        // owns the prompt; forward the request and let it
+        // answer through the resolve entry point below.
+        coordinator.$selfReinstallConfirmationRequested
+            .sink { requested in
+                if requested {
+                    confirmation?()
+                }
+            }
+            .store(in: &cancellables)
 
         Task { @MainActor in
             defer {
@@ -107,6 +125,10 @@ enum HostRecovery {
 
     static func cancel() {
         activeCoordinator?.cancelCurrentOperation()
+    }
+
+    static func resolveSelfReinstallConfirmation(_ approved: Bool) {
+        activeCoordinator?.resolveSelfReinstallConfirmation(approved)
     }
 
     private static func run(
@@ -241,10 +263,11 @@ enum HostRecovery {
 @_cdecl("StickStoreReinstallHostWithCurrentCertificate")
 public func stickStoreReinstallHostWithCurrentCertificate(
     _ progress: HostRecoveryProgressCallback?,
+    _ confirmation: HostRecoveryConfirmationCallback?,
     _ completion: HostRecoveryCompletionCallback?
 ) {
     Task { @MainActor in
-        HostRecovery.reinstallHost(allowMigration: false, progress: progress, completion: completion)
+        HostRecovery.reinstallHost(allowMigration: false, progress: progress, confirmation: confirmation, completion: completion)
     }
 }
 
@@ -256,10 +279,21 @@ public func stickStoreReinstallHostWithCurrentCertificate(
 @_cdecl("StickStoreMigrateHostToOwnCertificate")
 public func stickStoreMigrateHostToOwnCertificate(
     _ progress: HostRecoveryProgressCallback?,
+    _ confirmation: HostRecoveryConfirmationCallback?,
     _ completion: HostRecoveryCompletionCallback?
 ) {
     Task { @MainActor in
-        HostRecovery.reinstallHost(allowMigration: true, progress: progress, completion: completion)
+        HostRecovery.reinstallHost(allowMigration: true, progress: progress, confirmation: confirmation, completion: completion)
+    }
+}
+
+/// Answers the self-reinstall confirmation prompt
+/// (9.5.7): nonzero approves the final install (which
+/// terminates the app), zero cancels before it starts.
+@_cdecl("StickStoreResolveSelfReinstallConfirmation")
+public func stickStoreResolveSelfReinstallConfirmation(_ approved: Int32) {
+    Task { @MainActor in
+        HostRecovery.resolveSelfReinstallConfirmation(approved != 0)
     }
 }
 

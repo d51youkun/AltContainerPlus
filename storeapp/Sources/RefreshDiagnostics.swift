@@ -46,6 +46,20 @@ enum RefreshDiagnostics {
         append("STEP \(step)\n")
     }
 
+    /// Records that the run is about to reinstall
+    /// StickContainer over itself (9.5.7). Written after
+    /// the package transfer completed and the user
+    /// confirmed the final install: iOS terminates the
+    /// running app while its bundle is replaced, so the
+    /// END marker can never be written and the next
+    /// launch must treat the ending as expected, not as
+    /// a crash in 「インストール実行（FFI）」.
+    static func markExpectedSelfTermination(bundleID: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        append("EXPECTED_SELF_TERMINATION \(bundleID)\n")
+    }
+
     /// Marks the run finished (success or handled error).
     /// The log is moved aside as the last completed
     /// run's log (9.5.6) for the diagnostics share
@@ -62,22 +76,11 @@ enum RefreshDiagnostics {
     }
 
     /// If the previous run terminated without finishing,
-    /// returns the last step it reached and clears the log so
-    /// the notice is shown once.
-    static func consumeInterruptedStep() -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8),
-              contents.hasPrefix("BEGIN") else {
-            return nil
-        }
-        try? FileManager.default.removeItem(at: RecoveryDiagnosticsLog.activeMarkerURL)
-        try? FileManager.default.removeItem(at: fileURL)
-        let lastStep = contents
-            .split(separator: "\n")
-            .last(where: { $0.hasPrefix("STEP ") })
-            .map { String($0.dropFirst("STEP ".count)) }
-        return lastStep ?? "開始直後"
+    /// returns how it ended (interrupted step, or the
+    /// expected self-reinstall termination) and moves the
+    /// log aside so the notice is shown once (9.5.7).
+    static func consumePreviousRunState() -> RecoveryDiagnosticsLog.PreviousRunState? {
+        RecoveryDiagnosticsLog.consumePreviousRunState()
     }
 
     private static func append(_ text: String) {

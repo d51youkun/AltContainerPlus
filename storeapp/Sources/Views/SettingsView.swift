@@ -94,7 +94,7 @@ struct SettingsView: View {
                                 showingMigrationConfirm = true
                             }
                             .font(.body.weight(.semibold))
-                            Text("移行すると、インストール証明書を失効してStickStore専用の証明書を作成し、本体をその証明書で入れ直します。同じ証明書で入れた他のアプリは起動できなくなります。実行中は本体を終了しないでください。ペアリングとVPN接続が必要です。")
+                            Text("移行すると、インストール証明書を失効してStickStore専用の証明書を作成し、本体をその証明書で入れ直します。同じ証明書で入れた他のアプリは起動できなくなります。転送が完了すると確認が表示され、インストールを開始するとアプリは自動的に終了します。ペアリングとVPN接続が必要です。")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else if let certificateError = accountStore.certificateError {
@@ -508,7 +508,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.6）")
+                        Text("1.0.0（StickStore 9.5.7）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -559,7 +559,7 @@ struct SettingsView: View {
                 }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、その証明書を失効して新しい証明書を作成し、本体を入れ直します。失効した証明書で署名された他のアプリは起動できなくなります。完了するまで本体を終了しないでください。")
+                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、その証明書を失効して新しい証明書を作成し、本体を入れ直します。失効した証明書で署名された他のアプリは起動できなくなります。転送が完了すると確認が表示され、インストールを開始するとアプリは自動的に終了します。終了後、もう一度開いてください。")
             }
         }
     }

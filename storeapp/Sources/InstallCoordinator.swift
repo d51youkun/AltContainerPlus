@@ -21,6 +21,14 @@ final class InstallCoordinator: ObservableObject {
     @Published var progress: Double = 0
     @Published var errorMessage: String?
     @Published var completionMessage: String?
+    /// True while the self-reinstall confirmation is
+    /// waiting for the user (9.5.7): the package transfer
+    /// has completed and the final install — which
+    /// terminates this app while its bundle is replaced —
+    /// has not started yet. The store overlay and the
+    /// host recovery UI both key their prompt off this.
+    @Published var selfReinstallConfirmationRequested = false
+    private var selfReinstallContinuation: CheckedContinuation<Bool, Never>?
 
     /// Set by the cancel button on the progress overlay. Waits
     /// and multi-step loops check it at their checkpoints and
@@ -32,6 +40,47 @@ final class InstallCoordinator: ObservableObject {
     func cancelCurrentOperation() {
         cancelRequested = true
         statusText = "キャンセルしています…"
+        resolveSelfReinstallConfirmation(false)
+    }
+
+    /// Asks the user to approve the final install step of
+    /// a self-reinstall (9.5.7). Called by the pipeline
+    /// after the package transfer has completed; the
+    /// install itself closes this app, so it must not
+    /// start unannounced. Resolved by the prompt's
+    /// buttons (or by cancellation).
+    func confirmSelfReinstall() async -> Bool {
+        statusText = "転送が完了しました。インストールを開始すると、このアプリは自動的に終了します。終了後、もう一度開いてください。"
+        progress = 0.5
+        selfReinstallConfirmationRequested = true
+        return await withCheckedContinuation { continuation in
+            selfReinstallContinuation = continuation
+        }
+    }
+
+    func resolveSelfReinstallConfirmation(_ approved: Bool) {
+        guard let continuation = selfReinstallContinuation else { return }
+        selfReinstallContinuation = nil
+        selfReinstallConfirmationRequested = false
+        continuation.resume(returning: approved)
+    }
+
+    /// Package + install with the self-reinstall
+    /// confirmation wired to this coordinator's prompt.
+    private func packageAndInstall(prepared: PreparedApp) async throws {
+        try await pipeline.packageAndInstall(
+            prepared: prepared,
+            progress: { [weak self] text, fraction in
+                Task { @MainActor in
+                    self?.statusText = text
+                    self?.progress = fraction
+                }
+            },
+            confirmSelfReinstall: { [weak self] in
+                guard let self else { return false }
+                return await self.confirmSelfReinstall()
+            }
+        )
     }
 
     var isCancelRequested: Bool { cancelRequested }
@@ -55,9 +104,20 @@ final class InstallCoordinator: ObservableObject {
         // the store UI is supposed to show (and the recovery
         // run writes its own breadcrumb log anyway).
         guard SharedAccountStorage.isStoreGuest else { return }
-        if let interruptedStep = RefreshDiagnostics.consumeInterruptedStep() {
+        switch RefreshDiagnostics.consumePreviousRunState() {
+        case .interrupted(let interruptedStep):
             errorMessage = "前回のインストール／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度お試しください。繰り返す場合は、この文言をそのまま報告してください。"
-        } else if let launchStep = LaunchDiagnostics.consumeInterruptedStep() {
+        case .expectedSelfTermination:
+            // The previous run reinstalled StickContainer
+            // over itself; iOS terminating the app during
+            // the bundle replacement is the normal ending,
+            // not a crash (9.5.7).
+            completionMessage = "前回はStickContainer自身の再インストール中に終了しました。これは上書きインストールに伴う正常な終了です。証明書の一致状態を確認してください。"
+        case nil:
+            break
+        }
+        if errorMessage == nil, completionMessage == nil,
+           let launchStep = LaunchDiagnostics.consumeInterruptedStep() {
             errorMessage = "前回の起動は「\(launchStep)」の途中でアプリが終了しました。繰り返す場合は、この文言をそのまま報告してください。"
         }
     }
@@ -152,12 +212,7 @@ final class InstallCoordinator: ObservableObject {
                         }
                     }
                 )
-                try await pipeline.packageAndInstall(prepared: preparedApp) { [weak self] text, fraction in
-                    Task { @MainActor in
-                        self?.statusText = text
-                        self?.progress = fraction
-                    }
-                }
+                try await packageAndInstall(prepared: preparedApp)
                 // Cache the original IPA + signing method for refresh.
                 // installedBundleID is what signing actually used,
                 // which can differ from the requested ID when that
@@ -202,12 +257,7 @@ final class InstallCoordinator: ObservableObject {
                 }
             }
         )
-        try await pipeline.packageAndInstall(prepared: prepared) { [weak self] text, fraction in
-            Task { @MainActor in
-                self?.statusText = text
-                self?.progress = fraction
-            }
-        }
+        try await packageAndInstall(prepared: prepared)
         if finalBundleID == record.bundleID {
             RefreshRegistry.touch(bundleID: record.bundleID)
         } else {
@@ -336,12 +386,7 @@ final class InstallCoordinator: ObservableObject {
                 }
             }
         )
-        try await pipeline.packageAndInstall(prepared: prepared) { [weak self] text, fraction in
-            Task { @MainActor in
-                self?.statusText = text
-                self?.progress = fraction
-            }
-        }
+        try await packageAndInstall(prepared: prepared)
         try RefreshRegistry.register(bundleID: finalBundleID, name: prepared.name, method: method, originalIPA: local)
         return (method, finalBundleID)
     }
@@ -478,7 +523,17 @@ final class InstallCoordinator: ObservableObject {
     /// may have only just been switched on. The connection probe
     /// itself also kicks the muxer, which speeds the tunnel up.
     func refreshAll(accountStore: AccountStore, importedStore: ImportedCertificateStore) async -> (succeeded: Int, failed: Int, total: Int) {
-        let records = RefreshRegistry.records()
+        // StickContainer itself goes last (9.5.7): its
+        // reinstall terminates this process, so anything
+        // queued after it would never run. The final
+        // self-install also asks for confirmation after
+        // the transfer (see confirmSelfReinstall).
+        let records = RefreshRegistry.records().sorted { lhs, rhs in
+            let lhsIsSelf = SigningPipeline.isSelfReinstall(bundleID: lhs.bundleID)
+            let rhsIsSelf = SigningPipeline.isSelfReinstall(bundleID: rhs.bundleID)
+            if lhsIsSelf != rhsIsSelf { return rhsIsSelf }
+            return false
+        }
         guard !records.isEmpty else { return (0, 0, 0) }
         isWorking = true
         cancelRequested = false

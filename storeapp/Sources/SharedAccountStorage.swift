@@ -526,17 +526,74 @@ enum RecoveryDiagnosticsLog {
         }
     }
 
-    /// The last step of a run that terminated without
-    /// finishing, or nil when the previous run completed
-    /// (its log is removed on completion) or never ran.
-    static func previousInterruptedStep() -> String? {
-        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8),
-              contents.hasPrefix("BEGIN") else {
+    /// How the previous install / refresh / recovery run
+    /// ended, as far as its breadcrumb log can tell
+    /// (9.5.7). Reinstalling StickContainer over itself
+    /// is special: iOS terminates the running app while
+    /// its bundle is being replaced, so the run can never
+    /// write its END marker even when everything worked.
+    /// That expected termination is recorded explicitly
+    /// (EXPECTED_SELF_TERMINATION, written after the
+    /// package transfer completed and the user confirmed
+    /// the final install) and must not be reported as a
+    /// crash on the next launch.
+    enum PreviousRunState {
+        case interrupted(step: String)
+        case expectedSelfTermination(bundleID: String)
+    }
+
+    private static func parsePreviousRunState(_ contents: String) -> PreviousRunState? {
+        guard contents.hasPrefix("BEGIN") else {
             return nil
         }
-        return contents
-            .split(separator: "\n")
+        let lines = contents.split(separator: "\n").map(String.init)
+        if let marker = lines.last(where: { $0.hasPrefix("EXPECTED_SELF_TERMINATION ") }) {
+            return .expectedSelfTermination(
+                bundleID: String(marker.dropFirst("EXPECTED_SELF_TERMINATION ".count))
+            )
+        }
+        let lastStep = lines
             .last(where: { $0.hasPrefix("STEP ") })
             .map { String($0.dropFirst("STEP ".count)) } ?? "開始直後"
+        return .interrupted(step: lastStep)
+    }
+
+    /// The previous run's ending state, or nil when the
+    /// previous run completed (its log was moved aside)
+    /// or never ran. Does not consume the log.
+    static func previousRunState() -> PreviousRunState? {
+        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            return nil
+        }
+        return parsePreviousRunState(contents)
+    }
+
+    /// Returns the previous run's ending state and moves
+    /// its log aside as the last run's log (kept for the
+    /// diagnostics share), so the notice is shown once —
+    /// by whichever side (host settings or StickStore)
+    /// the user opens first.
+    static func consumePreviousRunState() -> PreviousRunState? {
+        stepLock.lock()
+        defer { stepLock.unlock() }
+        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8),
+              let state = parsePreviousRunState(contents) else {
+            return nil
+        }
+        try? FileManager.default.removeItem(at: activeMarkerURL)
+        try? FileManager.default.removeItem(at: lastFileURL)
+        try? FileManager.default.moveItem(at: fileURL, to: lastFileURL)
+        return state
+    }
+
+    /// The last step of a run that terminated without
+    /// finishing, or nil when the previous run completed,
+    /// never ran, or ended in the expected self-reinstall
+    /// termination (9.5.7: that is not an interruption).
+    static func previousInterruptedStep() -> String? {
+        if case .interrupted(let step) = previousRunState() {
+            return step
+        }
+        return nil
     }
 }

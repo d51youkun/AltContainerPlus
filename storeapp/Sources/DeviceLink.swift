@@ -578,9 +578,16 @@ final class DeviceLink {
         var handler: ((Double) -> Void)?
     }
 
-    func installIPA(at fileURL: URL, progress: @escaping (Double) -> Void) throws {
+    /// Stages the package through AFC into /PublicStaging
+    /// and returns the remote path (9.5.7: split from the
+    /// install execution so the caller can pause between
+    /// transfer and install — reinstalling StickContainer
+    /// over itself terminates this process during the
+    /// install, and the user is asked to confirm that
+    /// final step after the transfer has completed).
+    /// Progress is 0...1 for the transfer alone.
+    func stageIPA(at fileURL: URL, progress: @escaping (Double) -> Void) throws -> String {
         try withHandles { adapter, handshake in
-            // 1. Stage the package through AFC into /PublicStaging.
             // Each FFI call gets its own breadcrumb (9.5.5):
             // on device the process exits inside the first
             // RSD service connection after tunnel creation,
@@ -618,15 +625,26 @@ final class DeviceLink {
                         )
                     }
                     offset += length
-                    progress(0.5 * Double(offset) / Double(max(data.count, 1)))
+                    progress(Double(offset) / Double(max(data.count, 1)))
                 }
             } catch {
                 afc_file_close(fileHandle)
                 throw error
             }
             afc_file_close(fileHandle)
+            RefreshDiagnostics.step("パッケージ転送完了")
+            return remotePath
+        }
+    }
 
-            // 2. Install the staged package.
+    /// Installs a package previously staged by stageIPA.
+    /// Progress is 0...1 for the install alone. When the
+    /// staged package is StickContainer itself, iOS
+    /// terminates this process while the bundle is
+    /// replaced — the caller records that expected
+    /// termination before calling this (9.5.7).
+    func installStagedIPA(remotePath: String, progress: @escaping (Double) -> Void) throws {
+        try withHandles { adapter, handshake in
             RefreshDiagnostics.step("installation_proxy接続（インストール）")
             var client: OpaquePointer?
             try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
@@ -634,7 +652,7 @@ final class DeviceLink {
             defer { installation_proxy_client_free(client) }
 
             let box = ProgressBox()
-            box.handler = { value in progress(0.5 + 0.5 * value) }
+            box.handler = progress
             let context = Unmanaged.passRetained(box).toOpaque()
             let callback: @convention(c) (UInt64, UnsafeMutableRawPointer?) -> Void = { percent, context in
                 guard let context else { return }
@@ -648,6 +666,15 @@ final class DeviceLink {
             Unmanaged<ProgressBox>.fromOpaque(context).release()
             try Self.check(ffiError, "インストールに失敗しました")
             progress(1.0)
+        }
+    }
+
+    func installIPA(at fileURL: URL, progress: @escaping (Double) -> Void) throws {
+        let remotePath = try stageIPA(at: fileURL) { fraction in
+            progress(0.5 * fraction)
+        }
+        try installStagedIPA(remotePath: remotePath) { fraction in
+            progress(0.5 + 0.5 * fraction)
         }
     }
 

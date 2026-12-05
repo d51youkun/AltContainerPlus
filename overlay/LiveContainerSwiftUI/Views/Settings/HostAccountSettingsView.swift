@@ -260,10 +260,19 @@ struct HostAccountSettingsView: View {
                     .foregroundStyle(storeLaunchStateColor)
                     .multilineTextAlignment(.trailing)
             }
-            if let interruptedStep = RecoveryDiagnosticsLog.previousInterruptedStep() {
+            switch RecoveryDiagnosticsLog.previousRunState() {
+            case .interrupted(let interruptedStep):
                 Text("前回の復旧／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度実行してください。繰り返す場合は、この文言をそのまま報告してください。")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.red)
+            case .expectedSelfTermination:
+                if jitLessCertificateMatchesInstallProfile != true {
+                    Text("前回はStickContainer自身の再インストール中に終了しました。これは上書きインストールに伴う正常な終了です。証明書が「一致」になっているか確認してください。")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.green)
+                }
+            case nil:
+                EmptyView()
             }
             if jitLessCertificateMatchesInstallProfile == false {
                 Text("証明書が不一致の状態です。まず「現在の証明書で本体を入れ直す」を試してください。登録済みなのがインストール証明書だけで現在の証明書が使えない場合は、「移行して復旧」で証明書の作り直しから入れ直しまで一括で行えます。")
@@ -355,7 +364,7 @@ struct HostAccountSettingsView: View {
                 }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("最新版のStickContainerをダウンロードし、現在の証明書で署名して本体に上書きインストールします。証明書の失効・再作成はしません。アプリのデータは引き継がれます。\n\nLocalDevVPNをオンにして、完了するまでこのアプリを終了しないでください。")
+                Text("最新版のStickContainerをダウンロードし、現在の証明書で署名して本体に上書きインストールします。証明書の失効・再作成はしません。アプリのデータは引き継がれます。\n\nLocalDevVPNをオンにしてください。転送が完了すると確認が表示され、インストールを開始するとこのアプリは自動的に終了します。終了後、もう一度開いてください。")
             }
             .alert("移行して復旧しますか？", isPresented: $showMigrationRecoveryConfirm) {
                 Button("失効して作り直し、本体を入れ直す", role: .destructive) {
@@ -363,8 +372,29 @@ struct HostAccountSettingsView: View {
                 }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、接続と最新版のダウンロードを確認してから、その証明書を失効して新しい証明書を作成し、本体を新しい証明書で入れ直します。\n\n失効した証明書で署名した他のアプリは起動できなくなります。アプリのデータは引き継がれます。LocalDevVPNをオンにして、完了するまでこのアプリを終了しないでください。")
+                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、接続と最新版のダウンロードを確認してから、その証明書を失効して新しい証明書を作成し、本体を新しい証明書で入れ直します。\n\n失効した証明書で署名した他のアプリは起動できなくなります。アプリのデータは引き継がれます。LocalDevVPNをオンにしてください。転送が完了すると確認が表示され、インストールを開始するとこのアプリは自動的に終了します。終了後、もう一度開いてください。")
             }
+            .alert("アプリを終了してインストールしますか？", isPresented: $recovery.selfReinstallConfirmationRequested) {
+                Button("インストールして終了") {
+                    HostRecoveryRunner.resolveSelfReinstallConfirmation(true)
+                }
+                Button("キャンセル", role: .cancel) {
+                    HostRecoveryRunner.resolveSelfReinstallConfirmation(false)
+                }
+            } message: {
+                Text("転送が完了しました。インストールを開始すると、StickContainerは自動的に終了します。終了後、もう一度開いてください。")
+            }
+    }
+
+    private var previousRunStateText: String {
+        switch RecoveryDiagnosticsLog.previousRunState() {
+        case .interrupted(let step):
+            return step
+        case .expectedSelfTermination:
+            return "自己再インストールによる正常終了"
+        case nil:
+            return "なし（完了または記録なし）"
+        }
     }
 
     private var storeLaunchStateText: String {
@@ -420,7 +450,7 @@ struct HostAccountSettingsView: View {
         JITなし証明書シリアル: \(jitLessCertificateSerial ?? "未設定")
         証明書の一致: \(jitLessCertificateMatchesInstallProfile == true ? "一致" : (jitLessCertificateMatchesInstallProfile == false ? "不一致" : "確認できません"))
         StickStore前回起動: \(storeLaunchStateText)
-        前回の復旧／リフレッシュ終了ステップ: \(RecoveryDiagnosticsLog.previousInterruptedStep() ?? "なし（完了または記録なし）")
+        前回の復旧／リフレッシュ終了ステップ: \(previousRunStateText)
         同梱ファイル: \(urls.map { $0.lastPathComponent }.joined(separator: ", "))
         """
         let summaryURL = dir.appendingPathComponent("概要.txt")
@@ -888,6 +918,10 @@ final class HostRecoveryState: ObservableObject {
     @Published var fraction: Double = -1
     @Published var message: String?
     @Published var errorMessage: String?
+    /// True while the self-reinstall confirmation prompt
+    /// is showing (9.5.7): transfer completed, final
+    /// install not started yet.
+    @Published var selfReinstallConfirmationRequested = false
     /// Which entry point the running recovery used; read by
     /// the C completion callback (which cannot capture).
     var activeAllowMigration = false
@@ -909,9 +943,11 @@ final class HostRecoveryState: ObservableObject {
 /// instead of another silent exit.
 enum HostRecoveryRunner {
     private typealias ProgressCallback = @convention(c) (UnsafePointer<CChar>?, Double) -> Void
+    private typealias ConfirmationCallback = @convention(c) () -> Void
     private typealias CompletionCallback = @convention(c) (UnsafePointer<CChar>?) -> Void
-    private typealias ReinstallFunction = @convention(c) (ProgressCallback?, CompletionCallback?) -> Void
+    private typealias ReinstallFunction = @convention(c) (ProgressCallback?, ConfirmationCallback?, CompletionCallback?) -> Void
     private typealias CancelFunction = @convention(c) () -> Void
+    private typealias ResolveConfirmationFunction = @convention(c) (Int32) -> Void
 
     private static var handle: UnsafeMutableRawPointer?
 
@@ -921,6 +957,7 @@ enum HostRecoveryRunner {
         state.activeAllowMigration = allowMigration
         state.message = nil
         state.errorMessage = nil
+        state.selfReinstallConfirmationRequested = false
         state.statusText = "準備しています…"
         state.fraction = -1
 
@@ -964,12 +1001,18 @@ enum HostRecoveryRunner {
                     state.fraction = fraction
                 }
             },
+            {
+                DispatchQueue.main.async {
+                    HostRecoveryState.shared.selfReinstallConfirmationRequested = true
+                }
+            },
             { error in
                 let copied = error.map { String(cString: $0) }
                 if let error { free(UnsafeMutableRawPointer(mutating: error)) }
                 DispatchQueue.main.async {
                     let state = HostRecoveryState.shared
                     state.isWorking = false
+                    state.selfReinstallConfirmationRequested = false
                     state.statusText = nil
                     state.fraction = -1
                     if let copied {
@@ -1004,6 +1047,16 @@ enum HostRecoveryRunner {
         }
         let cancel = unsafeBitCast(symbol, to: CancelFunction.self)
         cancel()
+    }
+
+    static func resolveSelfReinstallConfirmation(_ approved: Bool) {
+        HostRecoveryState.shared.selfReinstallConfirmationRequested = false
+        guard let handle,
+              let symbol = dlsym(handle, "StickStoreResolveSelfReinstallConfirmation") else {
+            return
+        }
+        let resolve = unsafeBitCast(symbol, to: ResolveConfirmationFunction.self)
+        resolve(approved ? 1 : 0)
     }
 }
 

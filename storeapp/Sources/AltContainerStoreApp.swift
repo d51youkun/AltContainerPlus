@@ -116,19 +116,41 @@ struct AltContainerStoreApp: App {
                         ZStack {
                             Color.black.opacity(0.25).ignoresSafeArea()
                             VStack(spacing: 12) {
-                                ProgressView()
-                                    .scaleEffect(1.3)
-                                Text(coordinator.statusText ?? "処理中…")
+                                if coordinator.selfReinstallConfirmationRequested {
+                                    // Self-reinstall prompt (9.5.7):
+                                    // transfer is done; the final
+                                    // install closes this app, so
+                                    // it starts only on approval.
+                                    Text("アプリを終了してインストールしますか？")
+                                        .font(.headline)
+                                        .multilineTextAlignment(.center)
+                                    Text("転送が完了しました。インストールを開始すると、StickContainerは自動的に終了します。終了後、もう一度開いてください。")
+                                        .font(.subheadline)
+                                        .multilineTextAlignment(.center)
+                                    Button("インストールして終了") {
+                                        coordinator.resolveSelfReinstallConfirmation(true)
+                                    }
+                                    .font(.body.weight(.semibold))
+                                    .buttonStyle(.borderedProminent)
+                                    Button("キャンセル", role: .cancel) {
+                                        coordinator.resolveSelfReinstallConfirmation(false)
+                                    }
                                     .font(.subheadline)
-                                    .multilineTextAlignment(.center)
-                                if coordinator.progress > 0 {
-                                    ProgressView(value: coordinator.progress)
-                                        .frame(width: 200)
+                                } else {
+                                    ProgressView()
+                                        .scaleEffect(1.3)
+                                    Text(coordinator.statusText ?? "処理中…")
+                                        .font(.subheadline)
+                                        .multilineTextAlignment(.center)
+                                    if coordinator.progress > 0 {
+                                        ProgressView(value: coordinator.progress)
+                                            .frame(width: 200)
+                                    }
+                                    Button("キャンセル") {
+                                        coordinator.cancelCurrentOperation()
+                                    }
+                                    .font(.subheadline)
                                 }
-                                Button("キャンセル") {
-                                    coordinator.cancelCurrentOperation()
-                                }
-                                .font(.subheadline)
                             }
                             .padding(24)
                             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
