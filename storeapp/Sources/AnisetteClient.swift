@@ -11,8 +11,14 @@
 //  what failed inside the SideStore-based store ("applepkm").
 //
 //  Recipe (from AltStore Classic's FetchAnisetteDataOperation):
-//   1. Server list: https://cdn.altstore.io/file/altstore/altstore/remote-altservers.json
-//      (a previously successful server is preferred.)
+//   1. Server list: SideStore's published list
+//      (https://servers.sidestore.io/servers.json), tried in
+//      list order behind SideStore's default server
+//      (https://ani.sidestore.io) — the priority the user
+//      asked to match. Until 9.3.2 AltStore's list was
+//      shuffled and the first success remembered forever
+//      with no fallback, which pinned the device to
+//      ani.jkcoxson.com.
 //   2. GET  <server>/v3/client_info        -> { client_info, user_agent }
 //   3. If no cached identity + adi.pb for this client_info, provision:
 //        - POST https://gsa.apple.com/grandslam/GsService2/lookup (plist)
@@ -80,16 +86,49 @@ final class AnisetteClient {
     struct Server: Decodable {
         let name: String
         let url: String
+
+        private enum CodingKeys: String, CodingKey {
+            case name, url, address
+        }
+
+        init(name: String, url: String) {
+            self.name = name
+            self.url = url
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            name = try container.decode(String.self, forKey: .name)
+            // SideStore's list calls the field "address";
+            // AltStore's called it "url". Accept both.
+            if let address = try container.decodeIfPresent(String.self, forKey: .address) {
+                url = address
+            } else {
+                url = try container.decode(String.self, forKey: .url)
+            }
+        }
     }
 
-    /// Hardcoded copy of the public list, used if the CDN is unreachable.
+    /// SideStore's default anisette server
+    /// (AppConstants.Anisette.Servers.defaultServerURL).
+    static let defaultServerURL = URL(string: "https://ani.sidestore.io")!
+
+    /// SideStore's server list source
+    /// (AppConstants.Anisette.Servers.defaultSource).
+    static let serverListURL = URL(string: "https://servers.sidestore.io/servers.json")!
+
+    /// Hardcoded copy of the head of SideStore's published
+    /// list, in list order, used if the list is unreachable.
     static let fallbackServers: [Server] = [
-        Server(name: "SideStore", url: "https://new.ani.sidestore.io"),
+        Server(name: "SideStore", url: "https://ani.sidestore.io"),
+        Server(name: "SideStore (.app)", url: "https://ani.sidestore.app"),
+        Server(name: "SideStore (.zip)", url: "https://ani.sidestore.zip"),
+        Server(name: "SideStore (.xyz)", url: "https://ani.846969.xyz"),
+        Server(name: "SideStore (New)", url: "https://new.ani.sidestore.io"),
         Server(name: "jkcoxson", url: "https://mac-ani.jkcoxson.com"),
-        Server(name: "iloader", url: "https://ani.iloader.app"),
-        Server(name: "StikStore", url: "https://ani3.stikstore.app"),
-        Server(name: "StikStore 2", url: "https://ani2.stikstore.app"),
-        Server(name: "jkcoxson 2", url: "https://ani.jkcoxson.com"),
+        Server(name: "jkcoxson (Windows ADI)", url: "https://ani.jkcoxson.com"),
+        Server(name: "SideStore (Windows ADI)", url: "https://win.ani.sidestore.io"),
+        Server(name: "nythepegasus", url: "https://ani.npeg.us"),
     ]
 
     /// Drops the cached identity + adi.pb so the next fetch provisions
@@ -104,8 +143,7 @@ final class AnisetteClient {
         struct ListResponse: Decodable {
             var servers: [Server]
         }
-        let url = URL(string: "https://cdn.altstore.io/file/altstore/altstore/remote-altservers.json")!
-        if let (data, _) = try? await session.data(from: url),
+        if let (data, _) = try? await session.data(from: Self.serverListURL),
            let list = try? JSONDecoder().decode(ListResponse.self, from: data),
            !list.servers.isEmpty {
             return list.servers
@@ -114,18 +152,30 @@ final class AnisetteClient {
     }
 
     func fetchAnisetteData() async throws -> ALTAnisetteData {
-        // Prefer the server that worked last time.
-        if let preferred = SettingsStore.preferredAnisetteServer {
-            return try await fetchAnisetteData(from: preferred)
+        SettingsStore.alignAnisettePriorityWithSideStoreOnce()
+        // Fixed priority, the same as SideStore's: a manually
+        // entered custom server if there is one, otherwise
+        // SideStore's default (ani.sidestore.io), then
+        // SideStore's published list in order. Success is
+        // deliberately NOT remembered as a new preference —
+        // that is what pinned the device to ani.jkcoxson.com
+        // until 9.3.2 — and a failing preferred server falls
+        // through to the list instead of failing outright.
+        var candidates: [URL] = []
+        if SettingsStore.anisetteServerIsManual, let preferred = SettingsStore.preferredAnisetteServer {
+            candidates.append(preferred)
+        } else {
+            candidates.append(Self.defaultServerURL)
         }
-        let servers = await fetchServers()
+        for server in await fetchServers() {
+            if let url = URL(string: server.url), !candidates.contains(url) {
+                candidates.append(url)
+            }
+        }
         var lastError: Error?
-        for server in servers.shuffled() {
-            guard let url = URL(string: server.url) else { continue }
+        for url in candidates {
             do {
-                let data = try await fetchAnisetteData(from: url)
-                SettingsStore.preferredAnisetteServer = url
-                return data
+                return try await fetchAnisetteData(from: url)
             } catch {
                 lastError = error
             }

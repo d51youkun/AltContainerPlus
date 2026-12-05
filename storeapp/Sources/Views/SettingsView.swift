@@ -39,7 +39,7 @@ struct SettingsView: View {
 
     @State private var targetIP: String = SettingsStore.targetIP
     @State private var pairingPort: String = UserDefaults.standard.string(forKey: SettingsStore.remotePairingPortKey) ?? ""
-    @State private var customAnisette: String = SettingsStore.preferredAnisetteServer?.absoluteString ?? ""
+    @State private var customAnisette: String = SettingsStore.anisetteServerIsManual ? (SettingsStore.preferredAnisetteServer?.absoluteString ?? "") : ""
     @State private var accentName: String = SettingsStore.accentName
 
     var body: some View {
@@ -336,7 +336,7 @@ struct SettingsView: View {
                     HStack {
                         Text("優先サーバー")
                         Spacer()
-                        Text(SettingsStore.preferredAnisetteServer?.host ?? "自動")
+                        Text(SettingsStore.anisetteServerIsManual ? (SettingsStore.preferredAnisetteServer?.host ?? "ani.sidestore.io") : "ani.sidestore.io")
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
@@ -347,18 +347,21 @@ struct SettingsView: View {
                         .onSubmit {
                             if let url = URL(string: customAnisette), !customAnisette.isEmpty {
                                 SettingsStore.preferredAnisetteServer = url
+                                SettingsStore.anisetteServerIsManual = true
                             } else if customAnisette.isEmpty {
                                 SettingsStore.preferredAnisetteServer = nil
+                                SettingsStore.anisetteServerIsManual = false
                             }
                         }
                     Button("自動選択に戻す") {
                         customAnisette = ""
                         SettingsStore.preferredAnisetteServer = nil
+                        SettingsStore.anisetteServerIsManual = false
                     }
                 } header: {
                     Text("anisetteサーバー")
                 } footer: {
-                    Text("AltStore公開の一覧から自動で選びます。失敗が続く場合は別のサーバーを指定してください。")
+                    Text("SideStoreと同じ優先順位です。既定サーバー（ani.sidestore.io）を最初に試し、失敗したらSideStore公開の一覧の順に切り替えます。失敗が続く場合は別のサーバーを指定してください。")
                 }
 
                 // MARK: Theme
@@ -421,7 +424,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.3.2）")
+                        Text("1.0.0（StickStore 9.3.3）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")

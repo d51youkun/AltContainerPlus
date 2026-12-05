@@ -14,6 +14,8 @@ enum SettingsStore {
     static let targetIPKey = "targetDeviceIP"
     static let remotePairingPortKey = "TunnelRemotePairingPort"
     static let anisetteServerKey = "preferredAnisetteServerURL"
+    static let anisetteServerManualKey = "preferredAnisetteServerIsManual"
+    static let anisetteAlignmentKey = "anisettePriorityAlignedWithSideStore"
     static let accentKey = "accentColorName"
 
     /// The device's address inside the LocalDevVPN tunnel.
@@ -26,6 +28,30 @@ enum SettingsStore {
     static var preferredAnisetteServer: URL? {
         get { UserDefaults.standard.string(forKey: anisetteServerKey).flatMap { URL(string: $0) } }
         set { UserDefaults.standard.set(newValue?.absoluteString, forKey: anisetteServerKey) }
+    }
+
+    /// True only when the user typed the custom server URL in
+    /// Settings themselves. Auto-remembered servers (the
+    /// pre-9.3.3 behaviour) do not count.
+    static var anisetteServerIsManual: Bool {
+        get { UserDefaults.standard.bool(forKey: anisetteServerManualKey) }
+        set { UserDefaults.standard.set(newValue, forKey: anisetteServerManualKey) }
+    }
+
+    /// One-time alignment (9.3.3): until 9.3.2 the first
+    /// anisette server that answered was remembered forever,
+    /// which pinned the device to ani.jkcoxson.com. The user
+    /// asked for SideStore's priority instead, so drop the
+    /// auto-remembered preference once and let the fixed
+    /// SideStore order take over. A custom server entered
+    /// from now on is flagged manual and kept.
+    static func alignAnisettePriorityWithSideStoreOnce() {
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: anisetteAlignmentKey) else { return }
+        defaults.set(true, forKey: anisetteAlignmentKey)
+        if !anisetteServerIsManual {
+            preferredAnisetteServer = nil
+        }
     }
 
     static var accentName: String {

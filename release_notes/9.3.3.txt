@@ -1,0 +1,26 @@
+StickContainer 9.3.3（rebuild preview）
+
+9.3.2の実機報告への対応です。セッション切れ（1100）は通過しましたが、今度は「The bundle identifier for this app has already been registered.」で止まりました。
+
+原因は、App IDの照合方法でした。iloaderが本体のインストール時に登録したApp IDと、StickStoreが一覧から探すときの照合が完全一致だったため、登録済みのIDを見つけられず、再登録しようとしてAppleに弾かれていました。AltStore本体は大文字・小文字を区別せずに照合しています。
+
+■ App ID登録の冪等化
+・App IDとアプリグループの照合を、AltStoreと同じく大文字・小文字を区別しない形にしました（チーム接頭辞が付いた形も照合できます）。
+・それでも「登録済み」と返ってきた場合は、一覧を取り直して既存のApp ID／アプリグループを再利用します。デバイス登録も同じ扱いにしました。
+・見つからない場合も、英語の生エラーではなく日本語で案内を表示します。
+
+■ anisette優先サーバーをSideStoreと同じに
+・優先サーバーをSideStoreの既定（ani.sidestore.io）にし、サーバー一覧もSideStore公開の一覧（servers.sidestore.io）から取得して、その順番で試すようにしました。
+・これまでは最初に応答したサーバーを覚え続けて切り替えなかったため、ani.jkcoxson.comに固定されていました。更新後の初回に、その固定を一度だけ解除してSideStoreの優先順位に戻します（設定で手入力したカスタムサーバーはそのまま使えます）。
+・優先サーバーが失敗した場合は、一覧の次のサーバーへ自動で切り替えます。
+
+■ インストール方法
+・StickStoreのソースから更新できます（このリリースが最新として表示されます）。
+・IPAを直接入れる場合: https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.3/StickContainer.ipa
+・ターミナル（a-Shell）から:
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh
+
+■ 確認してほしいこと
+1. 設定の「優先サーバー」が ani.sidestore.io になっているか
+2. 本体のリフレッシュ（または移行）が「already been registered」で止まらずに進むか
+3. リフレッシュ／移行が最後まで完走するか（証明書がブロックされている場合は設定の「移行する」から進めてください）

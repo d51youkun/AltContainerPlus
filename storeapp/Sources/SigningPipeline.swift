@@ -166,22 +166,65 @@ final class SigningPipeline {
         let devices = try await AltAPI.fetchDevices(team: team, session: session)
         if !devices.contains(where: { $0.identifier == udid }) {
             let name = await Task.detached { DeviceLink.shared.deviceName() }.value ?? "iPad"
-            _ = try await AltAPI.registerDevice(name: name, identifier: udid, team: team, session: session)
+            do {
+                _ = try await AltAPI.registerDevice(name: name, identifier: udid, team: team, session: session)
+            } catch {
+                // Registered by another installer (or a
+                // previous partial run) but missing from
+                // the list we fetched: that is success for
+                // our purposes, not a failure.
+                guard Self.isAlreadyRegisteredError(error) else {
+                    throw error
+                }
+            }
         }
 
         progress("App IDとプロファイルを準備しています…")
         var profiles: [ALTProvisioningProfile] = []
-        let existingAppIDs = try await AltAPI.fetchAppIDs(team: team, session: session)
+        var existingAppIDs = try await AltAPI.fetchAppIDs(team: team, session: session)
         var appGroupsCache: [ALTAppGroup]?
 
         for app in prepared.allApplications {
             let bundleID = app.bundleIdentifier
             let appID: ALTAppID
-            if let existing = existingAppIDs.first(where: { $0.bundleIdentifier == bundleID }) {
+            if let existing = existingAppIDs.first(where: { Self.identifier($0.bundleIdentifier, matches: bundleID, teamID: team.identifier) }) {
                 appID = existing
             } else {
                 let appName = app.name.isEmpty ? bundleID : app.name
-                appID = try await AltAPI.addAppID(name: appName, bundleIdentifier: bundleID, team: team, session: session)
+                do {
+                    appID = try await AltAPI.addAppID(name: appName, bundleIdentifier: bundleID, team: team, session: session)
+                    existingAppIDs.append(appID)
+                } catch {
+                    // "The bundle identifier for this app has
+                    // already been registered." (observed on
+                    // 9.3.2): the ID exists — registered by
+                    // iLoader when it installed the host, or
+                    // by a previous partial run — but the
+                    // list we fetched did not match it.
+                    // Re-fetch and reuse the existing App ID
+                    // instead of dying; the list can also lag
+                    // a just-completed registration, so look
+                    // twice.
+                    guard Self.isAlreadyRegisteredError(error) else {
+                        throw error
+                    }
+                    var found: ALTAppID?
+                    for attempt in 0..<2 {
+                        if attempt > 0 {
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        }
+                        let refreshed = try await AltAPI.fetchAppIDs(team: team, session: session)
+                        existingAppIDs = refreshed
+                        found = refreshed.first(where: { Self.identifier($0.bundleIdentifier, matches: bundleID, teamID: team.identifier) })
+                        if found != nil {
+                            break
+                        }
+                    }
+                    guard let found else {
+                        throw NSError(domain: "StickContainer", code: -24, userInfo: [NSLocalizedDescriptionKey: "バンドルID「\(bundleID)」は登録済みですが、App ID一覧で見つかりませんでした。時間をおいてもう一度お試しください。"])
+                    }
+                    appID = found
+                }
             }
 
             // Features from the bundle's entitlements (best effort).
@@ -202,12 +245,26 @@ final class SigningPipeline {
                 }
                 var assign: [ALTAppGroup] = []
                 for groupID in groups {
-                    if let existing = appGroupsCache?.first(where: { $0.groupIdentifier == groupID }) {
+                    if let existing = appGroupsCache?.first(where: { Self.identifier($0.groupIdentifier, matches: groupID, teamID: team.identifier) }) {
                         assign.append(existing)
                     } else {
-                        let created = try await AltAPI.addAppGroup(name: groupID, groupIdentifier: groupID, team: team, session: session)
-                        appGroupsCache?.append(created)
-                        assign.append(created)
+                        do {
+                            let created = try await AltAPI.addAppGroup(name: groupID, groupIdentifier: groupID, team: team, session: session)
+                            appGroupsCache?.append(created)
+                            assign.append(created)
+                        } catch {
+                            // Same already-registered race as
+                            // App IDs: re-fetch and reuse.
+                            guard Self.isAlreadyRegisteredError(error) else {
+                                throw error
+                            }
+                            let refreshed = try await AltAPI.fetchAppGroups(team: team, session: session)
+                            appGroupsCache = refreshed
+                            guard let existing = refreshed.first(where: { Self.identifier($0.groupIdentifier, matches: groupID, teamID: team.identifier) }) else {
+                                throw error
+                            }
+                            assign.append(existing)
+                        }
                     }
                 }
                 if !assign.isEmpty {
@@ -263,6 +320,33 @@ final class SigningPipeline {
         if let signError {
             throw signError
         }
+    }
+
+    /// Whether an identifier from Apple's list endpoints
+    /// refers to the bundle/group identifier we want.
+    /// AltStore matches App IDs case-insensitively, and the
+    /// list can carry the team prefix; exact matching here
+    /// missed IDs another installer (iLoader) had registered
+    /// — the installed host's ID ends in an uppercase team
+    /// suffix — and the follow-up registration then died
+    /// with "already been registered" (observed on 9.3.2).
+    static func identifier(_ registered: String, matches wanted: String, teamID: String) -> Bool {
+        if registered.caseInsensitiveCompare(wanted) == .orderedSame {
+            return true
+        }
+        let prefix = teamID + "."
+        if registered.lowercased().hasPrefix(prefix.lowercased()) {
+            return String(registered.dropFirst(prefix.count)).caseInsensitiveCompare(wanted) == .orderedSame
+        }
+        return false
+    }
+
+    /// Portal "already registered" failures, detected by
+    /// content: like 7460 and 1100, the pinned AltSign
+    /// surfaces them as code 0 with the message only inside
+    /// the description text.
+    static func isAlreadyRegisteredError(_ error: Error) -> Bool {
+        (error as NSError).localizedDescription.localizedCaseInsensitiveContains("already been registered")
     }
 
     static func profile(_ profileBundleID: String, matches appBundleID: String) -> Bool {
