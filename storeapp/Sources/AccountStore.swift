@@ -89,7 +89,7 @@ enum AltAPI {
 
     static func revokeCertificate(_ certificate: ALTCertificate, team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            ALTAppleAPI.shared.revoke(certificate, for: team, session: session) { error in
+            ALTAppleAPI.shared.revoke(certificate, for: team, session: session) { _, error in
                 if let error {
                     continuation.resume(throwing: error)
                 } else {
