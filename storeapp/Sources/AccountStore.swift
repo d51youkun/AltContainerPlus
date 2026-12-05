@@ -137,7 +137,7 @@ enum AltAPI {
 
     static func deleteAppID(_ appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            ALTAppleAPI.shared.deleteAppID(appID, forTeam: team, session: session) { success, error in
+            ALTAppleAPI.shared.delete(appID, for: team, session: session) { success, error in
                 if success {
                     continuation.resume(returning: ())
                 } else {
