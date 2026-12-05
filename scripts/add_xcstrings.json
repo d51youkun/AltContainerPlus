@@ -106,5 +106,147 @@
   "acp.multiLC.installAlertDesc": {
     "en": "A new StickContainer has been packed. Open it in the integrated store to install it, or share it to install another way.",
     "ja": "新しいStickContainerをパックしました。統合ストアで開いてインストールするか、共有して別の方法でインストールできます。"
+  },
+  "lc.appBanner.waitForJitMsg": {
+    "en": "Please use your favorite way to enable JIT for current StickContainer.",
+    "ja": "お好きな方法でStickContainerのJITを有効化してください。"
+  },
+  "lc.appList.convertToSharedToShowInLC2": {
+    "en": "Convert Apps to Shared Apps to Use Them in StickContainer2",
+    "ja": "アプリを共有アプリに変換するとStickContainer 2で使用できます"
+  },
+  "lc.appList.manageInPrimaryTip": {
+    "en": "Manage apps in the primary StickContainer",
+    "ja": "メインのStickContainerを管理"
+  },
+  "lc.appList.schemeCannotOpenError %@": {
+    "en": "Scheme \"%@\" cannot be opened by any app installed in StickContainer.",
+    "ja": "スキーム \"%@\"はStickContainerにインストールしているアプリでは開けません。"
+  },
+  "lc.appList.signSuccessWithError": {
+    "en": "App was signed successfully, but StickContainer was unable to sign the following files. You may be able to use the app, but do expect crash.",
+    "ja": "アプリの署名に成功しましたが、StickContainerは以下のファイルに署名できませんでした。アプリは使用できますが、クラッシュする可能性があります。"
+  },
+  "lc.appSettings.hideLiveContainer": {
+    "en": "Hide StickContainer from dyld API",
+    "ja": "Dyld ApiからStickContainerを隠す"
+  },
+  "lc.appSettings.launchWithJitDesc": {
+    "en": "StickContainer will try to acquire JIT permission before launching the app.",
+    "ja": "StickContainerはアプリを起動する前にJIT権限の取得を試みます。"
+  },
+  "lc.appSettings.toPrivateAppDesc": {
+    "en": "Moving this app to Private Document Folder allows you to access its data and tweaks in the Files app, but it can not be run by other StickContainers.",
+    "ja": "このアプリをプライベートドキュメントフォルダに移動すると、ファイルアプリでそのデータや調整にアクセスできますが、他のStickContainerでは実行できません。"
+  },
+  "lc.appSettings.toSharedAppDesc": {
+    "en": "Moving this app to App Group allows other StickContainers to run this app with all its data and tweak preserved. If you want to access its data and tweak again from the file app, move it back.",
+    "ja": "このアプリをアプリグループに移動すると、他のStickContainerからもこのアプリをデータや調整を保持したまま実行できるようになります。ファイルアプリから再びデータや調整にアクセスしたい場合は元に戻してください。"
+  },
+  "lc.appSettings.useLCBundleId": {
+    "en": "Use StickContainer's Bundle ID",
+    "ja": "StickContainerのバンドル識別子を使用"
+  },
+  "lc.appSettings.useLCBundleIdDesc": {
+    "en": "Fixes these issues by using StickContainer’s bundle identifier when overwriting main bundle.",
+    "ja": "メインバンドルを上書きするときにStickContainerのバンドル識別子を使用することでこれらの問題を修正します。"
+  },
+  "lc.container.defaultContainerDesc": {
+    "en": "StickContainer will use the default container when none is specified.",
+    "ja": "指定がない場合、StickContainerはデフォルトのコンテナを使用します。"
+  },
+  "lc.guestTweak.restartToInstall": {
+    "en": "Please restart StickContainer to install apps.",
+    "ja": "アプリをインストールするにはStickContainerを再起動してください。"
+  },
+  "lc.helpView.text1": {
+    "en": "Setup JITLess mode in settings to use StickContainer without JIT.\n\n**Check JITLess Diagnose page in settings if you have trouble enabling JITLess mode.**\n\nPress plus button to install apps.\n\nHolding app banner for app-specific settings, fixes and adding apps to home screen.",
+    "ja": "設定でJITレスモードを設定して、JITなしでStickContainerを使用します。\n\n**JITレスモードを有効化する際に問題がある場合は、設定内のJITレス診断ページを確認してください。**\n\nアプリをインストールするには、｢＋｣ ボタンを押してください。\n\nアプリ固有の設定、修正、ホーム画面にアプリを追加するには、アプリを長押ししてください。"
+  },
+  "lc.helpView.text2": {
+    "en": "**Check [StickContainer FAQ](https://github.com/khanhduytran0/LiveContainer/issues/265) for common issues.**\n                         \nIf you encounter a bug or compatibility issue please submit on [GitHub issues](https://github.com/khanhduytran0/LiveContainer/issues).",
+    "ja": "一般的な問題は[StickContainer FAQ](https://github.com/khanhduytran0/LiveContainer/issues/265)を確認してください。\n\nバグや互換性の問題が発生した場合は[GitHub Issues](https://github.com/khanhduytran0/LiveContainer/issues)に報告してください。"
+  },
+  "lc.helpView.title": {
+    "en": "StickContainer Help",
+    "ja": "StickContainerの使いかた"
+  },
+  "lc.settings.bundleIdMismatch %@ %@": {
+    "en": "StickContainer's bundle ID, \"%@\", does not match application-Identifier in entitlements, which expects the bundle ID to be \"%@\". Some functions may not be available.",
+    "ja": "StickContainerのバンドルID\"%@\"が、権限設定で指定されているアプリ識別子\"%@\"と一致していません。一部の機能が正しく動作しない可能性があります。"
+  },
+  "lc.settings.cleanKeychainDesc": {
+    "en": "If some app's account can not be synced between StickContainers, it may be due to the app account being still stored in current StickContainer's private keychain. Deleting the keychain may solve this issue, but it may sign you out of some of your accounts. Continue?",
+    "ja": "一部のアプリのアカウントがStickContainer間で同期できない場合、現在のStickContainerのプライベートキーチェーンにまだ保存されていることが原因かもしれません。キーチェーンを削除するとこの問題が解決する可能性がありますが、一部のアカウントからサインアウトされる場合があります。続けますか？"
+  },
+  "lc.settings.dontSignDesc": {
+    "en": "StickContainer will not sign new apps until this option is off. When this option is on the app installed will remain unsigned.",
+    "ja": "この設定をオンにすると、StickContainerは新しくインストールするアプリに署名しません。以前にインストールしたアプリにこの設定の影響はありません。"
+  },
+  "lc.settings.FrameIconDesc": {
+    "en": "Frame shortcut icons with StickContainer icon.",
+    "ja": "ホーム画面に追加するアプリのアイコンにStickContainerのアイコンフレームを追加します。"
+  },
+  "lc.settings.injectLCItself": {
+    "en": "Load Tweaks to StickContainer Itself"
+  },
+  "lc.settings.injectLCItselfDesc": {
+    "en": "Place your tweaks into the global “Tweaks” folder and StickContainer will pick them up.",
+    "ja": "有効にすると、StickContainer は自動的にグローバルモジュールフォルダー内のモジュールをロードします。"
+  },
+  "lc.settings.invalidCertError": {
+    "en": "Failed to validate certificate. Please check the password and verify the selected certificate is used to sign StickContainer.",
+    "ja": "証明書の検証に失敗しました。パスワードを確認して、選択した証明書がStickContainerの署名に使用されているか確認してください。"
+  },
+  "lc.settings.multiLC.teamIdMismatch": {
+    "en": "StickContainer2 is signed with a different certificate from StickContainer, so it will not work. Please install StickContainer2 with the same account you used to install StickContainer.",
+    "ja": "StickContainer 2はStickContainerと異なる証明書で署名されているため、動作しません。StickContainerをインストールしたのと同じアカウントでStickContainer 2をインストールしてください。"
+  },
+  "lc.settings.multiLCDesc": {
+    "en": "By installing multiple StickContainers, and converting apps to Shared Apps, you can open one app between all StickContainers with most of its data and settings.",
+    "ja": "複数のStickContainerをインストールし、アプリを共有アプリに変換することで、ほとんどのデータや設定を保持したまま、すべてのStickContainer間で1つのアプリを開くことができます。"
+  },
+  "lc.settings.multiLCInstallAlertDesc %@": {
+    "en": "StickContainer will generate the ipa for another StickContainer. Please share it to %@ to install it, Continue?",
+    "ja": "StickContainerは別のStickContainer用のIPAを生成します。インストールするには%@に共有してください。続けますか？"
+  },
+  "lc.settings.multiLCIsSecond": {
+    "en": "This is the second StickContainer",
+    "ja": "これは2つめのStickContainerです"
+  },
+  "lc.settings.multiLCLaunchPriorityDesc": {
+    "en": "Drag StickContainers to choose which one is tried first when launching shared apps."
+  },
+  "lc.settings.multiLCReinstall": {
+    "en": "Reinstall Another StickContainer",
+    "ja": "別のStickContainerを再インストール"
+  },
+  "lc.settings.notDevCert": {
+    "en": "StickContainer is not signed with a development certificate so StickContainer won't work at all. Please sign StickContainer with a development certificate.",
+    "ja": "StickContainerは開発用の証明書で署名されていないため、動作しません。有効な開発用証明書で署名してください。"
+  },
+  "lc.settings.redirectURLToHost": {
+    "en": "Redirect URL Schemes to Host StickContainer",
+    "ja": "URLスキームをStickContainerのホストにリダイレクトする"
+  },
+  "lc.settings.signer.desc": {
+    "en": "If AltSign reports an error, please try ZSign and vice versa. Please restart StickContainer after switching Signer.",
+    "ja": "AltSign でエラーが発生する場合は、ZSign をお試しください。また、反対にZSignでエラーが発生する場合は、AltSignをお試しください。Signer を切り替えた後、 StickContainer を再起動してください。"
+  },
+  "lc.settings.silentOpenWebPageDesc": {
+    "en": "By default, StickContainer asks you how to open a URL. Enable this to automatically open URL in current app.",
+    "ja": "デフォルトでは、StickContainerはURLを開く方法を尋ねます。オンにすると、自動的に現在のアプリでURLを開きます。"
+  },
+  "lc.settings.silentSwitchAppDesc": {
+    "en": "By default, StickContainer asks you before switching app. Enable this to switch app immediately. Any unsaved data will be lost.",
+    "ja": "デフォルトでは、StickContainerはアプリを切り替える前に尋ねます。これをオンにすると、アプリをすぐに切り替えることができます。保存していないデータは失われます。"
+  },
+  "lc.settings.warning": {
+    "en": "Please don't use StickContainer for piracy.",
+    "ja": "StickContainerを海賊版目的で使用しないでください。"
+  },
+  "lc.signer.crashDuringSignErr": {
+    "en": "StickContainer seems to crash during last app signing, and the app might be corrupted. Please consider reinstalling the app or switching to another signer.",
+    "ja": "StickContainerが最後のアプリの署名中にクラッシュしました。アプリが破損している可能性があります。アプリを再インストールするか、別の署名者に変更してください。"
   }
 }

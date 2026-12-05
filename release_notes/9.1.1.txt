@@ -1,0 +1,16 @@
+StickContainer 9.1.1（全面リビルド版・フェーズ6残件）
+
+9.1.0で見送っていた「LiveContainer」表記の残りをすべて置き換えたパッチ版です。機能面の変更はありません。
+
+- 「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません
+- 置き換えていないもの：リンク先URLやバンドルIDなどの技術的な識別子は従来どおりです（ヘルプ内のFAQリンクの飛び先も上流のまま）。英語・日本語以外の言語の文言は上流の表記のままです
+
+インストール（ターミナル）:
+curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh
+
+このリリースのIPA直接リンク:
+https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.1/StickContainer.ipa
+（StikDebugなしの軽量版: StickContainer-Lite.ipa）
+
+注意:
+- これはリビルドのフェーズ6残件です。nightlyリリース自体（7.10.0のIPA）は変更していません
