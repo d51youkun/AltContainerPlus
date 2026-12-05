@@ -27,9 +27,19 @@ import UniformTypeIdentifiers
 /// validates the extension after the pick.
 enum IPAPicker {
     static var contentTypes: [UTType] {
+        // 9.4.0: on device (9.3.3 video) every .ipa was still
+        // greyed out in this picker even with .item listed, as
+        // long as the dynamic UTType(filenameExtension:) was in
+        // the list and no installed app declared the ipa type.
+        // The host and store Info.plists now declare
+        // com.apple.itunes.ipa as an imported type, and the
+        // picker asks for the broad data/archive/item types
+        // only — no dynamic type that can poison the filter.
+        // The caller validates the extension after the pick.
         var types: [UTType] = []
         if let itunes = UTType("com.apple.itunes.ipa") { types.append(itunes) }
-        if let byExtension = UTType(filenameExtension: "ipa") { types.append(byExtension) }
+        types.append(.archive)
+        types.append(.data)
         types.append(.item)
         return types
     }

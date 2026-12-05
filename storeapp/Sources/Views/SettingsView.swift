@@ -439,7 +439,7 @@ struct SettingsView: View {
                 .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
             }
             .background(GlassPageBackground())
-            .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, UTType(filenameExtension: "mobiledevicepairing") ?? .data, .item]) { result in
+            .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in
                 switch result {
                 case .success(let url):
                     do {
@@ -453,12 +453,12 @@ struct SettingsView: View {
                     pairingMessage = error.localizedDescription
                 }
             }
-            .fileImporter(isPresented: $importingP12, allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data, .item]) { result in
+            .fileImporter(isPresented: $importingP12, allowedContentTypes: [.data, .item]) { result in
                 if case .success(let url) = result {
                     pendingP12URL = url
                 }
             }
-            .fileImporter(isPresented: $importingProfile, allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data, .item]) { result in
+            .fileImporter(isPresented: $importingProfile, allowedContentTypes: [.data, .item]) { result in
                 if case .success(let url) = result {
                     pendingProfileURL = url
                 }

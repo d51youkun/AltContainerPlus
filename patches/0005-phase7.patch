@@ -85,7 +85,7 @@ index b70ae27..2db9b9c 100644
      };
  }
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-index 292f412..69fef7b 100644
+index 292f412..71aa0ff 100644
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 @@ -144,7 +144,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
@@ -127,7 +127,7 @@ index 292f412..69fef7b 100644
 +        // it could not be selected at all (the store pickers
 +        // were fixed in 9.1.0; this host picker was not). The
 +        // extension is validated after the pick instead.
-+        .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .tipa, .item], multiple: false, callback: { fileUrls in
++        .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .archive, .data, .item], multiple: false, callback: { fileUrls in
 +            let fileUrl = fileUrls[0]
 +            let ext = fileUrl.pathExtension.lowercased()
 +            if ext == "ipa" || ext == "tipa" {
@@ -212,7 +212,7 @@ index 292f412..69fef7b 100644
  
      func onAppear() {
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-index f3bf1ab..6c5de44 100644
+index f3bf1ab..ea0aac2 100644
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 @@ -124,6 +124,12 @@ struct LCSettingsView: View {
@@ -233,7 +233,7 @@ index f3bf1ab..6c5de44 100644
                  Text("lc.settings.importCertFromBuiltinSideStoreDesc".loc)
              }
 -            .betterFileImporter(isPresented: $certificateImportFileAlert.show, types: [.p12], multiple: false, callback: { fileUrls in
-+            .betterFileImporter(isPresented: $certificateImportFileAlert.show, types: [.p12, .item], multiple: false, callback: { fileUrls in
++            .betterFileImporter(isPresented: $certificateImportFileAlert.show, types: [.data, .item], multiple: false, callback: { fileUrls in
                  certificateImportFileAlert.close(result: fileUrls[0])
              }, onDismiss: {
                  certificateImportFileAlert.close(result: nil)
