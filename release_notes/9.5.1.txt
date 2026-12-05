@@ -1,6 +1,6 @@
 StickContainer 9.5.1
 
-9.4.9実機で、証明書を再作成した後もJITレス診断が
+9.4.9／9.5.0実機で、証明書を再作成した後もJITレス診断が
 F_ADDFILESIGS_RETURN: Operation not permitted で失敗し、
 StickStoreが開いた直後に終了する問題への修正版です。
 
@@ -21,6 +21,11 @@ StickStoreゲスト起動が失敗することがあります。
 本体設定のApple ID画面とStickStore設定のインストール情報に、
 本体プロファイル証明書、JITなし／StickStore証明書、
 一致／不一致、get-task-allowを表示します。
+
+■ 設定画面の文字重なり対策
+本体設定・JITレス診断・Apple ID画面のFormに左右余白を追加し、
+アニメーション無効化を外して、スクロール中の文字の重なりや
+左端の欠けを抑えるようにしました。
 
 ■ StickStoreの安全起動
 初回画面が表示されるまで、デバイス一覧取得、受信トレイ処理、
