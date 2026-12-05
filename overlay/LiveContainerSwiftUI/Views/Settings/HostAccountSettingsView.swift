@@ -44,7 +44,7 @@ struct HostAccountSettingsView: View {
             savedAccountsSection
             addAccountSection
         }
-        .contentMargins(.horizontal, 28, for: .scrollContent)
+        .padding(.horizontal, 16)
         .environment(\.defaultMinListRowHeight, 54)
         .transaction { $0.animation = nil }
         .navigationTitle("Apple ID")
