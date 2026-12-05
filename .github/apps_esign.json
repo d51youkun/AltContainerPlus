@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.3/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.4/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27775115,
+      "size": 27791829,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.5.3",
-      "versionDate": "2026-12-05T14:59:58Z",
-      "versionDescription": "- 外部インストーラで本体を入れ直した際に、保存済みのStickStore証明書が失効し、登録済みなのが外部インストーラのインストール証明書だけになっていました。\n- その証明書の秘密鍵は端末内にないため、「現在の証明書で本体を入れ直す」では署名できませんでした。\n- 保存済みアカウントには古い証明書が残っていたため「証明書あり」と表示されていましたが、その証明書はもう登録済みではありませんでした。\n- 本体設定 → Apple ID →「復旧」に「移行して復旧（証明書を作り直して本体を入れ直す）」を追加しました。StickStoreを開かなくても実行できます。\n- 現在の証明書が使える場合は、失効・再作成せずそのまま本体を入れ直します。\n- 登録済みなのがインストール証明書だけの場合は、明示確認のうえでその証明書を失効し、新しい証明書を作成して、本体を新しい証明書で入れ直すまで一括で行います。",
+      "version": "9.5.4",
+      "versionDate": "2026-12-05T15:33:36Z",
+      "versionDescription": "- 本体側からStickStoreの機能を読み込む際、シンボルを本体全体へ公開しない方式（RTLD_LOCAL）に変更しました。署名・接続用ライブラリが本体側の同名ライブラリへ干渉する可能性をなくします。\n- 接続確認を、インストール済みアプリ全件の取得から、トンネル接続とUDID取得だけの軽量確認に変更しました。\n- 復旧の前段で本体アプリを確認するための全アプリ一覧取得もやめ、プロファイルから分かる本体のバンドルIDをそのまま使うようにしました。\n- Bonjourで解決したRemotePairingポートを保存し、本体側の復旧ではそのポートを再利用します。本体プロセスから改めてBonjour探索しなくて済むようになります。保存ポートで接続に失敗した場合は破棄して再探索し、1回だけ再試行します。\n- 接続の各段階（ポート探索・ポート確定・トンネル接続・接続完了）を診断ログへ記録します。\n- 本体設定 → Apple ID →「復旧」に、前回の復旧／リフレッシュがどのステップの途中で終了したかを表示します。",
       "versions": [
+        {
+          "buildVersion": "9.5.4",
+          "date": "2026-12-05T15:33:36Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.4/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.4\n- 本体側からStickStoreの機能を読み込む際、シンボルを本体全体へ公開しない方式（RTLD_LOCAL）に変更しました。署名・接続用ライブラリが本体側の同名ライブラリへ干渉する可能性をなくします。\n- 接続確認を、インストール済みアプリ全件の取得から、トンネル接続とUDID取得だけの軽量確認に変更しました。\n- 復旧の前段で本体アプリを確認するための全アプリ一覧取得もやめ、プロファイルから分かる本体のバンドルIDをそのまま使うようにしました。\n- Bonjourで解決したRemotePairingポートを保存し、本体側の復旧ではそのポートを再利用します。本体プロセスから改めてBonjour探索しなくて済むようになります。保存ポートで接続に失敗した場合は破棄して再探索し、1回だけ再試行します。\n- 接続の各段階（ポート探索・ポート確定・トンネル接続・接続完了）を診断ログへ記録します。\n- 本体設定 → Apple ID →「復旧」に、前回の復旧／リフレッシュがどのステップの途中で終了したかを表示します。\n- もし今回も接続待ちで終了する場合は、その文言をそのまま報告してください。終了箇所を特定できます。\n- 本体設定、Apple ID画面、JITレス診断、システムアプリ設定、StickStoreのアカウント／設定／アプリ情報画面で、行の背景を不透明なグループ背景にしました。半透明の行越しにスクロール前の文字が透けて二重に見える状態を防ぎます。\n- 強制していた最小行高（54pt）を外しました。複数行の行で実際の内容高さと競合していた可能性があります。\n- 「移行して復旧」が接続待ちで終了せず完走し、証明書が「一致」になるか\n- 終了する場合は、本体設定 → Apple ID →「復旧」に出る前回終了ステップの文言\n- 設定画面・Apple ID画面の文字二重描画が減ったか\n- StickStoreが開いた瞬間／表示後数秒で落ちなくなったか\n- JITレス診断が通るか\n- 本体リフレッシュが完走するか",
+          "size": 27791829,
+          "version": "9.5.4"
+        },
         {
           "buildVersion": "9.5.3",
           "date": "2026-12-05T14:59:58Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.5\n- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。\n- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。\n- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。\n- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。\n- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。\n- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。\n- 作成した証明書はJITなしモード用として本体に設定され、共有アカウント保存／CertMirrorにも同期されるため、StickStore側にも反映されます。",
           "size": 27551063,
           "version": "9.4.5"
-        },
-        {
-          "buildVersion": "9.4.4",
-          "date": "2026-12-05T09:07:02Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.4/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.4\n- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。\n- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。",
-          "size": 27542442,
-          "version": "9.4.4"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "本体側からStickStoreの機能を読み込む際、シンボルを本体全体へ公開しない方式（RTLD_LOCAL）に変更しました。署名・接続用ライブラリが本体側の同名ライブラリへ干渉する可能性をなくします。",
+      "date": "2026-12-05T15:33:36Z",
+      "identifier": "stickcontainer-9.5.4",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.4"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "外部インストーラで本体を入れ直した際に、保存済みのStickStore証明書が失効し、登録済みなのが外部インストーラのインストール証明書だけになっていました。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.5"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。",
-      "date": "2026-12-05T09:07:02Z",
-      "identifier": "stickcontainer-9.4.4",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.4"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
