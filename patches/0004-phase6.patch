@@ -58,8 +58,8 @@ diff --git a/TweakLoader/Notification.m b/TweakLoader/Notification.m
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-@@ -492,9 +492,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
-     }
+@@ -522,9 +522,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+ 
      func onAppear() {
 +        // StickContainer: guest local notifications are
 +        // delivered under this app's identity; hold the
