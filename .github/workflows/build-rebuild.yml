@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.1.0"
+  ACP_VERSION: "9.0.0"
 
 jobs:
   build:
-    name: Build StickContainer 9.1.0 (rebuild)
+    name: Build StickContainer 9.0.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -33,11 +33,9 @@ jobs:
           git apply ../acp/patches/0001-altcontainerplus-core.patch
           git apply ../acp/patches/0002-jit-auto.patch
           git apply ../acp/patches/0003-phase5.patch
-          git apply ../acp/patches/0004-phase6.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
-          cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPGuestNotificationSupport.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift LiveContainerSwiftUI/Models/
           # Official icon: overwrite the upstream app icons (the
@@ -138,7 +136,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.1.0
+    name: Release rebuild-9.0.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -159,13 +157,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.1.0
+      - name: Publish prerelease rebuild-9.0.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.1.0
-          name: StickContainer 9.1.0 (rebuild preview)
+          tag_name: rebuild-9.0.0
+          name: StickContainer 9.0.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.1.0.txt
+          body_path: release_notes/9.0.0.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa

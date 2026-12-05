@@ -1,7 +1,7 @@
 diff --git a/TweakLoader/Notification.m b/TweakLoader/Notification.m
 --- a/TweakLoader/Notification.m
 +++ b/TweakLoader/Notification.m
-@@ -8,13 +8,50 @@
+@@ -7,14 +7,52 @@
  
  #import "UserNotifications/UserNotifications.h"
  #import "../LiveContainer/utils.h"
@@ -58,7 +58,7 @@ diff --git a/TweakLoader/Notification.m b/TweakLoader/Notification.m
 diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 --- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
 +++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
-@@ -492,6 +492,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+@@ -492,9 +492,14 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
      }
      func onAppear() {
 +        // StickContainer: guest local notifications are
@@ -76,10 +76,10 @@ diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContai
 diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
 --- a/LiveContainer/LCBootstrap.m
 +++ b/LiveContainer/LCBootstrap.m
-@@ -294,7 +294,7 @@
+@@ -294,9 +294,9 @@
      GuestExtensionHooksInit();
  
-     if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug && !isStoreApp) {
+     if (!LCSharedUtils.certificatePassword && !isSideStore) {
  #if !TARGET_OS_SIMULATOR
          if(@available(iOS 26.0 ,*))  {
 -            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
@@ -88,7 +88,7 @@ diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
  #endif
          if (checkJITEnabled()) init_bypassDyldLibValidation();
 @@ -337,7 +337,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
-     if (!LCSharedUtils.certificatePassword && !isSideStore) {
+     if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug && !isStoreApp) {
  #if !TARGET_OS_SIMULATOR
          if(@available(iOS 26.0 ,*))  {
 -            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
