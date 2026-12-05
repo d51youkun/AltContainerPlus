@@ -124,6 +124,7 @@ git apply "$REPO_ROOT/patches/0004-phase6.patch"
 git apply "$REPO_ROOT/patches/0005-phase7.patch"
 git apply "$REPO_ROOT/patches/0006-phase8.patch"
 git apply "$REPO_ROOT/patches/0007-phase9.patch"
+git apply "$REPO_ROOT/patches/0008-phase10.patch"
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift" LiveContainerSwiftUI/Utilities/
@@ -199,6 +200,15 @@ fi
 rm -rf "$REPO_ROOT/packaging/openssl.framework"
 cp -r "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/openssl.framework" "$REPO_ROOT/packaging/openssl.framework"
 file "$REPO_ROOT/packaging/openssl.framework/openssl"
+
+# ----------------------------------------------------------------
+step "現代 ldid の取得（LdidSigner 用、9.4.8）"
+# ----------------------------------------------------------------
+# リフレッシュ署名は ALTSigner（2020年製 ldid: SHA-1 主
+# CodeDirectory・DER エンタイトルメント無し。iOS 27.3 の
+# installd に 0xe8008029 で弾かれる）から、現行 ldid
+# （SideStore/ldid）を使う LdidSigner へ移行しました。
+bash "$REPO_ROOT/scripts/fetch_ldid.sh" "$REPO_ROOT/storeapp" "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos" "$TMP_DIR/altsign"
 
 # ----------------------------------------------------------------
 step "内蔵ストア（StickStore）のビルド"

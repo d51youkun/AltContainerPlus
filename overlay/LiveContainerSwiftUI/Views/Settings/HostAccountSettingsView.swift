@@ -44,7 +44,6 @@ struct HostAccountSettingsView: View {
             savedAccountsSection
             addAccountSection
         }
-        .padding(.horizontal, 16)
         .environment(\.defaultMinListRowHeight, 54)
         .transaction { $0.animation = nil }
         .navigationTitle("Apple ID")
@@ -101,11 +100,11 @@ struct HostAccountSettingsView: View {
                 }
                 if accountStore.certificateBlockedByInstallCertificate {
                     Text("インストールに使われた証明書が登録済みのため、自動では新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直すか、下の「既存を失効して新しい証明書を作成」で失効を承知のうえ作り直してください（その場合も本体の入れ直しが必要です）。")
-                        .font(.footnote)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.orange)
                 } else if let certificateError = accountStore.certificateError {
                     Text(certificateError)
-                        .font(.footnote)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.red)
                 }
                 Button {
@@ -113,10 +112,15 @@ struct HostAccountSettingsView: View {
                 } label: {
                     if isWorking {
                         ProgressView()
+                            .frame(maxWidth: .infinity)
                     } else {
-                        HStack { Text("証明書を用意して本体に設定"); Spacer() }
+                        Text("証明書を用意して本体に設定")
+                            .font(.body.weight(.semibold))
+                            .frame(maxWidth: .infinity)
                     }
                 }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .disabled(isWorking)
                 Button {
                     confirmCreateNewCertificate()
@@ -124,31 +128,38 @@ struct HostAccountSettingsView: View {
                     if isWorking {
                         ProgressView()
                     } else {
-                        HStack { Text("既存を失効して新しい証明書を作成"); Spacer() }
+                        HStack {
+                            Text("既存を失効して新しい証明書を作成")
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(.red)
+                            Spacer()
+                        }
                     }
                 }
                 .disabled(isWorking)
                 Button("サインアウト", role: .destructive) {
                     accountStore.signOut()
                 }
+                .font(.body.weight(.semibold))
             } else {
                 Text("サインインしていません。下からサインインすると、JITなしモード用証明書をこの画面で用意できます。")
                     .foregroundStyle(.secondary)
             }
             if let message {
                 Text(message)
-                    .font(.footnote)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.green)
             }
             if let errorMessage {
                 Text(errorMessage)
-                    .font(.footnote)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.red)
             }
         } header: {
             Text("現在のアカウント")
         } footer: {
             Text("アカウントはStickStoreと共有されます。どちらでログイン・切り替えしても、もう片方に反映されます。StickStoreからの証明書インポートも従来どおり使えます。")
+                .font(.subheadline)
         }
             .alert(
                 "新しい証明書を作成しますか？",
@@ -179,14 +190,14 @@ struct HostAccountSettingsView: View {
                             Text(summary.appleID)
                                 .lineLimit(1)
                             Text(teamDescription(summary))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         Spacer()
                         if summary.isActive {
                             Text("使用中")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.green)
                         } else if switchingAppleID == summary.appleID {
                             ProgressView()
@@ -194,6 +205,7 @@ struct HostAccountSettingsView: View {
                             Button("切り替え") {
                                 switchAccount(summary)
                             }
+                            .font(.body.weight(.semibold))
                             .buttonStyle(.bordered)
                         }
                     }
@@ -241,15 +253,21 @@ struct HostAccountSettingsView: View {
             } label: {
                 if isWorking {
                     ProgressView()
+                        .frame(maxWidth: .infinity)
                 } else {
-                    HStack { Text("サインインして証明書を用意"); Spacer() }
+                    Text("サインインして証明書を用意")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity)
                 }
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(appleID.isEmpty || password.isEmpty || isWorking)
         } header: {
             Text("アカウントを追加")
         } footer: {
             Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証、2FA対応）。資格情報はこの端末内にのみ保存され、StickStoreと共有されます。")
+                .font(.subheadline)
         }
     }
 

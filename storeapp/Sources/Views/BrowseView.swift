@@ -38,8 +38,7 @@ struct BrowseView: View {
 
                     if let error = sourceStore.lastError {
                         Text(error)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                            .stikMessage(.red)
                     }
 
                     newsSection
@@ -47,8 +46,7 @@ struct BrowseView: View {
 
                     if sourceStore.sources.isEmpty && !sourceStore.isLoading {
                         Text("ソースを読み込めていません。下に引いて再読み込みするか、設定を確認してください。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .stikGuidance()
                     }
                 }
                 .padding(.horizontal, 20)
@@ -129,8 +127,7 @@ struct BrowseView: View {
         if !news.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text("ニュース")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .stikSectionHeader()
                     .padding(.horizontal, 6)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 12) {
@@ -148,7 +145,7 @@ struct BrowseView: View {
                                     }
                                     if let date = item.date {
                                         Text(date)
-                                            .font(.caption)
+                                            .font(.subheadline)
                                             .foregroundStyle(.secondary)
                                     }
                                 }
@@ -171,8 +168,7 @@ struct BrowseView: View {
             if !apps.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(index == 0 ? "注目" : source.name)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .stikSectionHeader()
                         .padding(.horizontal, 6)
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(apps) { app in
@@ -189,7 +185,7 @@ struct BrowseView: View {
                                             .lineLimit(1)
                                         if let version = app.latestVersion?.version, !version.isEmpty {
                                             Text("バージョン \(version)")
-                                                .font(.caption)
+                                                .font(.subheadline)
                                                 .foregroundStyle(.secondary)
                                         }
                                     }
@@ -243,7 +239,7 @@ struct AppIconView: View {
 
     private var placeholder: some View {
         RoundedRectangle(cornerRadius: 12)
-            .fill(SettingsStore.accentColor.opacity(0.2))
+            .fill(SettingsStore.accentColor.opacity(0.22))
             .overlay {
                 Image(systemName: "app")
                     .foregroundStyle(SettingsStore.accentColor)

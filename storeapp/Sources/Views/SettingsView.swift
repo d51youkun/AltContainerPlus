@@ -78,24 +78,23 @@ struct SettingsView: View {
                                 sharePayload = SharePayload(urls: [url])
                             }
                         }
+                        .font(.body.weight(.semibold))
                         if accountStore.certificateBlockedByInstallCertificate {
                             Text("このアプリは、インストールに使われた証明書（iLoaderやE-Sign等）で署名されています。その証明書がAppleに登録済みのため、新しい証明書を作成できませんでした。失効するとこのアプリ自体が起動できなくなるため、自動では失効しません。")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .stikMessage(.orange)
                             Button("移行する（証明書を作り直して本体を入れ直す）") {
                                 showingMigrationConfirm = true
                             }
+                            .font(.body.weight(.semibold))
                             Text("移行すると、インストール証明書を失効してStickStore専用の証明書を作成し、本体をその証明書で入れ直します。同じ証明書で入れた他のアプリは起動できなくなります。実行中は本体を終了しないでください。ペアリングとVPN接続が必要です。")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         } else if let certificateError = accountStore.certificateError {
                             Text(certificateError)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
+                                .stikMessage(.red)
                         } else if !accountStore.hasDeveloperCertificate {
                             Text("開発者証明書はまだ用意できていません。ストアを開き直すと自動で用意します。")
-                                .font(.footnote)
-                                .foregroundStyle(.orange)
+                                .stikMessage(.orange)
                         }
                         Button {
                             showingNewCertificateConfirm = true
@@ -103,20 +102,25 @@ struct SettingsView: View {
                             if isCreatingCertificate {
                                 ProgressView()
                             } else {
-                                HStack { Text("既存を失効して新しい証明書を作成"); Spacer() }
+                                HStack {
+                                    Text("既存を失効して新しい証明書を作成")
+                                        .font(.body.weight(.semibold))
+                                        .foregroundStyle(.red)
+                                    Spacer()
+                                }
                             }
                         }
                         .disabled(isCreatingCertificate)
                         if let newCertificateMessage {
                             Text(newCertificateMessage)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .stikGuidance()
                         }
                         Button("サインアウト", role: .destructive) {
                             accountStore.signOut()
                         }
+                        .font(.body.weight(.semibold))
                         Text("サインアウトしても保存済みアカウントは残ります。アカウントの切り替え・削除とApp IDの確認は「アカウント」タブからできます。")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     } else {
                         TextField("Apple ID（メールアドレス）", text: $appleID)
@@ -126,24 +130,29 @@ struct SettingsView: View {
                         SecureField("パスワード", text: $password)
                         if let signInError {
                             Text(signInError)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
+                                .stikMessage(.red)
                         }
                         Button {
                             signIn()
                         } label: {
                             if isSigningIn {
                                 ProgressView()
+                                    .frame(maxWidth: .infinity)
                             } else {
                                 Text("サインイン")
+                                    .font(.body.weight(.semibold))
+                                    .frame(maxWidth: .infinity)
                             }
                         }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                         .disabled(appleID.isEmpty || password.isEmpty || isSigningIn)
                     }
                 } header: {
                     Text("Apple ID")
                 } footer: {
                     Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこの端末内にのみ保存され、StickContainer本体と共有されます。")
+                        .font(.subheadline)
                 }
                 .alert("新しい証明書を作成しますか？", isPresented: $showingNewCertificateConfirm) {
                     Button("失効して新しい証明書を作成", role: .destructive) {
@@ -174,8 +183,7 @@ struct SettingsView: View {
                             Text(pairingService.phase == .waitingForPIN
                                  ? "デバイスに表示された6桁のコードを入力してください"
                                  : "デバイスの応答を待っています…")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .stikGuidance()
                         }
                         HStack {
                             TextField("6桁のコード", text: $pairingPIN)
@@ -198,25 +206,24 @@ struct SettingsView: View {
                         Button("ペアリングファイルを読み込む") {
                             importingPairing = true
                         }
+                        .font(.body.weight(.semibold))
                     }
                     if pairingService.phase == .succeeded {
                         Text("ペアリングを作成しました。")
-                            .font(.footnote)
-                            .foregroundStyle(.green)
+                            .stikMessage(.green)
                     } else if case .failed(let message) = pairingService.phase {
                         Text(message)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                            .stikMessage(.red)
                     }
                     if let pairingMessage {
                         Text(pairingMessage)
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .stikGuidance()
                     }
                 } header: {
                     Text("ペアリング")
                 } footer: {
                     Text("「このデバイスとペアリングする」では、この端末自身とペアリングしてファイルを作成します（LocalDevVPNをオンにしてから実行してください。途中でデバイスに表示される6桁のコードを入力します）。通常はStickContainer本体が保持するペアリングファイルも自動で共有されます（本体やStikDebugが保持しているファイルは、コンテナ内を検索して自動で見つけます）。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                        .font(.subheadline)
                 }
 
                 // MARK: Install identity
@@ -260,6 +267,7 @@ struct SettingsView: View {
                         Text("インストール情報")
                     } footer: {
                         Text("このアプリのプロファイルから自動で読み取った情報です。インストール証明書を自動で失効させない判定と、移行フローの対象確認に使います。Apple IDのメールアドレスはプロファイルに含まれていないため、ここからは取得できません（サインイン中のApple IDが目安になります）。")
+                            .font(.subheadline)
                     }
                 }
 
@@ -292,6 +300,7 @@ struct SettingsView: View {
                     Text("デバイス接続")
                 } footer: {
                     Text("LocalDevVPN使用時は接続先IP 10.7.0.1 のままで使えます。ポートは通常Bonjourで自動検出されます。")
+                        .font(.subheadline)
                 }
 
                 // MARK: Certificate import
@@ -325,39 +334,44 @@ struct SettingsView: View {
                                 sharePayload = SharePayload(urls: urls)
                             }
                         }
+                        .font(.body.weight(.semibold))
                         Button("証明書を削除", role: .destructive) {
                             importedStore.removeAll()
                         }
+                        .font(.body.weight(.semibold))
                     } else {
                         Button("証明書（.p12）を選ぶ") { importingP12 = true }
+                        .font(.body.weight(.semibold))
                         Button("プロファイル（.mobileprovision）を選ぶ") { importingProfile = true }
+                        .font(.body.weight(.semibold))
                         if pendingP12URL != nil || pendingProfileURL != nil {
                             if let pendingP12URL {
                                 Text("証明書: \(pendingP12URL.lastPathComponent)")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             if let pendingProfileURL {
                                 Text("プロファイル: \(pendingProfileURL.lastPathComponent)")
-                                    .font(.caption)
+                                    .font(.subheadline)
                                     .foregroundStyle(.secondary)
                             }
                             SecureField(".p12のパスワード", text: $p12Password)
                             Button("この証明書で署名できるようにする") {
                                 importCertificate()
                             }
+                            .font(.body.weight(.semibold))
                             .disabled(pendingP12URL == nil || pendingProfileURL == nil)
                         }
                         if let certificateMessage {
                             Text(certificateMessage)
-                                .font(.footnote)
-                                .foregroundStyle(.red)
+                                .stikMessage(.red)
                         }
                     }
                 } header: {
                     Text("証明書インポート署名")
                 } footer: {
                     Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。証明書の書き出し（吸い出し）もここからできます。なお、StickContainer本体のJITなしモード用証明書は、本体の設定にある「StickStoreから証明書をインポート」でこのストアからそのまま取り込めるため、書き出しは不要です。")
+                        .font(.subheadline)
                 }
 
                 // MARK: Anisette
@@ -387,10 +401,12 @@ struct SettingsView: View {
                         SettingsStore.preferredAnisetteServer = nil
                         SettingsStore.anisetteServerIsManual = false
                     }
+                    .font(.body.weight(.semibold))
                 } header: {
                     Text("anisetteサーバー")
                 } footer: {
                     Text("SideStoreと同じ優先順位です。既定サーバー（ani.sidestore.io）を最初に試し、失敗したらSideStore公開の一覧の順に切り替えます。失敗が続く場合は別のサーバーを指定してください。")
+                        .font(.subheadline)
                 }
 
                 // MARK: Theme
@@ -409,7 +425,7 @@ struct SettingsView: View {
                 Section {
                     ForEach(sourceStore.sourceURLs, id: \.self) { urlString in
                         Text(urlString)
-                            .font(.caption)
+                            .font(.footnote)
                             .lineLimit(2)
                     }
                     .onDelete { offsets in
@@ -422,6 +438,7 @@ struct SettingsView: View {
                     Text("ソース")
                 } footer: {
                     Text("ソースの追加は「見つける」タブの＋からもできます。")
+                        .font(.subheadline)
                 }
 
                 // MARK: Shortcuts
@@ -434,12 +451,12 @@ struct SettingsView: View {
                         Text("自動リフレッシュ用ショートカットを追加")
                     }
                     Text("ショートカットアプリには、本体の「すべてのアプリをリフレッシュ」アクションも用意されています（「ショートカットを作成」からStickContainerで検索）。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .stikGuidance()
                 } header: {
                     Text("ショートカット")
                 } footer: {
                     Text("追加されるショートカットは「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」の順に自動実行します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。")
+                        .font(.subheadline)
                 }
 
                 // MARK: About
@@ -453,21 +470,18 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.4.7）")
+                        Text("1.0.0（StickStore 9.4.8）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .stikGuidance()
                 }
                 }
-                .scrollContentBackground(.hidden)
-                .contentMargins(.horizontal, 28, for: .scrollContent)
+                .contentMargins(.horizontal, 12, for: .scrollContent)
                 .environment(\.defaultMinListRowHeight, 54)
                 .transaction { $0.animation = nil }
-                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
             }
-            .background(GlassPageBackground())
+            .background(Color(UIColor.systemGroupedBackground))
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in
                 switch result {
                 case .success(let url):

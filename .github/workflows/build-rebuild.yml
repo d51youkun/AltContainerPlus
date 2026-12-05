@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.4.7"
+  ACP_VERSION: "9.4.8"
 
 jobs:
   build:
-    name: Build StickContainer 9.4.7 (rebuild)
+    name: Build StickContainer 9.4.8 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -37,6 +37,7 @@ jobs:
           git apply ../acp/patches/0005-phase7.patch
           git apply ../acp/patches/0006-phase8.patch
           git apply ../acp/patches/0007-phase9.patch
+          git apply ../acp/patches/0008-phase10.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
@@ -81,6 +82,16 @@ jobs:
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/altsign-build.log | head -30; exit $code; fi
           cp -r /tmp/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework acp/storeapp/Vendor/AltSignBuild/
           file acp/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign
+      - name: Fetch modern ldid for LdidSigner
+        # 9.4.8: refresh/install signing moves from ALTSigner
+        # (pinned AltSign's 2020-era ldid: SHA-1 primary
+        # CodeDirectory, no DER entitlements — rejected by
+        # installd on iOS 27.3 with 0xe8008029) to a current
+        # ldid (SideStore/ldid) compiled into StoreApp.
+        # fetch_ldid.sh also prepares the AltOpenSSL link copy
+        # and normalized OpenSSL headers.
+        run: |
+          bash acp/scripts/fetch_ldid.sh "$PWD/acp/storeapp" /tmp/altsign-derived/Build/Products/Release-iphoneos /tmp/altsign
       - name: Embed account support into host
         # 9.4.0: the host signs in with the Apple ID and prepares
         # the JIT-less certificate itself. It compiles the same
@@ -210,7 +221,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.4.7
+    name: Release rebuild-9.4.8
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -231,13 +242,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.4.7
+      - name: Publish prerelease rebuild-9.4.8
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.4.7
-          name: StickContainer 9.4.7 (rebuild preview)
+          tag_name: rebuild-9.4.8
+          name: StickContainer 9.4.8 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.4.7.txt
+          body_path: release_notes/9.4.8.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa

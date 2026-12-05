@@ -15,10 +15,24 @@ targets:
     sources:
       - path: Sources
       - path: Resources/Assets.xcassets
+      # 9.4.8: libplist (ldid's plist parser) + ldid's lookup2
+      # hash, fetched in CI from SideStore/ldid into Vendor/ldid.
+      # ldid.cpp itself is compiled into LdidSigner.mm.
+      - path: Vendor/ldid/libplist-src
+        compilerFlags: ["-w", "-Dunix=1"]
+      - path: Vendor/ldid/lookup2.c
+        compilerFlags: ["-w"]
     dependencies:
       - package: ZIPFoundation
         product: ZIPFoundation
       - framework: Vendor/AltSignBuild/AltSign.framework
+        embed: false
+        codeSign: false
+      # 9.4.8: LdidSigner links AltSign's own OpenSSL 1.0.2
+      # directly (the single AltOpenSSL copy embedded in the
+      # host app; CI prepares this link copy with the runtime
+      # install name @rpath/AltOpenSSL.framework/AltOpenSSL).
+      - framework: Vendor/AltSignBuild/AltOpenSSL.framework
         embed: false
         codeSign: false
     settings:
@@ -30,13 +44,15 @@ targets:
         INFOPLIST_FILE: Resources/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_OBJC_BRIDGING_HEADER: Sources/StoreApp-Bridging-Header.h
-        HEADER_SEARCH_PATHS: "$(SRCROOT)/Vendor/idevice"
+        HEADER_SEARCH_PATHS: "$(SRCROOT)/Vendor/idevice $(SRCROOT)/Vendor/ldid $(SRCROOT)/Vendor/ldid/libplist/include $(SRCROOT)/Vendor/ldid/libplist/src $(SRCROOT)/Vendor/ldid/libplist/libcnary/include $(SRCROOT)/Vendor/AltOpenSSLHeaders"
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/Vendor/AltSignBuild"
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGNING_ALLOWED: NO
         CODE_SIGNING_REQUIRED: NO
         CODE_SIGN_ENTITLEMENTS: ""
         SWIFT_VERSION: "5.0"
+        CLANG_CXX_LANGUAGE_STANDARD: "gnu++14"  # ldid uses std::auto_ptr (SideStore builds it as C++14)
+        GCC_C_LANGUAGE_STANDARD: "gnu11"
         ENABLE_BITCODE: NO
         # @loader_path/.. is the entry that actually resolves
         # AltSign on device: StoreApp runs as a guest framework

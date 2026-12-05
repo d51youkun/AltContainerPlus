@@ -57,7 +57,7 @@ struct AppDetailView: View {
                                 .textInputAutocapitalization(.never)
                                 .font(.system(.body, design: .monospaced))
                             Text("証明書インポートで署名する場合、プロファイルのバンドルIDに合わせる必要があります。")
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                         }
 
@@ -76,7 +76,7 @@ struct AppDetailView: View {
                                         Text(ext.name)
                                         Spacer()
                                         Text(ext.bundleIdentifier)
-                                            .font(.caption)
+                                            .font(.subheadline)
                                             .foregroundStyle(.secondary)
                                             .lineLimit(1)
                                     }
@@ -89,7 +89,7 @@ struct AppDetailView: View {
                             Section("権限（エンタイトルメント）") {
                                 ForEach(entitlements, id: \.self) { entitlement in
                                     Text(entitlement)
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
                             }
@@ -105,22 +105,20 @@ struct AppDetailView: View {
                             case .appleID:
                                 if accountStore.isSignedIn {
                                     Text("サインイン中: \(accountStore.appleID ?? "")")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 } else {
                                     Text("設定タブでApple IDにサインインしてください。")
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
+                                        .stikMessage(.orange)
                                 }
                             case .importedCertificate:
                                 if importedStore.hasCertificate {
                                     Text("プロファイル: \(importedStore.profileBundleIdentifier ?? "")")
-                                        .font(.caption)
+                                        .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 } else {
                                     Text("設定タブで.p12と.mobileprovisionを取り込んでください。")
-                                        .font(.caption)
-                                        .foregroundStyle(.orange)
+                                        .stikMessage(.orange)
                                 }
                             }
                         }
@@ -135,14 +133,15 @@ struct AppDetailView: View {
                                 )
                             } label: {
                                 Text("インストール")
+                                    .font(.body.weight(.semibold))
                                     .frame(maxWidth: .infinity)
                             }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
                             .disabled(coordinator.isWorking || !canInstall)
                         }
                     }
-                    .scrollContentBackground(.hidden)
-                    .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
-                    .background(GlassPageBackground())
+                    .environment(\.defaultMinListRowHeight, 54)
                 } else {
                     ProgressView("読み込んでいます…")
                 }

@@ -125,7 +125,7 @@ struct SystemAppSettingsView: View {
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Text("バージョン \(appInfo.version() ?? "")")
-                            .font(.caption)
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -158,13 +158,14 @@ struct SystemAppSettingsView: View {
                 }
                 if let message {
                     Text(message)
-                        .font(.footnote)
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             } header: {
                 Text("ホーム画面")
             } footer: {
                 Text("「ホーム画面に追加」は構成プロファイルを開きます。インストールすると、ホーム画面に\(name)のアイコンが追加され、タップで直接起動します。")
+                    .font(.subheadline)
             }
 
             Section {

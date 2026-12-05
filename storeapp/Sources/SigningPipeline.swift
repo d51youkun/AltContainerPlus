@@ -9,7 +9,7 @@
 //  Signing methods:
 //   - Apple ID: AltSign talks to Apple (team, device registration,
 //     certificate, App IDs + groups, provisioning profiles), then
-//     ALTSigner signs the .app in place.
+//     LdidSigner (current ldid) signs the .app in place.
 //   - Imported certificate: the user's .p12 + .mobileprovision pair
 //     signs directly, no Apple ID involved.
 //
@@ -125,7 +125,7 @@ final class SigningPipeline {
         // object is recreated from disk on access), so reload the
         // main application from the rewritten Info.plist. Without
         // this, every later step — App ID registration, profile
-        // matching in ALTSigner, the refresh registry — kept
+        // matching in the signer, the refresh registry — kept
         // using the IPA's original bundle ID.
         guard let reloaded = ALTApplication(fileURL: prepared.appURL) else {
             throw PipelineError.noAppBundle
@@ -309,7 +309,7 @@ final class SigningPipeline {
             // refresh). AltStore/SideStore (and iLoader)
             // register "<groupID>.<teamID>" instead: unique to
             // the team, and the same app-group container across
-            // refreshes. ALTSigner rewrites the signed
+            // refreshes. The signer rewrites the signed
             // entitlements to the profile's groups.
             if let groups = app.entitlements[ALTEntitlement.appGroups] as? [String], !groups.isEmpty {
                 if appGroupsCache == nil {
@@ -372,22 +372,24 @@ final class SigningPipeline {
 
         progress("署名しています…")
         RefreshDiagnostics.step("署名")
-        let signer = ALTSigner(team: team, certificate: certificate)
+        // 9.4.8: sign with current ldid (LdidSigner), not
+        // ALTSigner. The pinned AltSign's 2020-era ldid emits
+        // pre-iOS-15 signatures (SHA-1 primary CodeDirectory,
+        // no DER entitlements) that installd on iOS 27.3
+        // rejects with 0xe8008029 "The code signature version
+        // is no longer supported" — refresh could never
+        // complete. LdidSigner is synchronous; keep it off
+        // the cooperative pool.
+        let appURL = prepared.appURL
+        let signingCertificate = certificate
+        let signingProfiles = profiles
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            // Resume-once: a second callback would trap on the
-            // checked continuation and kill the app mid-refresh.
-            let lock = NSLock()
-            var resumed = false
-            _ = signer.signApp(at: prepared.appURL, provisioningProfiles: profiles) { success, error in
-                lock.lock()
-                let shouldResume = !resumed
-                resumed = true
-                lock.unlock()
-                guard shouldResume else { return }
-                if success {
+            DispatchQueue.global(qos: .userInitiated).async {
+                do {
+                    try LdidSigner.signApp(at: appURL, certificate: signingCertificate, provisioningProfiles: signingProfiles)
                     continuation.resume(returning: ())
-                } else {
-                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -20, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"]))
+                } catch {
+                    continuation.resume(throwing: error)
                 }
             }
         }
@@ -404,23 +406,10 @@ final class SigningPipeline {
             throw PipelineError.profileBundleIDMismatch(profile: profileID, app: appID)
         }
         progress("インポートした証明書で署名しています…")
-        let account = ALTAccount()
-        account.appleID = ""
-        account.identifier = ""
-        let team = ALTTeam(name: pair.profile.name, identifier: pair.profile.teamIdentifier, type: .individual, account: account)
-        let signer = ALTSigner(team: team, certificate: pair.certificate)
-        let semaphore = DispatchSemaphore(value: 0)
-        var signError: Error?
-        _ = signer.signApp(at: prepared.appURL, provisioningProfiles: [pair.profile]) { success, error in
-            if !success {
-                signError = error ?? NSError(domain: "StickContainer", code: -22, userInfo: [NSLocalizedDescriptionKey: "署名に失敗しました"])
-            }
-            semaphore.signal()
-        }
-        semaphore.wait()
-        if let signError {
-            throw signError
-        }
+        // 9.4.8: current ldid via LdidSigner (see the Apple ID
+        // path above); ALTSigner's 2020-era signatures are
+        // rejected by installd on iOS 27.3 (0xe8008029).
+        try LdidSigner.signApp(at: prepared.appURL, certificate: pair.certificate, provisioningProfiles: [pair.profile])
     }
 
     /// Whether an identifier from Apple's list endpoints

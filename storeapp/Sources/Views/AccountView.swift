@@ -47,10 +47,11 @@ struct AccountView: View {
                     addAccountSection
                     appIDsSection
                 }
-                .scrollContentBackground(.hidden)
-                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
+                .contentMargins(.horizontal, 12, for: .scrollContent)
+                .environment(\.defaultMinListRowHeight, 54)
+                .transaction { $0.animation = nil }
             }
-            .background(GlassPageBackground())
+            .background(Color(UIColor.systemGroupedBackground))
             .task {
                 accountStore.reloadSharedState()
                 await accountStore.refreshAppIDs()
@@ -122,36 +123,34 @@ struct AccountView: View {
                 }
                 if accountStore.certificateBlockedByInstallCertificate {
                     Text("インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直してください。")
-                        .font(.footnote)
-                        .foregroundStyle(.orange)
+                        .stikMessage(.orange)
                 } else if let certificateError = accountStore.certificateError {
                     Text(certificateError)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                        .stikMessage(.red)
                 }
                 if let identity = accountStore.installIdentity,
                    let team = accountStore.team,
                    !identity.teamIdentifiers.contains(team.identifier) {
                     Text("本体は別チーム（\(identity.teamName ?? identity.teamIdentifiers.first ?? "")）でインストールされています。このアカウントで本体をリフレッシュすると、現在のアカウント用バンドルIDで別コピーとして入ります（元のアプリとデータは残ります）。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .stikGuidance()
                 }
                 Button("サインアウト", role: .destructive) {
                     accountStore.signOut()
                 }
+                .font(.body.weight(.semibold))
             } else {
                 Text("サインインしていません。下の「アカウントを追加」からサインインしてください。")
                     .foregroundStyle(.secondary)
             }
             if let accountError {
                 Text(accountError)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
+                    .stikMessage(.red)
             }
         } header: {
             Text("現在のアカウント")
         } footer: {
             Text("アカウントはStickContainer本体と共有されます。本体でログインしても、こちらに反映されます。")
+                .font(.subheadline)
         }
     }
 
@@ -169,14 +168,14 @@ struct AccountView: View {
                             Text(summary.appleID)
                                 .lineLimit(1)
                             Text(teamDescription(summary))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
                         Spacer()
                         if summary.isActive {
                             Text("使用中")
-                                .font(.caption.weight(.semibold))
+                                .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.green)
                         } else if switchingAppleID == summary.appleID {
                             ProgressView()
@@ -184,6 +183,7 @@ struct AccountView: View {
                             Button("切り替え") {
                                 switchAccount(summary)
                             }
+                            .font(.body.weight(.semibold))
                             .buttonStyle(.bordered)
                         }
                     }
@@ -199,6 +199,7 @@ struct AccountView: View {
                 Text("保存済みアカウント")
             } footer: {
                 Text("切り替えると、そのアカウントのセッション・チーム・証明書に切り替わります。左スワイプで保存済みアカウントを削除できます。")
+                    .font(.subheadline)
             }
         }
     }
@@ -230,15 +231,21 @@ struct AccountView: View {
             } label: {
                 if isAddingAccount {
                     ProgressView()
+                        .frame(maxWidth: .infinity)
                 } else {
                     Text("サインインして保存")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity)
                 }
             }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
             .disabled(newAppleID.isEmpty || newPassword.isEmpty || isAddingAccount)
         } header: {
             Text("アカウントを追加")
         } footer: {
             Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。資格情報はこの端末内にのみ保存され、本体と共有されます。")
+                .font(.subheadline)
         }
     }
 
@@ -272,8 +279,7 @@ struct AccountView: View {
                 }
                 if let appIDError = accountStore.appIDError {
                     Text(appIDError)
-                        .font(.footnote)
-                        .foregroundStyle(.red)
+                        .stikMessage(.red)
                 }
                 if accountStore.appIDs.count > 8 {
                     StikSearchField(text: $appIDSearch, prompt: "App IDを検索")
@@ -285,7 +291,7 @@ struct AccountView: View {
                                 .font(.subheadline)
                                 .lineLimit(1)
                             Text(appIDDescription(appID))
-                                .font(.caption)
+                                .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
@@ -302,6 +308,7 @@ struct AccountView: View {
             Text("App ID")
         } footer: {
             Text("無料アカウントでは、App IDは7日間で10件まで登録できます（拡張も1件ずつ数えます）。不要なApp IDを削除すると枠を空けられますが、削除したApp IDのアプリは次回リフレッシュ時に作り直しになります。")
+                .font(.subheadline)
         }
     }
 

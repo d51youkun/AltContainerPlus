@@ -97,8 +97,7 @@ struct MyAppsView: View {
 
                     if let errorText {
                         Text(errorText)
-                            .font(.footnote)
-                            .foregroundStyle(.red)
+                            .stikMessage(.red)
                     }
 
                     appSection(title: "Apple IDで署名", apps: appleIDApps)
@@ -108,8 +107,7 @@ struct MyAppsView: View {
 
                     if apps.isEmpty && !isLoading {
                         Text("デバイス上のアプリを取得できていません。VPN（LocalDevVPN等）とペアリングを確認してください。")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .stikGuidance()
                     }
                 }
                 .padding(.horizontal, 20)
@@ -184,8 +182,7 @@ struct MyAppsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text(title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .stikSectionHeader()
                     Spacer()
                     Text("\(sectionApps.count)個のアプリ")
                         .font(.subheadline)
@@ -223,8 +220,7 @@ struct MyAppsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("リフレッシュできます")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .stikSectionHeader()
                     Spacer()
                     Text("\(items.count)個のアプリ")
                         .font(.subheadline)
@@ -254,11 +250,11 @@ struct MyAppsView: View {
                                     coordinator.refreshAdoptable(installed: item.installed, sourceApp: item.source, accountStore: accountStore, importedStore: importedStore)
                                 } label: {
                                     Text("リフレッシュ")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(SettingsStore.accentColor)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 7)
-                                        .background(SettingsStore.accentColor.opacity(0.12), in: Capsule())
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 8)
+                                        .background(SettingsStore.accentColor, in: Capsule())
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(coordinator.isWorking)
@@ -269,8 +265,7 @@ struct MyAppsView: View {
                     }
                 }
                 Text("他のツール（E-Signなど）で入れたアプリです。リフレッシュすると、ソースの最新版を署名して同じアプリに上書きインストールします（データは引き継がれます）。一度リフレッシュすると、次回からは通常の管理対象になります。")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .stikGuidance()
                     .padding(.horizontal, 6)
             }
         }
@@ -289,15 +284,13 @@ struct MyAppsView: View {
                 } label: {
                     HStack {
                         Text("その他のアプリ")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .stikSectionHeader()
                         Spacer()
                         Text("\(sectionApps.count)個のアプリ")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         Image(systemName: expanded ? "chevron.up" : "chevron.down")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .stikSectionHeader()
                     }
                     .padding(.horizontal, 6)
                     .contentShape(Rectangle())
@@ -339,10 +332,10 @@ struct MyAppsView: View {
                     coordinator.refresh(record: record, accountStore: accountStore, importedStore: importedStore)
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(SettingsStore.accentColor)
-                        .padding(8)
-                        .background(SettingsStore.accentColor.opacity(0.12), in: Circle())
+                        .font(.body.weight(.bold))
+                        .foregroundStyle(.white)
+                        .padding(9)
+                        .background(SettingsStore.accentColor, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .disabled(coordinator.isWorking)
@@ -425,7 +418,7 @@ private struct ManagedAppIconView: View {
                     .aspectRatio(contentMode: .fill)
             } else {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(SettingsStore.accentColor.opacity(0.15))
+                    .fill(SettingsStore.accentColor.opacity(0.22))
                     .overlay {
                         Text(String(name.prefix(1)))
                             .font(.title3.weight(.bold))

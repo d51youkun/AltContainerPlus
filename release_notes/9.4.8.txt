@@ -1,0 +1,29 @@
+StickContainer 9.4.8 (rebuild preview)
+
+■ リフレッシュが 0xe8008029 で失敗する問題への対応
+StickStore のリフレッシュ／インストール署名を、AltSign 内蔵の
+2020年製 ldid から現行 ldid（SideStore/ldid）へ移行しました。
+旧署名は SHA-1 主 CodeDirectory・DER エンタイトルメント無しの
+iOS 15 以前形式で、iOS 27.3 の installd に
+「The code signature version is no longer supported (0xe8008029)」
+で弾かれていました。新署名は SHA-256 主 CodeDirectory＋
+DER エンタイトルメントで、codesign / iLoader と同形式です。
+JITなしモードのゲスト署名（ZSign）も SHA-256 主に変更し、
+JITレス診断ではライブラリ検証の失敗理由も表示します。
+
+■ UI の見にくさ改善
+ダークモードでタイトルや見出しが背景に溶けて見えなかった
+問題を修正しました（背景がライト固定だったのが原因）。
+あわせて、カードと検索欄を不透明なシステム色に、設定系
+画面をシステム背景に統一し、エラー・警告・説明文の文字を
+大きく濃く、主要ボタンを塗りつぶし表示にしました。
+アクセントカラーはダークモードで明るい色に切り替わります。
+
+■ 確認してほしいこと
+1. StickStore のマイアプリから本体リフレッシュが完走するか
+2. ダークモードでタイトル・見出し・設定画面が読めるか
+3. JITレスモード診断のテストが通るか（失敗時は理由表示を
+   送ってください）
+
+■ ターミナルからのインストール（a-Shell 等）
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh

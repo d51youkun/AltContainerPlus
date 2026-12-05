@@ -1,0 +1,93 @@
+diff --git a/LiveContainer/LCMachOUtils.h b/LiveContainer/LCMachOUtils.h
+index 9bfec95..8ad1ad5 100644
+--- a/LiveContainer/LCMachOUtils.h
++++ b/LiveContainer/LCMachOUtils.h
+@@ -19,3 +19,8 @@ struct mach_header_64 *LCGetLoadedImageHeader(int i0, const char* name);
+ NSString* getEntitlementXML(struct mach_header_64* header, void** entitlementXMLPtrOut);
+ NSString* getExecutableEntitlementXML(NSString* path);
+ bool checkCodeSignature(const char* path);
++// StickContainer 9.4.8: human-readable reason the last
++// checkCodeSignature call failed (F_ADDFILESIGS_RETURN /
++// F_CHECK_LV), or nil if it succeeded. The diagnostic view
++// surfaces this instead of a bare "certificate invalid".
++NSString* _Nullable LCCheckCodeSignatureError(void);
+diff --git a/LiveContainer/LCMachOUtils.m b/LiveContainer/LCMachOUtils.m
+index 15d8efa..2e23571 100644
+--- a/LiveContainer/LCMachOUtils.m
++++ b/LiveContainer/LCMachOUtils.m
+@@ -522,7 +522,14 @@ NSString* getEntitlementXML(struct mach_header_64* header, void** entitlementXML
+     return ans;
+ }
+ 
++static NSString* _Nullable gLCCheckCodeSignatureError = nil;
++
++NSString* _Nullable LCCheckCodeSignatureError(void) {
++    return gLCCheckCodeSignatureError;
++}
++
+ bool checkCodeSignature(const char* path) {
++    gLCCheckCodeSignatureError = nil;
+     __block bool checked = false;
+     __block bool ans = false;
+     LCParseMachO(path, true, ^(const char *path, struct mach_header_64 *header, int fd, void *filePtr) {
+@@ -533,6 +540,7 @@ bool checkCodeSignature(const char* path) {
+         
+         struct code_signature_command* codeSignatureCommand = findSignatureCommand(header);
+         if(!codeSignatureCommand) {
++            gLCCheckCodeSignatureError = @"署名が見つかりませんでした（LC_CODE_SIGNATURE がありません）";
+             return;
+         }
+         off_t sliceOffset = (void*)header - filePtr;
+@@ -542,6 +550,7 @@ bool checkCodeSignature(const char* path) {
+         siginfo.fs_blob_size  = codeSignatureCommand->datasize;
+         int addFileSigsReault = fcntl(fd, F_ADDFILESIGS_RETURN, &siginfo);
+         if ( addFileSigsReault == -1 ) {
++            gLCCheckCodeSignatureError = [NSString stringWithFormat:@"署名の登録に失敗しました（F_ADDFILESIGS_RETURN: %s）", strerror(errno)];
+             ans = false;
+             return;
+         }
+@@ -558,6 +567,7 @@ bool checkCodeSignature(const char* path) {
+             ans = true;
+             return;
+         } else {
++            gLCCheckCodeSignatureError = [NSString stringWithFormat:@"ライブラリ検証に失敗しました（F_CHECK_LV: %s）", messageBuffer[0] ? messageBuffer : strerror(errno)];
+             ans = false;
+             return;
+         }
+diff --git a/LiveContainerSwiftUI/Utilities/LCUtils.m b/LiveContainerSwiftUI/Utilities/LCUtils.m
+index 9cb1f16..e54a7ff 100644
+--- a/LiveContainerSwiftUI/Utilities/LCUtils.m
++++ b/LiveContainerSwiftUI/Utilities/LCUtils.m
+@@ -287,7 +287,13 @@
+         } else if (checkCodeSignature([tmpLibPath UTF8String])) {
+             completionHandler(YES, signError);
+         } else {
+-            completionHandler(NO, [NSError errorWithDomain:NSBundle.mainBundle.bundleIdentifier code:2 userInfo:@{NSLocalizedDescriptionKey: @"lc.signer.latestCertificateInvalidErr"}]);
++            // StickContainer 9.4.8: surface the actual
++            // library-validation failure reason; the bare
++            // "certificate invalid" message sent users (and
++            // us) chasing the wrong cause.
++            NSString* reason = LCCheckCodeSignatureError();
++            NSString* message = reason ? [NSString stringWithFormat:@"lc.signer.latestCertificateInvalidErr\n%@", reason] : @"lc.signer.latestCertificateInvalidErr";
++            completionHandler(NO, [NSError errorWithDomain:NSBundle.mainBundle.bundleIdentifier code:2 userInfo:@{NSLocalizedDescriptionKey: message}]);
+         }
+         [NSFileManager.defaultManager removeItemAtPath:tmpLibPath error:nil];
+     });
+diff --git a/ZSign/openssl.cpp b/ZSign/openssl.cpp
+index 0da92a8..dc6f8d9 100644
+--- a/ZSign/openssl.cpp
++++ b/ZSign/openssl.cpp
+@@ -590,7 +590,12 @@ ZSignAsset::ZSignAsset()
+ 	m_x509Cert = NULL;
+ 	m_bAdhoc = false;
+ 	m_bSingleBinary = false;
+-	m_bSHA256Only = false;
++	// StickContainer 9.4.8: SHA-256-only CodeDirectory.
++	// SHA-1-primary signatures are rejected on iOS 27.3
++	// (installd 0xe8008029, library-validation failure in
++	// the JIT-less diagnostic), while codesign/isideload
++	// output (SHA-256 primary) is accepted.
++	m_bSHA256Only = true;
+ }
+ 
+ bool ZSignAsset::Init(
