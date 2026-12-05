@@ -15,8 +15,9 @@
 #
 # 成果物は .local-build/out/ に StickContainer.ipa と
 # StickContainer-Lite.ipa ができます（未署名）。
-# 公開（リリース作成・ソース JSON 更新）は行いません。
-# それらは従来どおり GitHub Actions 側の仕事です。
+# このスクリプト自体は公開を行いません。ビルドから GitHub
+# リリース公開・ソース JSON 更新まで1コマンドで済ませたい
+# 場合は scripts/build_and_release.sh を使ってください。
 #
 # 使い方:
 #   git clone https://github.com/d51youkun/StickContainer.git -b rebuild
@@ -138,7 +139,8 @@ python3 "$REPO_ROOT/scripts/merge_xcstrings.py" Resources/Localizable.xcstrings 
 step "ストア依存の取得（idevice / AltSign）"
 # ----------------------------------------------------------------
 mkdir -p "$REPO_ROOT/storeapp/Vendor/idevice" "$REPO_ROOT/storeapp/Vendor/AltSignBuild"
-curl -sL "https://github.com/StikDebug/StikDebug/archive/$STIKDEBUG_COMMIT.zip" -o "$TMP_DIR/stik.zip"
+echo "StikDebug の zip をダウンロードしています（大きいので数分かかります）…"
+curl -fL --progress-bar "https://github.com/StikDebug/StikDebug/archive/$STIKDEBUG_COMMIT.zip" -o "$TMP_DIR/stik.zip"
 rm -rf "$TMP_DIR/stik"
 mkdir -p "$TMP_DIR/stik"
 unzip -q "$TMP_DIR/stik.zip" -d "$TMP_DIR/stik"
@@ -231,4 +233,4 @@ echo "StickContainer ${VERSION} の未署名 IPA ができました:"
 ls -la "$OUT_DIR/StickContainer.ipa" "$OUT_DIR/StickContainer-Lite.ipa"
 echo ""
 echo "インストールは E-Sign / iLoader / StickStore などで署名してください。"
-echo "公開（リリース作成・ソース JSON の更新）は GitHub Actions 側で行います。"
+echo "GitHub リリースへの公開まで行う場合は scripts/build_and_release.sh を使ってください。"

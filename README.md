@@ -80,21 +80,19 @@ curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly
 
 GitHub Actions（`build-rebuild.yml`、Xcode 27）が未署名 IPA をビルドし、`rebuild-<バージョン>` の prerelease として公開します。リリース時にソース JSON（nightly アセット）は自動で最新版に更新されます。
 
-### Macでローカルビルド
+### Macでローカルビルド＋公開（1コマンド）
 
-Mac（Xcode 26以上、CI と揃えるなら 27.2 推奨）があれば、CI と同じ工程を手元で再現できます。リポジトリを取得してスクリプトを実行するだけです。
+Mac（Xcode 26以上、CI と揃えるなら 27.2 推奨）があれば、ビルドから GitHub リリース公開まで1コマンドで完結します。git 操作はスクリプトが全部やります。
 
 ```sh
-git clone https://github.com/d51youkun/StickContainer.git -b rebuild
-cd StickContainer
-bash scripts/build_local.sh
+curl -fsSL https://raw.githubusercontent.com/d51youkun/StickContainer/rebuild/scripts/build_and_release.sh | bash
 ```
 
-- スクリプトは前提チェック（macOS / Xcode バージョン / 必要なコマンド）から始まり、XcodeGen が無ければ Homebrew 経由で自動取得します（brew が無い場合は案内を表示して止まります）。
-- 工程は CI と同一です：上流 LiveContainer（nightly ピン留め）の取得 → パッチ適用とオーバーレイ配置 → AltSign・内蔵ストアのビルド → ホストのアーカイブ → 未署名 IPA のパッケージング。
-- 成果物は `.local-build/out/StickContainer.ipa` と `StickContainer-Lite.ipa`（未署名）です。インストール時は E-Sign / iLoader / StickStore などで署名してください。
-- Apple ID でサインイン済みの Mac では、末尾でリフレッシュ用ショートカット（`.shortcut`）の署名も試みます。失敗しても本体のビルドは成功扱いになります。
-- ローカルビルドは公開を行いません。リリース作成とソース JSON の更新は GitHub Actions 側で行います。
+- やること：`~/StickContainer` が無ければ clone、あれば rebuild ブランチを最新に pull → CI と同じ工程で未署名 IPA をビルド → タグ `rebuild-<バージョン>` の prerelease を作成（既存ならアセット差し替え）して IPA を添付 → ソース JSON を更新して nightly アセットへ再アップロード（StickStore のソースから新版が見える状態になります）。チェックアウト先は環境変数 `STICKCONTAINER_DIR` で変更できます。
+- 公開には GitHub CLI（`gh`）を使います。初回だけ `brew install gh` と `gh auth login` が必要です（未導入・未認証の場合はスクリプトが案内を表示して止まります）。
+- ビルド工程は CI と同一です：上流 LiveContainer（nightly ピン留め）の取得 → パッチ適用とオーバーレイ配置 → AltSign・内蔵ストアのビルド → ホストのアーカイブ → 未署名 IPA のパッケージング。XcodeGen が無ければ Homebrew 経由で自動取得します。
+- Apple ID でサインイン済みの Mac では、リフレッシュ用ショートカット（`.shortcut`）の署名も試みます。失敗しても本体のビルド・公開は成功扱いになります。
+- 公開せずビルドだけしたい場合は、チェックアウト先で `bash scripts/build_local.sh` を実行してください。成果物は `.local-build/out/StickContainer.ipa` と `StickContainer-Lite.ipa`（未署名）です。
 
 ## ライセンス
 
