@@ -45,7 +45,7 @@ struct HostAccountSettingsView: View {
             addAccountSection
         }
         .environment(\.defaultMinListRowHeight, 54)
-        .transaction { $0.animation = nil }
+        .padding(.horizontal, 8)
         .navigationTitle("Apple ID")
         .task {
             accountStore.reloadSharedState()
