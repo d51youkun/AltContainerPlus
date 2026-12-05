@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.4/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.5/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27542442,
+      "size": 27551063,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.4.4",
-      "versionDate": "2026-12-05T09:07:02Z",
-      "versionDescription": "- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。\n- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。",
+      "version": "9.4.5",
+      "versionDate": "2026-12-05T09:19:52Z",
+      "versionDescription": "- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。\n- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。\n- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。\n- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。\n- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。\n- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。",
       "versions": [
+        {
+          "buildVersion": "9.4.5",
+          "date": "2026-12-05T09:19:52Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.5/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.4.5\n- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。\n- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。\n- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。\n- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。\n- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。\n- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。\n- 作成した証明書はJITなしモード用として本体に設定され、共有アカウント保存／CertMirrorにも同期されるため、StickStore側にも反映されます。",
+          "size": 27551063,
+          "version": "9.4.5"
+        },
         {
           "buildVersion": "9.4.4",
           "date": "2026-12-05T09:07:02Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.3.0\n- エラー7460の根本原因を修正しました。AltSignはポータルのエラー7460を「コード0＋説明文の中に番号」という形で返すため、9.2.0の「コード7460なら失効して作り直す」分岐が実機では一度も動いていませんでした。9.3.0では説明文の内容でも判定し、証明書の作成前に登録状況を確認してから進みます\n- インストール証明書の自動検出を追加しました。本体のプロファイル（embedded.mobileprovision）を自動で読み取り、チーム名・App ID・証明書シリアル・有効期限を設定の「インストール情報」に表示します。この証明書は本体の命綱なので、証明書作成の邪魔になっていても自動では失効しません\n- 「移行」フローを追加しました。インストール証明書しか登録がなく作成がブロックされる場合、設定に理由と移行ボタンが表示されます。確認のうえ実行すると、インストール証明書の失効→StickStore専用証明書の作成→本体の入れ直しまでを一括で行い、以降は通常の署名・リフレッシュ・証明書インポートが自前証明書で完結します（同じ証明書で入れた他のアプリは起動できなくなるため、実行は手動確認制です）\n- ペアリングファイルの自動検出を強化しました。本体やStikDebugが保持しているファイルをコンテナ内から検索して見つけるため、本体からの共有（種まき）が走っていない状態でも「未設定」になりにくくなりました\n- Mac用ローカルビルドスクリプト（scripts/build_local.sh）を追加しました。CIと同じ工程をMacで再現でき、未署名IPAを手元でビルドできます（READMEの「Macでローカルビルド」参照）\n- なお、Apple IDのメールアドレスはプロファイルに含まれていないため自動取得はできません。証明書の秘密鍵も端末の外（iLoader等）にあるため、証明書そのものの自動取り込みはできません。上記の移行フローが、その場合の完結手段です",
           "size": 26275255,
           "version": "9.3.0"
-        },
-        {
-          "buildVersion": "9.2.0",
-          "date": "2026-12-05T02:46:46Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.2.0/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.2.0\n- リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています\n- 署名まわりの根本修正：E-Signなどから取り込んだ証明書ペア（.p12＋.mobileprovision）を第一の署名ソースにしました。プロファイルの対象と一致するアプリのリフレッシュでは、Apple IDより先にこのペアで署名します\n- エラー7460対策：チームに既存の開発者証明書（または保留中のリクエスト）がある場合、既存の証明書を失効させてから作り直すフォールバックを追加しました\n- 証明書の保存を二重化しました（キーチェーン＋ファイルミラー）。ホストの設定にある「StickStoreから証明書をインポート」も、キーチェーンに見つからない場合はミラーから読みます。「内蔵ストアに証明書がありません」のまま失敗し続ける状態を解消します\n- 証明書の保存結果を検証するようにしました。用意に失敗した場合は、理由を設定画面に表示します（サインイン成功扱いのまま静かに失敗するのをやめました）\n- ホストのアプリ一覧で、内蔵ストアの行の名前を「StickStore」にしました",
-          "size": 26242251,
-          "version": "9.2.0"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。",
+      "date": "2026-12-05T09:19:52Z",
+      "identifier": "stickcontainer-9.4.5",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.4.5"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.3.0"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています",
-      "date": "2026-12-05T02:46:46Z",
-      "identifier": "stickcontainer-9.2.0",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.2.0"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
