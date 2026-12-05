@@ -178,6 +178,7 @@ struct SystemAppSettingsView: View {
             } header: {
                 Text("システムアプリ")
             }
+            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
 
             Section {
                 Button {
@@ -208,6 +209,7 @@ struct SystemAppSettingsView: View {
                 Text("「ホーム画面に追加」は構成プロファイルを開きます。インストールすると、ホーム画面に\(name)のアイコンが追加され、タップで直接起動します。")
                     .font(.subheadline)
             }
+            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
 
             Section {
                 Button {
@@ -231,13 +233,15 @@ struct SystemAppSettingsView: View {
                     Text("ペアリングファイルは本体・StickStoreと共有されます。JITの有効化はStikDebug内から行います。")
                 }
             }
+            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
         }
-        // Text-overlap mitigation (9.5.2/9.5.4): no implicit
-        // animations on form content changes, and opaque
-        // grouped row backgrounds so translucent glass rows
-        // do not show the previous scroll position through
-        // as doubled text.
-        .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+        // Text-overlap mitigation (9.5.2/9.5.4/9.5.5): no
+        // implicit animations on form content changes, opaque
+        // grouped row backgrounds per Section (container-level
+        // listRowBackground never reached the rows), and an
+        // opaque scroll background so the previous screen
+        // does not show through during transitions.
+        .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil

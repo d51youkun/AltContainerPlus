@@ -162,6 +162,7 @@ struct SettingsView: View {
                     Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこの端末内にのみ保存され、StickContainer本体と共有されます。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
                 .alert("新しい証明書を作成しますか？", isPresented: $showingNewCertificateConfirm) {
                     Button("失効して新しい証明書を作成", role: .destructive) {
                         createNewCertificate(revokingExisting: true)
@@ -233,6 +234,7 @@ struct SettingsView: View {
                     Text("「このデバイスとペアリングする」では、この端末自身とペアリングしてファイルを作成します（LocalDevVPNをオンにしてから実行してください。途中でデバイスに表示される6桁のコードを入力します）。通常はStickContainer本体が保持するペアリングファイルも自動で共有されます（本体やStikDebugが保持しているファイルは、コンテナ内を検索して自動で見つけます）。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Install identity
                 if let identity = accountStore.installIdentity {
@@ -298,6 +300,7 @@ struct SettingsView: View {
                         Text("このアプリのプロファイルから自動で読み取った情報です。インストール証明書を自動で失効させない判定と、移行フローの対象確認に使います。Apple IDのメールアドレスはプロファイルに含まれていないため、ここからは取得できません（サインイン中のApple IDが目安になります）。")
                             .font(.subheadline)
                     }
+                    .stikOpaqueGroupedRows()
                 }
 
                 // MARK: Device target
@@ -331,6 +334,7 @@ struct SettingsView: View {
                     Text("LocalDevVPN使用時は接続先IP 10.7.0.1 のままで使えます。ポートは通常Bonjourで自動検出されます。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Certificate import
                 Section {
@@ -402,6 +406,7 @@ struct SettingsView: View {
                     Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。証明書の書き出し（吸い出し）もここからできます。なお、StickContainer本体のJITなしモード用証明書は、本体の設定にある「StickStoreから証明書をインポート」でこのストアからそのまま取り込めるため、書き出しは不要です。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Anisette
                 Section {
@@ -437,6 +442,7 @@ struct SettingsView: View {
                     Text("SideStoreと同じ優先順位です。既定サーバー（ani.sidestore.io）を最初に試し、失敗したらSideStore公開の一覧の順に切り替えます。失敗が続く場合は別のサーバーを指定してください。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Theme
                 Section("テーマ") {
@@ -449,6 +455,7 @@ struct SettingsView: View {
                         SettingsStore.accentName = newValue
                     }
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Sources
                 Section {
@@ -469,6 +476,7 @@ struct SettingsView: View {
                     Text("ソースの追加は「見つける」タブの＋からもできます。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: Shortcuts
                 Section {
@@ -487,6 +495,7 @@ struct SettingsView: View {
                     Text("追加されるショートカットは「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」の順に自動実行します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。")
                         .font(.subheadline)
                 }
+                .stikOpaqueGroupedRows()
 
                 // MARK: About
                 Section("このアプリについて") {
@@ -499,17 +508,20 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.4）")
+                        Text("1.0.0（StickStore 9.5.5）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
                         .stikGuidance()
                 }
+                .stikOpaqueGroupedRows()
                 }
-                // 9.5.4: opaque grouped rows; translucent
-                // glass rows + forced row height ghosted
+                // 9.5.5: opaque grouped rows are applied per
+                // Section (stikOpaqueGroupedRows); the
+                // container-level listRowBackground used
+                // until 9.5.4 never reached the rows, so
+                // translucent glass rows kept ghosting
                 // doubled text while scrolling on iOS 27.
-                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
                 .scrollContentBackground(.hidden)
                 .transaction { transaction in
                     transaction.animation = nil

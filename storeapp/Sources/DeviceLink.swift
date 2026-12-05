@@ -186,9 +186,46 @@ final class DeviceLink {
     static func check(_ error: UnsafeMutablePointer<IdeviceFfiError>?, _ context: String) throws {
         guard let error else { return }
         let code = Int(error.pointee.code)
-        let detail = error.pointee.message.map { String(cString: $0) } ?? context
+        // String(validatingUTF8:) instead of String(cString:)
+        // (9.5.5): a non-UTF8 or truncated message from the
+        // Rust side must degrade to the context text, not
+        // trap while we are already handling an error.
+        let detail = error.pointee.message.flatMap { String(validatingUTF8: $0) } ?? context
         idevice_error_free(error)
         throw DeviceError.ffi(code: code, message: detail == context ? context : "\(context): \(detail)")
+    }
+
+    /// Initializes the idevice Rust logger once per process
+    /// (9.5.5). StikDebug always does this in
+    /// JITEnableContext.init; we never did. On device the
+    /// process exits right after 「トンネル接続完了」 —
+    /// inside the first RSD service connection — with no
+    /// error UI, which is what a Rust panic/abort across
+    /// the FFI looks like. With the logger writing to a
+    /// file in the shared store Library, the panic reason
+    /// survives the crash and can be read on the next
+    /// launch from either side. Info level, matching
+    /// StikDebug (Debug would include pairing credentials
+    /// and protocol payloads).
+    private static let loggerOnce: Void = {
+        let dir = SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let logURL = dir.appendingPathComponent("idevice_log.txt")
+        // Rotate a bloated log before the library appends
+        // to it forever.
+        if let size = (try? FileManager.default.attributesOfItem(atPath: logURL.path))?[.size] as? NSNumber,
+           size.intValue > 1_048_576 {
+            try? FileManager.default.removeItem(at: logURL)
+        }
+        var path = Array(logURL.path.utf8CString)
+        path.withUnsafeMutableBufferPointer { buffer in
+            _ = idevice_init_logger(Info, Info, buffer.baseAddress)
+        }
+    }()
+
+    static func ensureLoggerInitialized() {
+        _ = loggerOnce
     }
 
     // MARK: Tunnel lifecycle
@@ -203,6 +240,7 @@ final class DeviceLink {
     }
 
     private func createTunnel(hostname: String, resolution: RemotePairingPortResolver.Resolution? = nil) throws -> TunnelHandles {
+        Self.ensureLoggerInitialized()
         // Only a file the RPPairing parser accepts can build the
         // tunnel; a lockdown-format record found by the loose
         // search would fail here with an opaque FFI error.
@@ -272,12 +310,33 @@ final class DeviceLink {
             throw DeviceError.invalidResponse("トンネル")
         }
         RefreshDiagnostics.step("トンネル接続完了")
+        // Persist the pairing file back (9.5.5): the FFI
+        // header states tunnel_create_rppairing updates the
+        // pairing file in place when a full pair-setup runs
+        // and the caller should write it out afterwards. We
+        // freed it without persisting, so after any
+        // re-pairing the device expected the new keys while
+        // every later tunnel presented the stale file —
+        // a state where tunnel creation can succeed and
+        // the first service connection then dies. Write it
+        // back to the same path; failure is non-fatal (the
+        // tunnel itself is already up).
+        RefreshDiagnostics.step("ペアリングファイル書き戻し")
+        if let writeError = pairingURL.path.withCString({ rp_pairing_file_write(pairingFile, $0) }) {
+            idevice_error_free(writeError)
+        }
         return tunnel
     }
 
     func connect() throws {
+        // Only ever called from withHandles, which holds
+        // operationLock, so tunnel creation itself is
+        // already serialized. The state lock is taken only
+        // to inspect/store the handles (9.5.5): holding it
+        // across createTunnel blocked isConnected polling
+        // on the main thread for the whole FFI connect,
+        // freezing the UI during every connection wait.
         lock.lock()
-        defer { lock.unlock() }
         if disconnectPending {
             // A disconnect was requested while an operation was
             // in flight; honor it now (we hold the state lock
@@ -287,7 +346,9 @@ final class DeviceLink {
             if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
             if let adapter { adapter_free(adapter); self.adapter = nil }
         }
-        if adapter != nil && handshake != nil {
+        let alreadyConnected = adapter != nil && handshake != nil
+        lock.unlock()
+        if alreadyConnected {
             return
         }
         let resolution = RemotePairingPortResolver.resolveDetailed(
@@ -311,8 +372,10 @@ final class DeviceLink {
             )
             tunnel = try createTunnel(hostname: "AltContainer", resolution: retry)
         }
+        lock.lock()
         adapter = tunnel.adapter
         handshake = tunnel.handshake
+        lock.unlock()
         tunnel.adapter = nil
         tunnel.handshake = nil
     }
@@ -362,25 +425,30 @@ final class DeviceLink {
 
     // MARK: Device info
 
-    /// Lightweight connection probe (9.5.4): tunnel +
-    /// lockdownd UDID only. The connection wait used to
-    /// probe with installedApps(), which pulls the full
-    /// installation_proxy app list (hundreds of plists)
-    /// through the FFI on every retry — the heaviest call
-    /// in this file, and the one in flight when the
-    /// host-side recovery exited during the connection
-    /// wait on device (9.5.3).
+    /// Lightweight connection probe. 9.5.4 reduced it to
+    /// tunnel + lockdownd UDID; 9.5.5 drops lockdownd from
+    /// the probe entirely: on device the process exits
+    /// right after 「トンネル接続完了」, inside the first
+    /// RSD service connection, so the connection wait must
+    /// not depend on that call. Tunnel creation success
+    /// is the connected signal; the first real service
+    /// call (AFC / installation_proxy during install) is
+    /// breadcrumbed individually below, so if it still
+    /// dies there the step name says exactly which call.
     func probeConnection() throws {
-        _ = try deviceUDID()
+        RefreshDiagnostics.step("接続確認（トンネル）")
+        try withHandles { _, _ in }
     }
 
     func deviceUDID() throws -> String {
         try withHandles { adapter, handshake in
+            RefreshDiagnostics.step("lockdownd接続（UDID）")
             var client: OpaquePointer?
             try Self.check(lockdownd_connect_rsd(adapter, handshake, &client), "lockdowndへの接続に失敗しました")
             guard let client else { throw DeviceError.notConnected }
             defer { lockdownd_client_free(client) }
 
+            RefreshDiagnostics.step("UDID取得")
             var value: plist_t?
             try Self.check(
                 "UniqueDeviceID".withCString { lockdownd_get_value(client, $0, nil, &value) },
@@ -398,6 +466,7 @@ final class DeviceLink {
 
     func deviceName() -> String? {
         try? withHandles { adapter, handshake in
+            RefreshDiagnostics.step("lockdownd接続（デバイス名）")
             var client: OpaquePointer?
             try Self.check(lockdownd_connect_rsd(adapter, handshake, &client), "lockdownd")
             guard let client else { throw DeviceError.notConnected }
@@ -432,17 +501,26 @@ final class DeviceLink {
         try withHandles { adapter, handshake in
             LaunchDiagnostics.step("インストール済みアプリ取得")
             RefreshDiagnostics.step("インストール済みアプリ取得")
+            RefreshDiagnostics.step("installation_proxy接続")
             var client: OpaquePointer?
             try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
             guard let client else { throw DeviceError.notConnected }
             defer { installation_proxy_client_free(client) }
 
+            RefreshDiagnostics.step("アプリ一覧取得（FFI）")
             var rawApps: UnsafeMutableRawPointer?
             var count = 0
             try Self.check(
                 installation_proxy_get_apps(client, nil, nil, 0, &rawApps, &count),
                 "インストール済みアプリの取得に失敗しました"
             )
+            // Sanity-bound the count before walking the
+            // array (9.5.5): a corrupt count from the FFI
+            // would turn the loop below into an
+            // out-of-bounds read.
+            guard count >= 0, count <= 100_000 else {
+                throw DeviceError.invalidResponse("アプリ一覧の件数")
+            }
             guard let rawApps, count > 0 else { return [] }
             let apps = rawApps.assumingMemoryBound(to: plist_t?.self)
             defer {
@@ -491,11 +569,17 @@ final class DeviceLink {
     func installIPA(at fileURL: URL, progress: @escaping (Double) -> Void) throws {
         try withHandles { adapter, handshake in
             // 1. Stage the package through AFC into /PublicStaging.
+            // Each FFI call gets its own breadcrumb (9.5.5):
+            // on device the process exits inside the first
+            // RSD service connection after tunnel creation,
+            // and the step name must identify the exact call.
+            RefreshDiagnostics.step("AFC接続")
             var afc: OpaquePointer?
             try Self.check(afc_client_connect_rsd(adapter, handshake, &afc), "AFCへの接続に失敗しました")
             guard let afc else { throw DeviceError.notConnected }
             defer { afc_client_free(afc) }
 
+            RefreshDiagnostics.step("ステージング準備")
             _ = afc_make_directory(afc, "/PublicStaging")
             let remoteName = fileURL.lastPathComponent
             let remotePath = "/PublicStaging/\(remoteName)"
@@ -507,6 +591,7 @@ final class DeviceLink {
             )
             guard let fileHandle else { throw DeviceError.notConnected }
 
+            RefreshDiagnostics.step("パッケージ転送")
             let data = try Data(contentsOf: fileURL, options: .mappedIfSafe)
             let chunkSize = 1 << 20
             var offset = 0
@@ -530,6 +615,7 @@ final class DeviceLink {
             afc_file_close(fileHandle)
 
             // 2. Install the staged package.
+            RefreshDiagnostics.step("installation_proxy接続（インストール）")
             var client: OpaquePointer?
             try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
             guard let client else { throw DeviceError.notConnected }
@@ -543,6 +629,7 @@ final class DeviceLink {
                 let box = Unmanaged<ProgressBox>.fromOpaque(context).takeUnretainedValue()
                 box.handler?(Double(min(percent, 100)) / 100.0)
             }
+            RefreshDiagnostics.step("インストール実行（FFI）")
             let ffiError = remotePath.withCString {
                 installation_proxy_install_with_callback(client, $0, nil, callback, context)
             }
@@ -554,6 +641,7 @@ final class DeviceLink {
 
     func uninstall(bundleID: String) throws {
         try withHandles { adapter, handshake in
+            RefreshDiagnostics.step("installation_proxy接続（アンインストール）")
             var client: OpaquePointer?
             try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
             guard let client else { throw DeviceError.notConnected }
@@ -582,11 +670,13 @@ final class DeviceLink {
             throw DeviceError.notConnected
         }
 
+        RefreshDiagnostics.step("remote_server接続（JIT）")
         var remoteServer: OpaquePointer?
         try Self.check(remote_server_connect_rsd(adapter, handshake, &remoteServer), "リモートサーバーへの接続に失敗しました")
         guard let remoteServer else { throw DeviceError.notConnected }
         defer { remote_server_free(remoteServer) }
 
+        RefreshDiagnostics.step("debug_proxy接続（JIT）")
         var debugProxy: OpaquePointer?
         try Self.check(debug_proxy_connect_rsd(adapter, handshake, &debugProxy), "デバッグサーバーへの接続に失敗しました")
         guard let debugProxy else { throw DeviceError.notConnected }

@@ -42,15 +42,20 @@ struct AccountView: View {
                 .padding(.top, 8)
 
                 Form {
+                    // 9.5.5: opaque grouped rows per Section;
+                    // the container-level listRowBackground
+                    // used until 9.5.4 never reached the
+                    // rows, so translucent glass rows kept
+                    // ghosting doubled text while scrolling.
                     currentAccountSection
+                        .stikOpaqueGroupedRows()
                     savedAccountsSection
+                        .stikOpaqueGroupedRows()
                     addAccountSection
+                        .stikOpaqueGroupedRows()
                     appIDsSection
+                        .stikOpaqueGroupedRows()
                 }
-                // 9.5.4: opaque grouped rows; translucent
-                // glass rows + forced row height ghosted
-                // doubled text while scrolling on iOS 27.
-                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
                 .scrollContentBackground(.hidden)
                 .transaction { transaction in
                     transaction.animation = nil

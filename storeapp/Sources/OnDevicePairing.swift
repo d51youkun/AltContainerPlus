@@ -152,13 +152,16 @@ final class OnDevicePairingService: ObservableObject {
     }
 
     nonisolated private static func ffiMessage(_ error: UnsafeMutablePointer<IdeviceFfiError>, fallback: String) -> String {
-        let detail = error.pointee.message.map { String(cString: $0) }
+        // validatingUTF8 (9.5.5): never trap while already
+        // handling an FFI error.
+        let detail = error.pointee.message.flatMap { String(validatingUTF8: $0) }
         idevice_error_free(error)
         guard let detail, !detail.isEmpty else { return fallback }
         return "\(fallback): \(detail)"
     }
 
     nonisolated private static func performPairing(session: PairingPINSession) -> PairingOutcome {
+        DeviceLink.ensureLoggerInitialized()
         var pairingFile: OpaquePointer?
         if let error = "AltContainer".withCString({ rp_pairing_file_generate($0, &pairingFile) }) {
             return .failure(ffiMessage(error, fallback: "ペアリングファイルの生成に失敗しました"))

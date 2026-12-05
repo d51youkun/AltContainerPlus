@@ -1,0 +1,56 @@
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+index 434803e..b28bd16 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+@@ -89,6 +89,15 @@ struct LCEntitlementView : View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            // StickContainer 9.5.5: hide the form's own
++            // (translucent glass) scroll background so the
++            // opaque grouped background below is what shows
++            // behind the rows. Without this the previous
++            // screen / scroll position showed through during
++            // navigation transitions and scrolling, reading
++            // as doubled text; container-level
++            // listRowBackground alone never reached the rows.
++            .scrollContentBackground(.hidden)
+             .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil
+@@ -337,6 +346,15 @@ struct LCJITLessDiagnoseView : View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            // StickContainer 9.5.5: hide the form's own
++            // (translucent glass) scroll background so the
++            // opaque grouped background below is what shows
++            // behind the rows. Without this the previous
++            // screen / scroll position showed through during
++            // navigation transitions and scrolling, reading
++            // as doubled text; container-level
++            // listRowBackground alone never reached the rows.
++            .scrollContentBackground(.hidden)
+             .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index 4d43be6..6bbdae4 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -502,6 +502,15 @@ struct LCSettingsView: View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            // StickContainer 9.5.5: hide the form's own
++            // (translucent glass) scroll background so the
++            // opaque grouped background below is what shows
++            // behind the rows. Without this the previous
++            // screen / scroll position showed through during
++            // navigation transitions and scrolling, reading
++            // as doubled text; container-level
++            // listRowBackground alone never reached the rows.
++            .scrollContentBackground(.hidden)
+             .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil

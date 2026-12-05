@@ -496,11 +496,9 @@ final class AccountStore: ObservableObject {
         // Only activate a .p12 that parses with the canonical
         // password. Its own serial is authoritative: a missing
         // or differently formatted stored serial must not cause
-        // a usable private key to be dropped. A broken copy
-        // saved by an older build is cleared from the record so
-        // the next preparation recreates it instead of
-        // resurrecting the same unreadable data on every
-        // account switch.
+        // a usable private key to be dropped. An unparseable
+        // copy is kept in the record (9.5.5) but not activated;
+        // the next preparation recreates and overwrites it.
         if let p12 = record?.certificateP12,
            let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
             let serial = parsed.serialNumber
@@ -517,18 +515,23 @@ final class AccountStore: ObservableObject {
             CertMirror.syncDeveloper(p12: p12, serial: serial)
             hasDeveloperCertificate = true
         } else {
-            if record?.certificateP12 != nil, let recordID = record?.id,
-               let index = savedAccounts.firstIndex(where: { $0.id == recordID }) {
-                savedAccounts[index].certificateP12 = nil
-                savedAccounts[index].certificateSerial = nil
-                SharedAccountStorage.update {
-                    $0.accounts = savedAccounts
-                }
-            }
+            // Keep the record's .p12 bytes (9.5.5): a parse
+            // failure here may be transient (framework load
+            // context, a copy written by a newer build), and
+            // clearing the record made "証明書なし"
+            // permanent after an external reinstall even
+            // though the private key was still on disk.
+            // Only the keychain/mirror copies are dropped so
+            // nothing signs with unusable data this session;
+            // ensureSigningCertificate recreates and
+            // overwrites the record when creation succeeds.
             Keychain.remove(forKey: Keys.certificateP12)
             Keychain.remove(forKey: Keys.certificateSerial)
             CertMirror.clearDeveloper()
             hasDeveloperCertificate = false
+            if record?.certificateP12 != nil {
+                certificateError = "保存済み証明書を読み取れませんでした。「証明書を用意」で作り直してください。"
+            }
         }
     }
 
@@ -555,15 +558,17 @@ final class AccountStore: ObservableObject {
         // Persist only a .p12 that parses with the canonical
         // password; a broken copy must not be carried into the
         // shared record, where it would shadow every later
-        // preparation attempt on both sides.
+        // preparation attempt on both sides. But when the
+        // candidate is missing/unparseable, keep whatever the
+        // record already holds (9.5.5): nil-ing it here is
+        // how a transient keychain/mirror miss turned into
+        // permanent "証明書なし" after an external
+        // reinstall.
         let candidateP12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12()
         if let candidateP12,
            let parsed = ALTCertificate(p12Data: candidateP12, password: CertMirror.developerP12Password) {
             record.certificateP12 = candidateP12
             record.certificateSerial = parsed.serialNumber
-        } else {
-            record.certificateP12 = nil
-            record.certificateSerial = nil
         }
         record.lastUsedAt = Date()
         savedAccounts.removeAll { $0.id == record.id }
@@ -589,15 +594,19 @@ final class AccountStore: ObservableObject {
                 activateRecord(record)
             }
         } else if state.activeAppleID == nil, !state.accounts.isEmpty, account != nil {
-            // Signed out on the other side.
+            // Signed out on the other side. Reflect it in
+            // memory only (9.5.5): this passive reload used
+            // to also wipe the keychain slots and the
+            // certificate mirror, so any transient nil
+            // activeAppleID (a racy read-modify-write from
+            // the other process, a damaged shared file)
+            // permanently destroyed the session and the
+            // JIT-less certificate on this side too. The
+            // explicit signOut() still clears everything.
             account = nil
             session = nil
             team = nil
             appIDs = []
-            for key in [Keys.appleID, Keys.password, Keys.dsid, Keys.authToken, Keys.accountIdentifier, Keys.teamIdentifier, Keys.certificateP12, Keys.certificateSerial] {
-                Keychain.remove(forKey: key)
-            }
-            CertMirror.clearDeveloper()
             hasDeveloperCertificate = false
         }
         refreshSummaries()
@@ -876,7 +885,7 @@ final class AccountStore: ObservableObject {
         // now revoked (or superseded); discard them so nothing
         // can resurrect the old .p12 from the mirror or the
         // shared account record.
-        clearStoredDeveloperCertificate()
+        clearStoredDeveloperCertificate(clearRecord: true)
         do {
             let certificate = try await createCertificate(session: session, team: team)
             return try exportAndSyncDeveloperCertificate(certificate)
@@ -912,18 +921,22 @@ final class AccountStore: ObservableObject {
         return p12
     }
 
-    /// Discards every stored copy of the developer certificate
-    /// (keychain, file mirror and the saved-account record).
-    /// Used when a stored .p12 does not parse with the
-    /// canonical password: keeping it only makes every later
-    /// import fail the same way, so the next preparation
-    /// creates and stores a fresh, verified one instead.
-    private func clearStoredDeveloperCertificate() {
+    /// Discards the keychain and file-mirror copies of the
+    /// developer certificate. The saved-account record's
+    /// .p12 is kept unless `clearRecord` is true (9.5.5):
+    /// callers that merely found an unparseable copy must
+    /// not destroy the only remaining private key bytes —
+    /// the next preparation overwrites the record when
+    /// creation succeeds. Callers that just revoked the
+    /// certificate pass true, because the record would
+    /// otherwise resurrect a revoked certificate.
+    private func clearStoredDeveloperCertificate(clearRecord: Bool = false) {
         Keychain.remove(forKey: Keys.certificateP12)
         Keychain.remove(forKey: Keys.certificateSerial)
         CertMirror.clearDeveloper()
         hasDeveloperCertificate = false
-        if let activeID = account?.appleID.lowercased(),
+        if clearRecord,
+           let activeID = account?.appleID.lowercased(),
            let index = savedAccounts.firstIndex(where: { $0.id == activeID }) {
             savedAccounts[index].certificateP12 = nil
             savedAccounts[index].certificateSerial = nil
@@ -1333,7 +1346,7 @@ final class AccountStore: ObservableObject {
         // the external installer). Keeping it would leave the
         // account summary claiming a certificate exists and
         // could resurrect the stale copy if creation fails.
-        clearStoredDeveloperCertificate()
+        clearStoredDeveloperCertificate(clearRecord: true)
         return try await developerCertificate(session: session, team: team)
     }
 

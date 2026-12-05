@@ -49,6 +49,36 @@ struct SavedAccountRecord: Codable, Identifiable {
     var id: String { appleID.lowercased() }
 }
 
+extension SavedAccountRecord {
+    enum CodingKeys: String, CodingKey {
+        case appleID, password, accountIdentifier, dsid, authToken
+        case teamIdentifier, teamName, certificateP12, certificateSerial, lastUsedAt
+    }
+
+    /// Tolerant decoding (9.5.5): every field except the
+    /// credentials themselves may be missing in a file
+    /// written by an older build. The synthesized decoder
+    /// throws on the first missing non-optional key, and
+    /// load() used to turn that into an empty state — the
+    /// user then appeared signed out with no certificate,
+    /// and the next save made the loss permanent. In an
+    /// extension so the memberwise initializer survives.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        appleID = try container.decode(String.self, forKey: .appleID)
+        password = try container.decodeIfPresent(String.self, forKey: .password) ?? ""
+        accountIdentifier = try container.decodeIfPresent(String.self, forKey: .accountIdentifier)
+        dsid = try container.decodeIfPresent(String.self, forKey: .dsid)
+        authToken = try container.decodeIfPresent(String.self, forKey: .authToken)
+        teamIdentifier = try container.decodeIfPresent(String.self, forKey: .teamIdentifier)
+        teamName = try container.decodeIfPresent(String.self, forKey: .teamName)
+        certificateP12 = try container.decodeIfPresent(Data.self, forKey: .certificateP12)
+        certificateSerial = try container.decodeIfPresent(String.self, forKey: .certificateSerial)
+        lastUsedAt = try container.decodeIfPresent(Date.self, forKey: .lastUsedAt)
+            ?? Date(timeIntervalSince1970: 0)
+    }
+}
+
 /// UI-facing summary of a saved account (no secrets).
 struct SavedAccountSummary: Identifiable {
     let appleID: String
@@ -137,17 +167,46 @@ enum SharedAccountStorage {
         directory.appendingPathComponent("accounts.json")
     }
 
-    static func load() -> State {
-        guard let data = try? Data(contentsOf: fileURL),
-              let state = try? JSONDecoder().decode(State.self, from: data) else {
-            return State()
+    private enum LoadResult {
+        case missing
+        case loaded(State)
+        case corrupt
+    }
+
+    private static func loadResult() -> LoadResult {
+        guard let data = try? Data(contentsOf: fileURL) else {
+            return .missing
         }
-        return state
+        guard let state = try? JSONDecoder().decode(State.self, from: data) else {
+            return .corrupt
+        }
+        return .loaded(state)
+    }
+
+    static func load() -> State {
+        if case .loaded(let state) = loadResult() {
+            return state
+        }
+        return State()
     }
 
     static func save(_ state: State) {
         let dir = directory
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // Never silently destroy an undecodable existing
+        // file (9.5.5): if the current accounts.json cannot
+        // be decoded, preserve it as a backup before
+        // overwriting. The previous behaviour — load()
+        // returning an empty state and the next save
+        // writing that empty state over the real accounts —
+        // is how a signed-in account with a certificate
+        // turned into "signed out, no certificate" after an
+        // external reinstall.
+        if case .corrupt = loadResult() {
+            let backup = directory.appendingPathComponent("accounts-corrupt-backup.json")
+            try? FileManager.default.removeItem(at: backup)
+            try? FileManager.default.copyItem(at: fileURL, to: backup)
+        }
         guard let data = try? JSONEncoder().encode(state) else { return }
         try? data.write(to: fileURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
@@ -157,6 +216,69 @@ enum SharedAccountStorage {
         var state = load()
         mutate(&state)
         save(state)
+    }
+}
+
+extension SharedAccountStorage.State {
+    enum CodingKeys: String, CodingKey {
+        case accounts, activeAppleID
+        case anisetteIdentity, anisetteADIPB, anisetteClientInfo
+        case preferredAnisetteServer, anisetteServerIsManual, anisettePriorityAligned
+        case targetDeviceIP, remotePairingPort, cachedRemotePairingPort
+    }
+
+    /// Tolerant decoding (9.5.5), same rationale as
+    /// SavedAccountRecord: fields added by later builds
+    /// (the non-optional anisette flags in particular)
+    /// must not make an older accounts.json undecodable,
+    /// and a single damaged account record must not take
+    /// the whole state down with it. In an extension so
+    /// the memberwise initializer survives.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        if let records = try? container.decodeIfPresent([SavedAccountRecord].self, forKey: .accounts) {
+            accounts = records
+        } else if var unkeyed = try? container.nestedUnkeyedContainer(forKey: .accounts) {
+            // One damaged record should not lose the rest.
+            var recovered: [SavedAccountRecord] = []
+            while !unkeyed.isAtEnd {
+                if let record = try? unkeyed.decode(SavedAccountRecord.self) {
+                    recovered.append(record)
+                } else {
+                    // Skip the damaged element.
+                    _ = try? unkeyed.decode(DiscardedJSONValue.self)
+                }
+            }
+            accounts = recovered
+        } else {
+            accounts = []
+        }
+        activeAppleID = try container.decodeIfPresent(String.self, forKey: .activeAppleID)
+        anisetteIdentity = try container.decodeIfPresent(Data.self, forKey: .anisetteIdentity)
+        anisetteADIPB = try container.decodeIfPresent(Data.self, forKey: .anisetteADIPB)
+        anisetteClientInfo = try container.decodeIfPresent(String.self, forKey: .anisetteClientInfo)
+        preferredAnisetteServer = try container.decodeIfPresent(String.self, forKey: .preferredAnisetteServer)
+        anisetteServerIsManual = try container.decodeIfPresent(Bool.self, forKey: .anisetteServerIsManual) ?? false
+        anisettePriorityAligned = try container.decodeIfPresent(Bool.self, forKey: .anisettePriorityAligned) ?? false
+        targetDeviceIP = try container.decodeIfPresent(String.self, forKey: .targetDeviceIP)
+        remotePairingPort = try container.decodeIfPresent(String.self, forKey: .remotePairingPort)
+        cachedRemotePairingPort = try container.decodeIfPresent(Int.self, forKey: .cachedRemotePairingPort)
+    }
+
+    /// Decodes and discards any JSON value, used to skip a
+    /// damaged account record without losing the others.
+    private struct DiscardedJSONValue: Decodable {
+        init(from decoder: Decoder) throws {
+            let container = try decoder.singleValueContainer()
+            if container.decodeNil() {
+                return
+            }
+            if (try? container.decode(Bool.self)) != nil { return }
+            if (try? container.decode(Double.self)) != nil { return }
+            if (try? container.decode(String.self)) != nil { return }
+            if (try? container.decode([DiscardedJSONValue].self)) != nil { return }
+            if (try? container.decode([String: DiscardedJSONValue].self)) != nil { return }
+        }
     }
 }
 

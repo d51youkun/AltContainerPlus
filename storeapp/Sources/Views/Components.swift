@@ -422,6 +422,19 @@ extension View {
         font(.subheadline)
             .foregroundStyle(.secondary)
     }
+
+    /// Opaque grouped row background, applied per Section
+    /// (9.5.5). Until 9.5.4 this was applied to the Form
+    /// container, where listRowBackground does not reach
+    /// the rows: the translucent Liquid Glass rows kept
+    /// showing the previous scroll position / previous
+    /// screen through them, which reads as doubled text
+    /// while scrolling and during navigation transitions
+    /// on iOS 27. Section-level application reaches every
+    /// row in the section.
+    func stikOpaqueGroupedRows() -> some View {
+        listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
+    }
 }
 
 // MARK: - Expiry calculation

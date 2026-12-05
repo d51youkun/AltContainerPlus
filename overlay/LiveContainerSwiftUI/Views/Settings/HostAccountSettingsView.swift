@@ -47,25 +47,34 @@ struct HostAccountSettingsView: View {
 
     var body: some View {
         Form {
+            // 9.5.5: opaque grouped row background per
+            // Section. Until 9.5.4 listRowBackground was
+            // applied to the Form container, where it does
+            // not reach the rows; the translucent Liquid
+            // Glass rows kept showing the previous scroll
+            // position / previous screen through them as
+            // doubled text on iOS 27.
             currentAccountSection
+                .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
             recoverySection
+                .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
             savedAccountsSection
+                .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
             addAccountSection
+                .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
         }
-        // Text-overlap mitigation (9.5.2/9.5.4): padding a
-        // Form insets its scroll view and produced ghosted /
-        // doubled row text while scrolling on iPad; the
-        // grouped form's own insets are correct. Killing
-        // implicit animations stops row insertion/removal
-        // and label swaps (spinner <-> text) from
-        // crossfading into doubled text on state changes.
-        // 9.5.4: rows also get an opaque grouped background
-        // (the default translucent glass rows let the
-        // previous scroll position show through as doubled
-        // text on iOS 27), and the forced 54pt minimum row
-        // height is gone — it fought the real content
-        // height of multi-line rows during cell reuse.
-        .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+        // Text-overlap mitigation (9.5.2/9.5.4/9.5.5):
+        // padding a Form insets its scroll view and
+        // produced ghosted / doubled row text while
+        // scrolling on iPad; the grouped form's own insets
+        // are correct. Killing implicit animations stops
+        // row insertion/removal and label swaps (spinner
+        // <-> text) from crossfading into doubled text on
+        // state changes. scrollContentBackground(.hidden)
+        // plus the opaque background stops the previous
+        // screen showing through the form during
+        // navigation transitions.
+        .scrollContentBackground(.hidden)
         .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil
