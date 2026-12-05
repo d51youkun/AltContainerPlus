@@ -13,8 +13,10 @@ launch.
 
 This check fails the build unless, for the host SwiftUI framework,
 the built-in store and AltSign itself:
-  * every @rpath dependency resolves (case-sensitively) to a file
-    inside Payload/LiveContainer.app/Frameworks, and
+  * every @rpath dependency resolves (case-sensitively) through
+    the binary's OWN LC_RPATH entries — @executable_path and
+    @loader_path expanded the way dyld expands them — to a file
+    inside the IPA, and
   * every symbol imported from AltSign / openssl is actually
     exported by the embedded copy, and
   * every embedded framework's Info.plist CFBundleExecutable
@@ -23,9 +25,23 @@ the built-in store and AltSign itself:
     9.4.3 shipped AltOpenSSL.framework with
     CFBundleExecutable="openssl" after renaming the binary).
 
+9.4.5: resolution used to be "a file with this name exists
+somewhere in Frameworks", which passed 9.4.4 even though
+StoreApp could not load AltSign on device. StoreApp runs as a
+guest framework inside the host, and in that process
+@executable_path does not point at the host .app — dyld tried
+StoreApp.framework/Frameworks (from the only rpath StoreApp
+carried, @executable_path/Frameworks) and gave up. Binaries
+that load in the guest process (StoreApp, AltSign) are
+therefore also checked with @executable_path expanded to the
+binary's own directory, which is what dyld effectively did;
+they must self-resolve there too (in practice via an
+@loader_path/.. rpath).
+
 Usage: verify_ipa_links.py <StickContainer.ipa>
 """
 import plistlib
+import posixpath
 import re
 import struct
 import sys
@@ -43,6 +59,13 @@ CHECKED = [
     # at packaging time so the two do not collide by case.
     FRAMEWORKS + "/ZSign.dylib",
 ]
+# Binaries that must also resolve their dependencies when the
+# loading process's executable is the guest framework binary
+# itself, not the host app (see the 9.4.5 note above).
+GUEST_CONTEXT = {
+    FRAMEWORKS + "/StoreApp.framework/StoreApp",
+    FRAMEWORKS + "/AltSign.framework/AltSign",
+}
 SYMBOL_CHECKED_DEPS = (
     "AltSign.framework/AltSign",
     "AltOpenSSL.framework/AltOpenSSL",
@@ -204,10 +227,35 @@ def main():
 
     export_cache = {}
 
-    def dep_exports(rel_path):
-        if rel_path not in export_cache:
-            export_cache[rel_path] = exports(read(FRAMEWORKS + "/" + rel_path))
-        return export_cache[rel_path]
+    def dep_exports(path):
+        if path not in export_cache:
+            export_cache[path] = exports(read(path))
+        return export_cache[path]
+
+    def resolve(binary, lib, executable_dir):
+        """Resolve an @rpath dependency the way dyld does for
+        this binary: expand each of its own LC_RPATH entries
+        (@executable_path = the loading process's executable
+        directory, @loader_path = this binary's directory)
+        and return the first candidate that exists in the
+        IPA, plus every candidate tried. Absolute rpaths
+        (e.g. /usr/lib/swift) are system locations and cannot
+        be checked inside the IPA, so they are skipped."""
+        rel = lib[len("@rpath/"):]
+        loader_dir = posixpath.dirname(binary)
+        tried = []
+        for rpath in rpaths(read(binary)):
+            if rpath.startswith("@executable_path"):
+                base = executable_dir + rpath[len("@executable_path"):]
+            elif rpath.startswith("@loader_path"):
+                base = loader_dir + rpath[len("@loader_path"):]
+            else:
+                continue
+            candidate = posixpath.normpath(base + "/" + rel)
+            tried.append(candidate)
+            if candidate in names:
+                return candidate, tried
+        return None, tried
 
     for binary in CHECKED:
         if binary not in names:
@@ -216,14 +264,30 @@ def main():
         data = read(binary)
         libs = dylib_paths(data)
         print(f"{binary}: rpaths={rpaths(data)}")
+        # Host context: the main executable is the host app.
+        # Guest context (StoreApp / AltSign only): the main
+        # executable is the guest framework binary itself, so
+        # @executable_path expands to its own directory —
+        # the expansion dyld effectively used when 9.4.4's
+        # StoreApp failed to load AltSign on device.
+        contexts = [("host", APP)]
+        if binary in GUEST_CONTEXT:
+            contexts.append(("guest", posixpath.dirname(binary)))
+        resolved = {}
         for lib in libs:
-            if lib.startswith("@rpath/"):
-                rel = lib[len("@rpath/"):]
-                target = FRAMEWORKS + "/" + rel
-                status = "ok" if target in names else "MISSING"
-                print(f"  {lib} -> {status}")
-                if target not in names:
-                    failures.append(f"{binary}: unresolved dependency {lib}")
+            if not lib.startswith("@rpath/"):
+                continue
+            for context_name, executable_dir in contexts:
+                target, tried = resolve(binary, lib, executable_dir)
+                status = f"ok ({target})" if target else "MISSING"
+                print(f"  [{context_name}] {lib} -> {status}")
+                if target is None:
+                    failures.append(
+                        f"{binary}: unresolved dependency {lib} in "
+                        f"{context_name} context (tried: "
+                        + ", ".join(tried or ["<no usable rpath>"]) + ")")
+                elif context_name == "host":
+                    resolved[lib] = target
         imports = defaultdict(set)
         for ordinal, symbol in chained_imports(data):
             if 1 <= ordinal <= len(libs):
@@ -232,9 +296,10 @@ def main():
             needed = imports.get("@rpath/" + dep, set())
             if not needed:
                 continue
-            if FRAMEWORKS + "/" + dep not in names:
-                continue  # already reported as missing above
-            missing = sorted(needed - dep_exports(dep))
+            target = resolved.get("@rpath/" + dep)
+            if target is None:
+                continue  # already reported as unresolved above
+            missing = sorted(needed - dep_exports(target))
             print(f"  imports from {dep}: {len(needed)}, missing: {len(missing)}")
             for symbol in missing:
                 failures.append(f"{binary}: symbol {symbol} not exported by {dep}")

@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.4.4 (rebuild) packaging.
+# StickContainer 9.4.5 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.4.4
+#   - host rebranded to "StickContainer", version 9.4.5
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,35 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.4" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.4.4" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.5" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.4.5" "$INFO_PLIST"
+
+# 9.4.5: guarantee an LC_RPATH entry exists on a binary,
+# adding it (and re-signing ad-hoc) when missing. StoreApp
+# runs as a guest framework inside the host and in that
+# context @executable_path does NOT point at the host .app:
+# 9.4.4's StoreApp carried only @executable_path/Frameworks,
+# so dyld tried StoreApp.framework/Frameworks and failed to
+# load AltSign on device even though the host itself
+# launched. @loader_path/.. (the host app's Frameworks,
+# relative to the framework's own directory) resolves in
+# both contexts. The build settings now add it too
+# (storeapp/project.yml, AltSign xcodebuild override); this
+# is the packaging-level guarantee, and failing to add it
+# fails the build instead of shipping another unloadable
+# store.
+ensure_rpath() {
+  local binary="$1" rpath="$2"
+  if otool -l "$binary" | grep -A2 "LC_RPATH" | grep -qF "path $rpath "; then
+    return 0
+  fi
+  echo "Adding missing rpath $rpath to $binary"
+  install_name_tool -add_rpath "$rpath" "$binary" || {
+    echo "ERROR: could not add rpath $rpath to $binary" >&2
+    exit 1
+  }
+  ldid -S"" "$binary"
+}
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,
@@ -108,6 +135,10 @@ if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
   $PLISTBUDDY -c "Set :CFBundleIdentifier com.d51youkun.AltOpenSSL" "$ALTOPENSSL_PLIST"
   install_name_tool -id @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
   install_name_tool -change @rpath/openssl.framework/openssl @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
+  # AltSign itself must find AltOpenSSL when loaded from the
+  # guest (StoreApp) process too, where @executable_path is
+  # not the host .app (see ensure_rpath above).
+  ensure_rpath Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign @loader_path/..
   ldid -S"" Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
   ldid -S"" Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
 fi
@@ -118,7 +149,20 @@ FW=Payload/LiveContainer.app/Frameworks/StoreApp.framework
 ./dylibify ./$FW/StoreApp ./$FW/StoreApp.dylib
 rm ./$FW/StoreApp
 mv ./$FW/StoreApp.dylib ./$FW/StoreApp
+# 9.4.5: the guest-context rpath that resolves AltSign (see
+# ensure_rpath above). project.yml adds it at build time;
+# guarantee it here after dylibify as well.
+ensure_rpath ./$FW/StoreApp @loader_path/..
 ldid -S"" ./$FW/StoreApp
+
+# ZSign.dylib sits directly in Frameworks and links
+# @rpath/OpenSSL.framework/OpenSSL with no LC_RPATH of its
+# own — it only resolved through the loading image's rpath
+# chain. Give it @loader_path (its own directory, Frameworks)
+# so it self-resolves in any process that loads it.
+if [ -f Payload/LiveContainer.app/Frameworks/ZSign.dylib ]; then
+  ensure_rpath Payload/LiveContainer.app/Frameworks/ZSign.dylib @loader_path
+fi
 cp "$PACKAGING_DIR/LCAppInfo-Store.plist" ./$FW/LCAppInfo.plist
 if [ -f "$PACKAGING_DIR/apple.pem" ]; then
   cp "$PACKAGING_DIR/apple.pem" ./$FW/apple.pem

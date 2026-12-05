@@ -256,11 +256,21 @@ enum CertificatePreparationError: LocalizedError {
     /// invalidate this app — so creation is blocked until the
     /// user runs the migration flow from Settings.
     case installCertificateOnly
+    /// Explicit new-certificate creation was requested while
+    /// certificates are still registered for the team and the
+    /// caller did not confirm revoking them. Apple allows one
+    /// current development certificate per team (portal error
+    /// 7460), so creation cannot proceed until the existing
+    /// ones are revoked — which must never happen silently,
+    /// least of all for the install certificate.
+    case existingCertificatesRequireRevocation
 
     var errorDescription: String? {
         switch self {
         case .installCertificateOnly:
             return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直して本体を入れ直してください。"
+        case .existingCertificatesRequireRevocation:
+            return "既存の開発者証明書が登録されているため、新しい証明書を作成できません。既存の証明書を失効してから作成してください。"
         }
     }
 }
@@ -703,13 +713,96 @@ final class AccountStore: ObservableObject {
     func prepareDeveloperCertificate() async throws -> Data {
         let (_, session, team) = try await ensureSession()
         let certificate = try await developerCertificate(session: session, team: team)
-        // Re-export from the validated certificate object and
-        // verify the bytes parse back with the canonical
-        // password, instead of re-reading whatever happens to
-        // sit in the keychain / mirror. The data handed to the
-        // host is therefore exactly the data this side just
-        // proved readable through the host's own read path;
-        // the stores are then synced to those same bytes.
+        return try exportAndSyncDeveloperCertificate(certificate)
+    }
+
+    /// What explicit new-certificate creation would have to
+    /// revoke first. The host settings screen asks this before
+    /// showing its confirmation dialog, so the dialog can say
+    /// exactly what is at stake — in particular whether the
+    /// certificate this app itself was installed with is
+    /// among them (revoking that one invalidates this app
+    /// until it is reinstalled, so it is never revoked
+    /// without the user explicitly confirming the impact).
+    struct NewCertificateRevocationRequirement {
+        let certificateCount: Int
+        let includesInstallCertificate: Bool
+    }
+
+    func newCertificateRevocationRequirement() async throws -> NewCertificateRevocationRequirement {
+        let (_, session, team) = try await ensureSession()
+        let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        let installSerials = Set((InstallIdentity.current()?.certificateSerials ?? [])
+            .map { InstallIdentity.normalizedSerial($0) })
+        return NewCertificateRevocationRequirement(
+            certificateCount: registered.count,
+            includesInstallCertificate: registered.contains {
+                installSerials.contains(InstallIdentity.normalizedSerial($0.serialNumber))
+            })
+    }
+
+    /// Explicitly creates a brand-new developer certificate,
+    /// even when a usable one is already stored (the host
+    /// settings screen's 「新しい証明書を作成」). Unlike
+    /// prepareDeveloperCertificate(), which reuses the stored
+    /// certificate, this always goes through CSR creation.
+    ///
+    /// Apple allows one current development certificate per
+    /// team, so any registered certificates block creation
+    /// (portal error 7460). They are revoked ONLY when
+    /// `revokingExisting` is true, which the caller sets
+    /// after showing a confirmation dialog that spells out
+    /// the impact (apps signed with the old certificate stop
+    /// launching; if the install certificate is among them,
+    /// this app itself needs reinstalling). Without that
+    /// confirmation this throws
+    /// existingCertificatesRequireRevocation instead of
+    /// touching anything.
+    ///
+    /// On success the new certificate is synced to the
+    /// keychain, the CertMirror and the shared account
+    /// storage, so StickStore sees it too, and its .p12 is
+    /// returned for installation as the host's JIT-less
+    /// certificate.
+    func createNewDeveloperCertificate(revokingExisting: Bool) async throws -> Data {
+        let (_, session, team) = try await ensureSession()
+        let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        if !registered.isEmpty {
+            guard revokingExisting else {
+                throw CertificatePreparationError.existingCertificatesRequireRevocation
+            }
+            for existing in registered {
+                try await AltAPI.revokeCertificate(existing, team: team, session: session)
+            }
+        }
+        // Every stored copy belongs to a certificate that is
+        // now revoked (or superseded); discard them so nothing
+        // can resurrect the old .p12 from the mirror or the
+        // shared account record.
+        clearStoredDeveloperCertificate()
+        do {
+            let certificate = try await createCertificate(session: session, team: team)
+            return try exportAndSyncDeveloperCertificate(certificate)
+        } catch {
+            // A pending CSR can still block creation (7460)
+            // even after revoking everything listed. There is
+            // nothing left we may revoke, so say so plainly
+            // instead of surfacing the raw portal error.
+            if Self.isCertificateExistsError(error) {
+                throw NSError(domain: "StickContainer", code: -36, userInfo: [NSLocalizedDescriptionKey: "既存の証明書を失効しましたが、新しい証明書を作成できませんでした。保留中の証明書リクエストがある可能性があります。時間をおいてもう一度お試しください。"])
+            }
+            throw error
+        }
+    }
+
+    /// Re-exports a validated certificate object and syncs
+    /// the bytes to the keychain, the CertMirror and the
+    /// shared account storage, verifying the bytes parse
+    /// back with the canonical password instead of re-reading
+    /// whatever happens to sit in the stores. The data handed
+    /// to the host is therefore exactly the data this side
+    /// just proved readable through the host's own read path.
+    private func exportAndSyncDeveloperCertificate(_ certificate: ALTCertificate) throws -> Data {
         guard let p12 = certificate.p12Data(),
               ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == certificate.serialNumber else {
             throw NSError(domain: "StickContainer", code: -32, userInfo: [NSLocalizedDescriptionKey: "証明書データを取得できませんでした。"])
@@ -717,6 +810,7 @@ final class AccountStore: ObservableObject {
         Keychain.set(p12, forKey: Keys.certificateP12)
         Keychain.setString(certificate.serialNumber, forKey: Keys.certificateSerial)
         CertMirror.syncDeveloper(p12: p12, serial: certificate.serialNumber)
+        markCertificateReady()
         persistActiveAccount()
         return p12
     }

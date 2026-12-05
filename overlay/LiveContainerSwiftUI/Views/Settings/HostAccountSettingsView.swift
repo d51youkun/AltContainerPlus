@@ -33,6 +33,10 @@ struct HostAccountSettingsView: View {
     @State private var errorMessage: String?
     @State private var accountToRemove: SavedAccountSummary?
     @State private var certificateInstalled = LCSharedUtils.certificatePassword() != nil
+    /// Set while the 「新しい証明書を作成」 confirmation is
+    /// showing: what creating a new certificate would have
+    /// to revoke first.
+    @State private var newCertificateRequirement: AccountStore.NewCertificateRevocationRequirement?
 
     var body: some View {
         Form {
@@ -63,6 +67,22 @@ struct HostAccountSettingsView: View {
             }
         } message: {
             Text("Apple IDの2ファクタ認証コードを入力してください。信頼済みデバイスに届きます。")
+        }
+        .confirmationDialog(
+            "新しい証明書を作成しますか？",
+            isPresented: Binding(
+                get: { newCertificateRequirement != nil },
+                set: { if !$0 { newCertificateRequirement = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("失効して新しい証明書を作成", role: .destructive) {
+                newCertificateRequirement = nil
+                createNewCertificate()
+            }
+            Button("キャンセル", role: .cancel) { newCertificateRequirement = nil }
+        } message: {
+            Text(newCertificateConfirmationMessage)
         }
         .confirmationDialog(
             "保存済みアカウントを削除しますか？",
@@ -110,7 +130,7 @@ struct HostAccountSettingsView: View {
                         .foregroundStyle(certificateInstalled ? .green : .orange)
                 }
                 if accountStore.certificateBlockedByInstallCertificate {
-                    Text("インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直してください。")
+                    Text("インストールに使われた証明書が登録済みのため、自動では新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直すか、下の「新しい証明書を作成」で失効を承知のうえ作り直してください（その場合も本体の入れ直しが必要です）。")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 } else if let certificateError = accountStore.certificateError {
@@ -125,6 +145,16 @@ struct HostAccountSettingsView: View {
                         ProgressView()
                     } else {
                         Text("証明書を用意して本体に設定")
+                    }
+                }
+                .disabled(isWorking)
+                Button {
+                    confirmCreateNewCertificate()
+                } label: {
+                    if isWorking {
+                        ProgressView()
+                    } else {
+                        Text("新しい証明書を作成")
                     }
                 }
                 .disabled(isWorking)
@@ -285,6 +315,65 @@ struct HostAccountSettingsView: View {
         let p12 = try await accountStore.prepareDeveloperCertificate()
         let certificate = try installCertificate(p12)
         message = "証明書を用意して本体に設定しました（シリアル \(certificate.serialNumber)）。"
+    }
+
+    /// Impact text for the 「新しい証明書を作成」
+    /// confirmation. Revoking is never done silently: the
+    /// dialog states how many certificates would be revoked
+    /// and what stops working, with a stronger warning when
+    /// the certificate this app itself was installed with is
+    /// among them.
+    private var newCertificateConfirmationMessage: String {
+        guard let requirement = newCertificateRequirement else { return "" }
+        var text = "登録済みの開発者証明書 \(requirement.certificateCount) 件を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。"
+        if requirement.includesInstallCertificate {
+            text += "\n\nこの本体自体のインストールに使われた証明書も含まれます。失効すると、StickContainer自体も次回起動できなくなるため、新しい証明書で本体を入れ直す必要があります（StickStoreの設定にある「移行する」なら入れ直しまで一括で行えます）。"
+        }
+        text += "\n\n作成した証明書はJITなしモード用として本体に設定され、StickStore側にも反映されます。"
+        return text
+    }
+
+    /// 「新しい証明書を作成」: check what would have to be
+    /// revoked first. With nothing registered, create right
+    /// away; otherwise show the confirmation dialog and only
+    /// revoke after the user accepts the impact.
+    private func confirmCreateNewCertificate() {
+        isWorking = true
+        message = nil
+        errorMessage = nil
+        Task {
+            do {
+                let requirement = try await accountStore.newCertificateRevocationRequirement()
+                if requirement.certificateCount == 0 {
+                    try await createNewCertificateAsync(revokingExisting: false)
+                } else {
+                    newCertificateRequirement = requirement
+                }
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+
+    private func createNewCertificate() {
+        isWorking = true
+        message = nil
+        errorMessage = nil
+        Task {
+            do {
+                try await createNewCertificateAsync(revokingExisting: true)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+
+    private func createNewCertificateAsync(revokingExisting: Bool) async throws {
+        let p12 = try await accountStore.createNewDeveloperCertificate(revokingExisting: revokingExisting)
+        let certificate = try installCertificate(p12)
+        message = "新しい証明書を作成して本体に設定しました（シリアル \(certificate.serialNumber)）。StickStore側にも反映されています。"
     }
 
     private func applyExistingCertificate() {

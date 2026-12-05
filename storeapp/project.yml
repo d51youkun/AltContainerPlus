@@ -38,12 +38,23 @@ targets:
         CODE_SIGN_ENTITLEMENTS: ""
         SWIFT_VERSION: "5.0"
         ENABLE_BITCODE: NO
-        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+        # @loader_path/.. is the entry that actually resolves
+        # AltSign on device: StoreApp runs as a guest framework
+        # (Frameworks/StoreApp.framework/StoreApp) inside the
+        # host, and in that context @executable_path does NOT
+        # point at the host .app — dyld tried
+        # StoreApp.framework/Frameworks and failed to load
+        # AltSign (9.4.4 device report). @loader_path is this
+        # framework's own directory, so @loader_path/.. is the
+        # host app's Frameworks, where the single AltSign copy
+        # ships. @executable_path/Frameworks is kept for the
+        # plain-app context.
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @loader_path/.."
         # AltSign is a dynamic framework (embed: false above):
-        # the single copy ships in the host app's Frameworks and
-        # is resolved via @executable_path/Frameworks. Until
-        # 9.4.1 it was statically linked into both the host
-        # framework and this app, duplicating every AltSign
-        # class (and OpenSSL/ldid) in the process. -ObjC stays
-        # for the idevice static archive's categories.
+        # the single copy ships in the host app's Frameworks.
+        # Until 9.4.1 it was statically linked into both the
+        # host framework and this app, duplicating every
+        # AltSign class (and OpenSSL/ldid) in the process.
+        # -ObjC stays for the idevice static archive's
+        # categories.
         OTHER_LDFLAGS: "-ObjC $(SRCROOT)/Vendor/idevice/libidevice_ffi.a -framework Security -framework SystemConfiguration -liconv -lresolv"

@@ -168,7 +168,8 @@ run_logged "$LOG_DIR/altsign-build.log" xcodebuild build \
     -scheme AltSign -sdk iphoneos -configuration Release \
     -destination 'generic/platform=iOS' \
     -derivedDataPath "$TMP_DIR/altsign-derived" \
-    IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO
+    IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO \
+    'LD_RUNPATH_SEARCH_PATHS=$(inherited) @executable_path/Frameworks @loader_path/Frameworks @loader_path/..'
 rm -rf "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework"
 cp -r "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework" "$REPO_ROOT/storeapp/Vendor/AltSignBuild/"
 file "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign"

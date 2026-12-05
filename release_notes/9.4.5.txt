@@ -1,0 +1,23 @@
+StickContainer 9.4.5 (rebuild preview)
+
+9.4.4の実機報告への対応です。
+
+■ StickStoreが開けない問題（dlopenエラー）を修正
+- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。
+- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。
+- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。
+- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。
+
+■ 本体設定で新しい証明書を作成できるように
+- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。
+- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。
+- 作成した証明書はJITなしモード用として本体に設定され、共有アカウント保存／CertMirrorにも同期されるため、StickStore側にも反映されます。
+
+■ ターミナルからのインストール（a-Shell用）
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh
+
+■ 実機で確認してほしいこと
+1. StickStoreが開けて、サインインできるか
+2. 本体のリフレッシュが落ちずに完走するか（落ちた場合は次回StickStore起動時の診断表示の文言を送ってください）
+3. 本体設定の「新しい証明書を作成」で証明書を作り直せるか（確認ダイアログの表示含む）
+4. 証明書インポート／本体での証明書用意が「設定済み」になるか

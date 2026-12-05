@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.4.4"
+  ACP_VERSION: "9.4.5"
 
 jobs:
   build:
-    name: Build StickContainer 9.4.4 (rebuild)
+    name: Build StickContainer 9.4.5 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -67,9 +67,15 @@ jobs:
           git checkout 1c44cfdcafc1ef301c9a0a20a96be0983bb5a003
           git submodule update --init --recursive
       - name: Build AltSign (dynamic framework, single copy)
+        # LD_RUNPATH_SEARCH_PATHS adds @loader_path/.. (9.4.5):
+        # AltSign must find AltOpenSSL when loaded from the
+        # StoreApp guest process, where @executable_path does
+        # not point at the host .app. StoreApp gets the same
+        # entry from storeapp/project.yml; packaging also
+        # guarantees both (ensure_rpath in build_package.sh).
         run: |
           set +e
-          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/altsign-derived IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO > /tmp/altsign-build.log 2>&1
+          xcodebuild build -project /tmp/altsign/AltSign.xcodeproj -scheme AltSign -sdk iphoneos -configuration Release -destination 'generic/platform=iOS' -derivedDataPath /tmp/altsign-derived IPHONEOS_DEPLOYMENT_TARGET=15.0 CODE_SIGNING_ALLOWED=NO 'LD_RUNPATH_SEARCH_PATHS=$(inherited) @executable_path/Frameworks @loader_path/Frameworks @loader_path/..' > /tmp/altsign-build.log 2>&1
           code=$?
           tail -80 /tmp/altsign-build.log
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/altsign-build.log | head -30; exit $code; fi
@@ -137,7 +143,9 @@ jobs:
           # AltSign is NOT embedded into the store app: the
           # single dynamic copy lives in the host app's
           # Frameworks (see packaging), and StoreApp resolves
-          # it through @executable_path/Frameworks. Embedding
+          # it through @loader_path/.. (9.4.5; in the guest
+          # process @executable_path is not the host .app).
+          # Embedding
           # a second copy here would reintroduce the duplicate
           # AltSign/OpenSSL classes 9.4.2 removes.
           ls -la "$APP"
@@ -202,7 +210,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.4.4
+    name: Release rebuild-9.4.5
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -223,13 +231,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.4.4
+      - name: Publish prerelease rebuild-9.4.5
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.4.4
-          name: StickContainer 9.4.4 (rebuild preview)
+          tag_name: rebuild-9.4.5
+          name: StickContainer 9.4.5 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.4.4.txt
+          body_path: release_notes/9.4.5.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa
