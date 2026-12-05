@@ -18,6 +18,7 @@ struct AltContainerStoreApp: App {
     @StateObject private var importedStore = ImportedCertificateStore()
     @StateObject private var coordinator = InstallCoordinator()
     @State private var verificationCode = ""
+    @State private var hasFinishedInitialLaunchWork = false
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -29,19 +30,40 @@ struct AltContainerStoreApp: App {
                 .environmentObject(coordinator)
                 .tint(SettingsStore.accentColor)
                 .task {
+                    // Safe launch (9.5.1): let the first screen
+                    // render before inbox handling or certificate
+                    // preparation. If the guest is being killed
+                    // by code-signature validation, no Swift code
+                    // can help; if it is dying in launch work,
+                    // the UI and breadcrumb now survive long
+                    // enough to name the step.
+                    let delay = LaunchDiagnostics.initialDelayRemaining(minimum: 1.5)
+                    if delay > 0 {
+                        LaunchDiagnostics.step("初回画面表示待ち")
+                        try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+                        guard !Task.isCancelled else { return }
+                    }
                     LaunchDiagnostics.step("起動タスク開始")
                     await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
                     // Accounts restored from a previous launch may
                     // not have a signing certificate stored yet
                     // (it is created at sign-in time since 9.1.0);
                     // make sure one exists so the host can import
-                    // it and the export in Settings works.
-                    LaunchDiagnostics.step("証明書ensure")
-                    await accountStore.ensureSigningCertificate()
+                    // it and the export in Settings works. Only
+                    // when signed in: signed-out launches have no
+                    // certificate to prepare and should not touch
+                    // the network or keychain repair paths.
+                    if accountStore.isSignedIn {
+                        LaunchDiagnostics.step("証明書ensure")
+                        await accountStore.ensureSigningCertificate()
+                    }
+                    hasFinishedInitialLaunchWork = true
                     LaunchDiagnostics.end()
                 }
                 .onChange(of: scenePhase) { phase in
-                    if phase == .active {
+                    // The initial .active transition must not
+                    // bypass the safe-launch delay above.
+                    if phase == .active, hasFinishedInitialLaunchWork {
                         Task {
                             await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
                         }
