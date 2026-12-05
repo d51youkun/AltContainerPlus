@@ -440,6 +440,27 @@ final class DeviceLink {
         try withHandles { _, _ in }
     }
 
+    /// Last-resort UDID lookup (9.5.6). On device
+    /// (9.5.5) the process exited inside this call:
+    /// breadcrumb 「UDID取得」 was written, tunnel
+    /// creation and lockdownd_connect_rsd had already
+    /// succeeded, so the fatal call is
+    /// lockdownd_get_value itself (or the plist string
+    /// extraction after it). StikDebug — the source of
+    /// this FFI library — never uses lockdownd: its
+    /// flow is tunnel -> remote_server + debug_proxy.
+    /// There is therefore no known-good on-device
+    /// precedent for lockdownd over this RSD tunnel,
+    /// and the signing pipeline now takes the UDID
+    /// from the embedded profile's ProvisionedDevices
+    /// (see SigningPipeline) and only falls back here
+    /// when the profile carries none. The plist value
+    /// is decoded through plist_to_bin +
+    /// PropertyListSerialization (the same path
+    /// installedApps uses) instead of
+    /// plist_get_string_val/plist_mem_free, and each
+    /// sub-step is breadcrumbed separately so a
+    /// remaining failure names the exact call.
     func deviceUDID() throws -> String {
         try withHandles { adapter, handshake in
             RefreshDiagnostics.step("lockdownd接続（UDID）")
@@ -448,7 +469,7 @@ final class DeviceLink {
             guard let client else { throw DeviceError.notConnected }
             defer { lockdownd_client_free(client) }
 
-            RefreshDiagnostics.step("UDID取得")
+            RefreshDiagnostics.step("UDID取得（lockdownd_get_value）")
             var value: plist_t?
             try Self.check(
                 "UniqueDeviceID".withCString { lockdownd_get_value(client, $0, nil, &value) },
@@ -456,30 +477,21 @@ final class DeviceLink {
             )
             guard let value else { throw DeviceError.invalidResponse("UDID") }
             defer { plist_free(value) }
-            var cString: UnsafeMutablePointer<CChar>?
-            plist_get_string_val(value, &cString)
-            guard let cString else { throw DeviceError.invalidResponse("UDID") }
-            defer { plist_mem_free(cString) }
-            return String(cString: cString)
-        }
-    }
-
-    func deviceName() -> String? {
-        try? withHandles { adapter, handshake in
-            RefreshDiagnostics.step("lockdownd接続（デバイス名）")
-            var client: OpaquePointer?
-            try Self.check(lockdownd_connect_rsd(adapter, handshake, &client), "lockdownd")
-            guard let client else { throw DeviceError.notConnected }
-            defer { lockdownd_client_free(client) }
-            var value: plist_t?
-            try Self.check("DeviceName".withCString { lockdownd_get_value(client, $0, nil, &value) }, "DeviceName")
-            guard let value else { throw DeviceError.invalidResponse("DeviceName") }
-            defer { plist_free(value) }
-            var cString: UnsafeMutablePointer<CChar>?
-            plist_get_string_val(value, &cString)
-            guard let cString else { throw DeviceError.invalidResponse("DeviceName") }
-            defer { plist_mem_free(cString) }
-            return String(cString: cString)
+            RefreshDiagnostics.step("UDID取得（plist解析）")
+            var binary: UnsafeMutablePointer<CChar>?
+            var binaryLength: UInt32 = 0
+            guard plist_to_bin(value, &binary, &binaryLength) == PLIST_ERR_SUCCESS,
+                  let binary, binaryLength > 0 else {
+                throw DeviceError.invalidResponse("UDID")
+            }
+            let data = Data(bytes: binary, count: Int(binaryLength))
+            plist_mem_free(binary)
+            guard let udid = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? String,
+                  !udid.isEmpty else {
+                throw DeviceError.invalidResponse("UDID")
+            }
+            RefreshDiagnostics.step("UDID取得完了")
+            return udid
         }
     }
 

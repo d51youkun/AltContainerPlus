@@ -804,8 +804,16 @@ final class AccountStore: ObservableObject {
     /// certificate by signing in on the host itself, without
     /// going through StickStore first.
     func prepareDeveloperCertificate() async throws -> Data {
+        // Fine-grained breadcrumbs (9.5.6): migration
+        // recovery died inside this phase on device
+        // (9.5.5, 「現在の証明書を確認しています…」)
+        // with no finer step recorded. Each sub-call
+        // below now names itself before it runs.
+        RecoveryDiagnosticsLog.step("証明書確認：セッション確保")
         let (_, session, team) = try await ensureSession()
+        RecoveryDiagnosticsLog.step("証明書確認：証明書準備")
         let certificate = try await developerCertificate(session: session, team: team)
+        RecoveryDiagnosticsLog.step("証明書確認：書き出し・同期")
         return try exportAndSyncDeveloperCertificate(certificate)
     }
 
@@ -1031,6 +1039,7 @@ final class AccountStore: ObservableObject {
     /// the stored credentials when there is no in-memory session.
     func ensureSession() async throws -> (account: ALTAccount, session: ALTAppleAPISession, team: ALTTeam) {
         if let account, let session, let team {
+            RecoveryDiagnosticsLog.step("セッション確保：既存セッション（anisette更新確認）")
             await refreshAnisetteDataIfStale(session)
             return (account, session, team)
         }
@@ -1043,8 +1052,10 @@ final class AccountStore: ObservableObject {
         if let account, session == nil,
            let dsid = Keychain.string(forKey: Keys.dsid),
            let token = Keychain.string(forKey: Keys.authToken) {
+            RecoveryDiagnosticsLog.step("セッション確保：保存セッション復元（anisette取得）")
             let anisetteData = try await AnisetteClient.shared.fetchAnisetteData()
             let restored = ALTAppleAPISession(dsid: dsid, authToken: token, anisetteData: anisetteData)
+            RecoveryDiagnosticsLog.step("セッション確保：チーム一覧取得（AltSign）")
             if let loadedTeam = try? await loadTeam(account: account, session: restored) {
                 self.session = restored
                 self.team = loadedTeam
@@ -1052,6 +1063,7 @@ final class AccountStore: ObservableObject {
                 return (account, restored, loadedTeam)
             }
         }
+        RecoveryDiagnosticsLog.step("セッション確保：再サインイン")
         try await signIn(appleID: appleID, password: password)
         guard let account, let session, let team else {
             throw NSError(domain: "StickContainer", code: -3, userInfo: [NSLocalizedDescriptionKey: "セッションを確立できませんでした"])
@@ -1121,6 +1133,7 @@ final class AccountStore: ObservableObject {
     /// one while Apple still lists its serial number, otherwise
     /// creates (and stores) a new one.
     func developerCertificate(session: ALTAppleAPISession, team: ALTTeam) async throws -> ALTCertificate {
+        RecoveryDiagnosticsLog.step("証明書準備：保存済み証明書の読み込み")
         // Reuse the stored .p12 while Apple still lists its
         // serial. The keychain is primary; the file mirror is the
         // fallback (see CertMirror).
@@ -1144,6 +1157,7 @@ final class AccountStore: ObservableObject {
         // a valid certificate. Only an unparseable .p12 is
         // broken beyond use.
         if let p12 = storedP12 {
+            RecoveryDiagnosticsLog.step("証明書準備：保存済み.p12の解析（AltSign）")
             if let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
                 storedSerial = parsed.serialNumber
                 Keychain.set(p12, forKey: Keys.certificateP12)
@@ -1155,11 +1169,14 @@ final class AccountStore: ObservableObject {
                 storedSerial = nil
             }
         }
+        RecoveryDiagnosticsLog.step("証明書準備：証明書一覧取得（AltSign）")
         let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        RecoveryDiagnosticsLog.step("証明書準備：証明書一覧取得完了（\(registered.count)件）")
         if let p12 = storedP12,
            let serial = storedSerial,
            registered.contains(where: { InstallIdentity.normalizedSerial($0.serialNumber) == InstallIdentity.normalizedSerial(serial) }),
            let certificate = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
+            RecoveryDiagnosticsLog.step("証明書準備：保存済み証明書を再利用")
             markCertificateReady()
             return certificate
         }
@@ -1179,6 +1196,7 @@ final class AccountStore: ObservableObject {
         let otherCertificates = registered.filter { !isInstallCertificate($0) }
 
         if !otherCertificates.isEmpty {
+            RecoveryDiagnosticsLog.step("証明書準備：他証明書の失効（\(otherCertificates.count)件）")
             for existing in otherCertificates {
                 try? await AltAPI.revokeCertificate(existing, team: team, session: session)
             }
@@ -1187,6 +1205,7 @@ final class AccountStore: ObservableObject {
         }
 
         do {
+            RecoveryDiagnosticsLog.step("証明書準備：証明書作成")
             return try await createCertificate(session: session, team: team)
         } catch {
             // A pending CSR (or a certificate the list above did
@@ -1336,7 +1355,9 @@ final class AccountStore: ObservableObject {
     /// certificate in the same run.
     @discardableResult
     func replaceInstallCertificateWithOwnCertificate() async throws -> ALTCertificate {
+        RecoveryDiagnosticsLog.step("証明書移行：セッション確保")
         let (_, session, team) = try await ensureSession()
+        RecoveryDiagnosticsLog.step("証明書移行：インストール証明書の失効")
         let revoked = try await revokeInstallCertificates(session: session, team: team)
         guard revoked > 0 else {
             throw NSError(domain: "StickContainer", code: -42, userInfo: [NSLocalizedDescriptionKey: "失効できるインストール証明書が見つかりませんでした。インストール時と同じApple IDでサインインしているか確認してください。"])
@@ -1347,6 +1368,7 @@ final class AccountStore: ObservableObject {
         // account summary claiming a certificate exists and
         // could resurrect the stale copy if creation fails.
         clearStoredDeveloperCertificate(clearRecord: true)
+        RecoveryDiagnosticsLog.step("証明書移行：新しい証明書の準備")
         return try await developerCertificate(session: session, team: team)
     }
 

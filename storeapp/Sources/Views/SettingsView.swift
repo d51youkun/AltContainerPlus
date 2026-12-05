@@ -56,7 +56,7 @@ struct SettingsView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
 
-                Form {
+                List {
                 // MARK: Account
                 Section {
                     if accountStore.isSignedIn {
@@ -508,7 +508,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.5）")
+                        Text("1.0.0（StickStore 9.5.6）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -523,9 +523,7 @@ struct SettingsView: View {
                 // translucent glass rows kept ghosting
                 // doubled text while scrolling on iOS 27.
                 .scrollContentBackground(.hidden)
-                .transaction { transaction in
-                    transaction.animation = nil
-                }
+                .listStyle(.insetGrouped)
             }
             .background(Color(UIColor.systemGroupedBackground))
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in

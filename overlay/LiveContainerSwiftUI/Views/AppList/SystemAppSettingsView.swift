@@ -131,7 +131,7 @@ struct SystemAppSettingsView: View {
     }
 
     var body: some View {
-        Form {
+        List {
             Section {
                 HStack {
                     if let icon = appInfo.iconIsDarkIcon(colorScheme == .dark) {
@@ -241,11 +241,9 @@ struct SystemAppSettingsView: View {
         // listRowBackground never reached the rows), and an
         // opaque scroll background so the previous screen
         // does not show through during transitions.
+        .listStyle(.insetGrouped)
         .stikHiddenScrollBackground()
         .background(Color(uiColor: .systemGroupedBackground))
-        .transaction { transaction in
-            transaction.animation = nil
-        }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(isPresented: $safariOpened) {

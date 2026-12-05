@@ -41,7 +41,7 @@ struct AccountView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 8)
 
-                Form {
+                List {
                     // 9.5.5: opaque grouped rows per Section;
                     // the container-level listRowBackground
                     // used until 9.5.4 never reached the
@@ -57,9 +57,7 @@ struct AccountView: View {
                         .stikOpaqueGroupedRows()
                 }
                 .scrollContentBackground(.hidden)
-                .transaction { transaction in
-                    transaction.animation = nil
-                }
+                .listStyle(.insetGrouped)
             }
             .background(Color(UIColor.systemGroupedBackground))
             .task {

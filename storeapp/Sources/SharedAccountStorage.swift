@@ -474,10 +474,56 @@ enum LaunchDiagnostics {
 /// reader lives here; the log format is RefreshDiagnostics'
 /// BEGIN/STEP lines.
 enum RecoveryDiagnosticsLog {
-    private static var fileURL: URL {
+    static var fileURL: URL {
         SharedAccountStorage.storeHome
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("RefreshDiagnostics.log")
+    }
+
+    /// The most recently completed run's log (9.5.6),
+    /// kept for the diagnostics share button instead
+    /// of being deleted on completion.
+    static var lastFileURL: URL {
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("RefreshDiagnostics-last.log")
+    }
+
+    /// Marker present only while a run is in flight
+    /// (9.5.6), created by RefreshDiagnostics.begin
+    /// and removed by end. step() below appends only
+    /// while it exists, so certificate preparation
+    /// outside a recovery/refresh run does not pollute
+    /// an interrupted run's log.
+    static var activeMarkerURL: URL {
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("RefreshDiagnostics.active")
+    }
+
+    private static let stepLock = NSLock()
+
+    /// Appends a breadcrumb to the in-flight run's log
+    /// (9.5.6). Lives here — compiled into both host
+    /// and store — because the certificate-check phase
+    /// that died on device (9.5.5 migration recovery,
+    /// 「現在の証明書を確認しています…」) runs through
+    /// AccountStore, which the host also compiles and
+    /// therefore cannot reference the store-only
+    /// RefreshDiagnostics.
+    static func step(_ step: String) {
+        stepLock.lock()
+        defer { stepLock.unlock() }
+        guard FileManager.default.fileExists(atPath: activeMarkerURL.path),
+              let data = "STEP \(step)\n".data(using: .utf8) else {
+            return
+        }
+        if let handle = try? FileHandle(forWritingTo: fileURL) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.synchronize()
+        }
     }
 
     /// The last step of a run that terminated without

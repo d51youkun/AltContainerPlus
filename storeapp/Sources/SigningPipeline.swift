@@ -201,21 +201,55 @@ final class SigningPipeline {
         let certificate = try await accountStore.developerCertificate(session: session, team: team)
 
         progress("デバイスを登録しています…")
-        let udid = try await Task.detached(priority: .userInitiated) {
-            try DeviceLink.shared.deviceUDID()
-        }.value
+        // UDID without lockdownd (9.5.6): on device
+        // (9.5.5) recovery exited inside
+        // lockdownd_get_value (breadcrumb 「UDID取得」),
+        // after tunnel creation and lockdownd_connect_rsd
+        // had succeeded. StikDebug never calls lockdownd
+        // in its known-good flow, so that call leaves
+        // the required path entirely. The embedded
+        // profile's ProvisionedDevices lists this
+        // device's UDID (the host is running on it), and
+        // the team's registered-device list says whether
+        // registration is even needed:
+        //  - a provisioned UDID already registered for
+        //    this team -> nothing to do, no FFI at all;
+        //  - a provisioned UDID not yet registered for
+        //    this team (signed in with a different
+        //    account than the installer) -> register
+        //    that UDID directly, still no FFI;
+        //  - no provisioned UDIDs in the profile
+        //    (wildcard/enterprise-style profile) -> only
+        //    then fall back to the lockdownd lookup.
+        RefreshDiagnostics.step("登録済みデバイス一覧の取得")
         let devices = try await AltAPI.fetchDevices(team: team, session: session)
-        if !devices.contains(where: { $0.identifier == udid }) {
-            let name = await Task.detached { DeviceLink.shared.deviceName() }.value ?? "iPad"
-            do {
-                _ = try await AltAPI.registerDevice(name: name, identifier: udid, team: team, session: session)
-            } catch {
-                // Registered by another installer (or a
-                // previous partial run) but missing from
-                // the list we fetched: that is success for
-                // our purposes, not a failure.
-                guard Self.isAlreadyRegisteredError(error) else {
-                    throw error
+        let provisionedIDs = InstallIdentity.current()?.provisionedDeviceIDs ?? []
+        if provisionedIDs.contains(where: { id in
+            devices.contains { $0.identifier.caseInsensitiveCompare(id) == .orderedSame }
+        }) {
+            RefreshDiagnostics.step("デバイス登録済み（UDID取得を省略）")
+        } else {
+            let udid: String
+            if let provisioned = provisionedIDs.first {
+                RefreshDiagnostics.step("プロファイルのUDIDでデバイス登録")
+                udid = provisioned
+            } else {
+                RefreshDiagnostics.step("UDID取得（フォールバック）")
+                udid = try await Task.detached(priority: .userInitiated) {
+                    try DeviceLink.shared.deviceUDID()
+                }.value
+            }
+            if !devices.contains(where: { $0.identifier.caseInsensitiveCompare(udid) == .orderedSame }) {
+                do {
+                    _ = try await AltAPI.registerDevice(name: "iPad", identifier: udid, team: team, session: session)
+                } catch {
+                    // Registered by another installer (or a
+                    // previous partial run) but missing from
+                    // the list we fetched: that is success for
+                    // our purposes, not a failure.
+                    guard Self.isAlreadyRegisteredError(error) else {
+                        throw error
+                    }
                 }
             }
         }

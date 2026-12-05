@@ -31,6 +31,10 @@ enum RefreshDiagnostics {
         let dir = fileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         try? "BEGIN \(operation)\n".write(to: fileURL, atomically: true, encoding: .utf8)
+        // Active-run marker (9.5.6) for
+        // RecoveryDiagnosticsLog.step (AccountStore's
+        // certificate breadcrumbs).
+        try? Data().write(to: RecoveryDiagnosticsLog.activeMarkerURL, options: .atomic)
     }
 
     /// Records that `step` is about to run. Written
@@ -42,13 +46,19 @@ enum RefreshDiagnostics {
         append("STEP \(step)\n")
     }
 
-    /// Marks the run finished (success or handled error) and
-    /// clears the log: only an unhandled termination leaves a
-    /// BEGIN without END behind.
+    /// Marks the run finished (success or handled error).
+    /// The log is moved aside as the last completed
+    /// run's log (9.5.6) for the diagnostics share
+    /// button instead of being deleted: only an
+    /// unhandled termination leaves the in-flight log
+    /// (BEGIN without END) behind, which is what
+    /// previousInterruptedStep reads.
     static func end() {
         lock.lock()
         defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: fileURL)
+        try? FileManager.default.removeItem(at: RecoveryDiagnosticsLog.activeMarkerURL)
+        try? FileManager.default.removeItem(at: RecoveryDiagnosticsLog.lastFileURL)
+        try? FileManager.default.moveItem(at: fileURL, to: RecoveryDiagnosticsLog.lastFileURL)
     }
 
     /// If the previous run terminated without finishing,
@@ -61,6 +71,7 @@ enum RefreshDiagnostics {
               contents.hasPrefix("BEGIN") else {
             return nil
         }
+        try? FileManager.default.removeItem(at: RecoveryDiagnosticsLog.activeMarkerURL)
         try? FileManager.default.removeItem(at: fileURL)
         let lastStep = contents
             .split(separator: "\n")

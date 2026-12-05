@@ -130,6 +130,7 @@ git apply "$REPO_ROOT/patches/0010-phase12.patch"
 git apply "$REPO_ROOT/patches/0011-phase13.patch"
 git apply "$REPO_ROOT/patches/0012-phase14.patch"
 git apply "$REPO_ROOT/patches/0013-phase15.patch"
+git apply "$REPO_ROOT/patches/0014-phase16.patch"
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift" LiveContainerSwiftUI/Utilities/

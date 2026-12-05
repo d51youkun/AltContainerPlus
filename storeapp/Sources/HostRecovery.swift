@@ -213,6 +213,7 @@ enum HostRecovery {
             migrationCompleted = true
         }
 
+        RefreshDiagnostics.step("本体の入れ直し（署名・インストール）")
         do {
             let result = try await coordinator.performAdoptionRefresh(
                 installed: installed,

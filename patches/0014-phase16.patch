@@ -1,0 +1,78 @@
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+--- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+@@ -89,15 +89,10 @@ struct LCEntitlementView : View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+-            // StickContainer 9.5.5: hide the form's own
+-            // (translucent glass) scroll background so the
+-            // opaque grouped background below is what shows
+-            // behind the rows. Without this the previous
+-            // screen / scroll position showed through during
+-            // navigation transitions and scrolling, reading
+-            // as doubled text; container-level
+-            // listRowBackground alone never reached the rows.
++            // StickContainer 9.5.6: standard presentation.
++            // The animation-killing transaction (9.5.2) is
++            // removed; doubled row text during navigation
++            // transitions persisted with it on iOS 27.
+             .stikHiddenScrollBackground()
+             .background(Color(uiColor: .systemGroupedBackground))
+-            .transaction { transaction in
+-                transaction.animation = nil
+-            }
+             .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
+             .navigationBarTitleDisplayMode(.inline)
+         } else {
+@@ -346,15 +341,10 @@ struct LCJITLessDiagnoseView : View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+-            // StickContainer 9.5.5: hide the form's own
+-            // (translucent glass) scroll background so the
+-            // opaque grouped background below is what shows
+-            // behind the rows. Without this the previous
+-            // screen / scroll position showed through during
+-            // navigation transitions and scrolling, reading
+-            // as doubled text; container-level
+-            // listRowBackground alone never reached the rows.
++            // StickContainer 9.5.6: standard presentation.
++            // The animation-killing transaction (9.5.2) is
++            // removed; doubled row text during navigation
++            // transitions persisted with it on iOS 27.
+             .stikHiddenScrollBackground()
+             .background(Color(uiColor: .systemGroupedBackground))
+-            .transaction { transaction in
+-                transaction.animation = nil
+-            }
+             .navigationTitle("lc.settings.jitlessDiagnose".loc)
+             .navigationBarTitleDisplayMode(.inline)
+             .toolbar {
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -502,15 +502,10 @@ struct LCSettingsView: View {
+             // doubled/ghosted text while scrolling and
+             // during navigation transitions on iOS 27.
+             .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+-            // StickContainer 9.5.5: hide the form's own
+-            // (translucent glass) scroll background so the
+-            // opaque grouped background below is what shows
+-            // behind the rows. Without this the previous
+-            // screen / scroll position showed through during
+-            // navigation transitions and scrolling, reading
+-            // as doubled text; container-level
+-            // listRowBackground alone never reached the rows.
++            // StickContainer 9.5.6: standard presentation.
++            // The animation-killing transaction (9.5.2) is
++            // removed; doubled row text during navigation
++            // transitions persisted with it on iOS 27.
+             .stikHiddenScrollBackground()
+             .background(Color(uiColor: .systemGroupedBackground))
+-            .transaction { transaction in
+-                transaction.animation = nil
+-            }
+             .navigationBarTitle("lc.tabView.settings".loc)
+             .alert("lc.common.error".loc, isPresented: $errorShow){
+             } message: {

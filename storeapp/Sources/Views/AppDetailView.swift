@@ -23,7 +23,7 @@ struct AppDetailView: View {
         NavigationStack {
             Group {
                 if let prepared = coordinator.preparedApp {
-                    Form {
+                    List {
                         Section {
                             HStack(spacing: 14) {
                                 if let icon = prepared.application.icon {
@@ -143,10 +143,8 @@ struct AppDetailView: View {
                     }
                     .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
                     .scrollContentBackground(.hidden)
+                    .listStyle(.insetGrouped)
                     .background(Color(UIColor.systemGroupedBackground))
-                    .transaction { transaction in
-                        transaction.animation = nil
-                    }
                 } else {
                     ProgressView("読み込んでいます…")
                 }

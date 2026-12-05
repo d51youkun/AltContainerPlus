@@ -64,7 +64,16 @@ struct HostAccountSettingsView: View {
     @State private var isExporting = false
 
     var body: some View {
-        Form {
+        // Standard List (9.5.6) instead of Form: the
+        // accumulated Form customizations (padding,
+        // transaction animation kill, container
+        // backgrounds) coincided with doubled/ghosted
+        // row text during navigation transitions on
+        // iOS 27. insetGrouped List is the standard
+        // settings presentation; opaque section row
+        // backgrounds and the hidden scroll background
+        // stay, the animation-killing transaction goes.
+        List {
             // 9.5.5: opaque grouped row background per
             // Section. Until 9.5.4 listRowBackground was
             // applied to the Form container, where it does
@@ -92,11 +101,9 @@ struct HostAccountSettingsView: View {
         // background plus the opaque background stops the
         // previous screen showing through the form during
         // navigation transitions.
+        .listStyle(.insetGrouped)
         .stikHiddenScrollBackground()
         .background(Color(uiColor: .systemGroupedBackground))
-        .transaction { transaction in
-            transaction.animation = nil
-        }
         .navigationTitle("Apple ID")
         .task {
             accountStore.reloadSharedState()
@@ -316,6 +323,16 @@ struct HostAccountSettingsView: View {
                 }
             }
             .disabled(isExporting || recovery.isWorking)
+            Button {
+                shareDiagnostics()
+            } label: {
+                Text("診断ログを共有")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 28)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(recovery.isWorking)
             if let recoveryMessage = recovery.message {
                 Text(recoveryMessage)
                     .font(.subheadline.weight(.semibold))
@@ -370,6 +387,52 @@ struct HostAccountSettingsView: View {
         case .interrupted:
             return .red
         }
+    }
+
+    /// Shares the diagnostic logs (9.5.6): the idevice
+    /// FFI log, the recovery/refresh breadcrumb log
+    /// (in-flight/interrupted and last completed), the
+    /// store launch breadcrumb log, and a short summary.
+    /// No credentials, pairing data or certificate
+    /// material are included. This is the material
+    /// needed to tell exactly which call a recovery
+    /// died in when the step name alone is not enough.
+    private func shareDiagnostics() {
+        let library = SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("StickContainerDiagnostics", isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var urls: [URL] = []
+        for name in ["idevice_log.txt", "RefreshDiagnostics.log", "RefreshDiagnostics-last.log", "LaunchDiagnostics.log"] {
+            let source = library.appendingPathComponent(name)
+            guard FileManager.default.fileExists(atPath: source.path) else { continue }
+            let dest = dir.appendingPathComponent(name)
+            if (try? FileManager.default.copyItem(at: source, to: dest)) != nil {
+                urls.append(dest)
+            }
+        }
+        let identity = accountStore.installIdentity
+        let summary = """
+        StickContainer 診断ログ
+        本体プロファイル証明書シリアル: \(identity?.certificateSerials.joined(separator: ", ") ?? "不明")
+        JITなし証明書シリアル: \(jitLessCertificateSerial ?? "未設定")
+        証明書の一致: \(jitLessCertificateMatchesInstallProfile == true ? "一致" : (jitLessCertificateMatchesInstallProfile == false ? "不一致" : "確認できません"))
+        StickStore前回起動: \(storeLaunchStateText)
+        前回の復旧／リフレッシュ終了ステップ: \(RecoveryDiagnosticsLog.previousInterruptedStep() ?? "なし（完了または記録なし）")
+        同梱ファイル: \(urls.map { $0.lastPathComponent }.joined(separator: ", "))
+        """
+        let summaryURL = dir.appendingPathComponent("概要.txt")
+        if (try? Data(summary.utf8).write(to: summaryURL, options: .atomic)) != nil {
+            urls.insert(summaryURL, at: 0)
+        }
+        guard !urls.isEmpty else {
+            errorMessage = "共有できる診断ログがありませんでした。"
+            return
+        }
+        exportItems = urls
+        showExportSheet = true
     }
 
     /// Exports the current developer certificate (.p12,

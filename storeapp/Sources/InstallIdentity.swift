@@ -46,6 +46,19 @@ enum InstallIdentity {
         /// distribution-profile install diagnosable instead
         /// of looking like a certificate failure (9.5.1).
         var getTaskAllow: Bool?
+        /// UDIDs in the profile's ProvisionedDevices
+        /// (9.5.6). The host is running on one of these
+        /// devices, so this is a lockdownd-free source
+        /// for this device's UDID: on device (9.5.5)
+        /// recovery died inside lockdownd_get_value
+        /// (「UDID取得」) even though tunnel creation and
+        /// lockdownd_connect_rsd had already succeeded.
+        /// StikDebug never calls lockdownd at all (its
+        /// JIT flow is remote_server + debug_proxy only),
+        /// so that call has no known-good on-device
+        /// precedent in this stack and must leave the
+        /// required path.
+        var provisionedDeviceIDs: [String] = []
 
         /// The host's on-device bundle ID: the
         /// application-identifier ("<TEAMID>.<bundle id>") minus
@@ -114,7 +127,10 @@ enum InstallIdentity {
             applicationIdentifier: entitlements?["application-identifier"] as? String,
             certificateSerials: serials,
             expirationDate: plist["ExpirationDate"] as? Date,
-            getTaskAllow: entitlements?["get-task-allow"] as? Bool
+            getTaskAllow: entitlements?["get-task-allow"] as? Bool,
+            provisionedDeviceIDs: (plist["ProvisionedDevices"] as? [String] ?? [])
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
         )
     }
 
