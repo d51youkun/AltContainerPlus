@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.0/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.1/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27691898,
+      "size": 27707676,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.5.0",
-      "versionDate": "2026-12-05T11:48:49Z",
-      "versionDescription": "- デバイス接続（idevice FFI）の操作を直列化し、同時使用と\n- 起動時の受信トレイ処理・ソース更新・証明書ensureの\n- アプリ一覧・リフレッシュ記録・保存アカウント・ソースの\n- 起動ステップの診断ログをアカウント読み込み開始時点から\n- 署名時のエンタイトルメント挿入に範囲チェックを追加",
+      "version": "9.5.1",
+      "versionDate": "2026-12-05T12:28:46Z",
+      "versionDescription": "- 通常の「既存を失効して新しい証明書を作成」では、\n- インストール証明書を入れ替える場合は、StickStore設定の\n- 本体プロファイル証明書とJITなし／StickStore証明書が",
       "versions": [
+        {
+          "buildVersion": "9.5.1",
+          "date": "2026-12-05T12:28:46Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.1/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.1\n- 通常の「既存を失効して新しい証明書を作成」では、\n- インストール証明書を入れ替える場合は、StickStore設定の\n- 本体プロファイル証明書とJITなし／StickStore証明書が",
+          "size": 27707676,
+          "version": "9.5.1"
+        },
         {
           "buildVersion": "9.5.0",
           "date": "2026-12-05T11:48:49Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.2\n",
           "size": 26197119,
           "version": "9.4.2"
-        },
-        {
-          "buildVersion": "9.4.1",
-          "date": "2026-12-05T07:45:28Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.1/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.1\n",
-          "size": 27309932,
-          "version": "9.4.1"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "通常の「既存を失効して新しい証明書を作成」では、",
+      "date": "2026-12-05T12:28:46Z",
+      "identifier": "stickcontainer-9.5.1",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.1"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "デバイス接続（idevice FFI）の操作を直列化し、同時使用と",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.2"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "StickContainer 9.4.1",
-      "date": "2026-12-05T07:45:28Z",
-      "identifier": "stickcontainer-9.4.1",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.1"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
