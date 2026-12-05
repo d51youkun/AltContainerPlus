@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.5/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.6/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27551063,
+      "size": 27557053,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.4.5",
-      "versionDate": "2026-12-05T09:19:52Z",
-      "versionDescription": "- 本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。\n- 原因は、StickStore（StoreApp）のrpathが @executable_path/Frameworks だけだったことです。ゲストとして動くStickStoreのプロセスでは @executable_path が本体アプリを指さないため、dyldが StoreApp.framework/Frameworks という存在しない場所を探していました。\n- StoreAppとAltSignの両方に @loader_path/..（自分の場所から見た本体のFrameworks）を追加し、どちらのプロセスから読み込まれてもAltSignとAltOpenSSLが解決できるようにしました。ZSign.dylibにも自己解決用のrpathを追加しています。\n- ビルド時の検証（verify_ipa_links.py）も強化しました。各バイナリ自身のLC_RPATHで実際に解決できるかを、ホスト／ゲスト両方の文脈で確認します。9.4.4のIPAではこの検証が失敗することも確認済みです。\n- 本体設定の「Apple ID」に「新しい証明書を作成」を追加しました。既存の「証明書を用意して本体に設定」とは別に、明示的に新規作成できます。\n- 既存の証明書が作成をブロックする場合は、失効が必要な件数と影響（失効した証明書で署名したアプリは起動できなくなります。インストールに使われた証明書が含まれる場合は本体自体の入れ直しが必要です）を確認ダイアログで明示してから実行します。インストール証明書を自動で失効させることはありません。",
+      "version": "9.4.6",
+      "versionDate": "2026-12-05T09:36:20Z",
+      "versionDescription": "- Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。\n- StickContainerはそのまま.p12化していたため、秘密鍵だけが入った1410バイトの壊れた.p12ができていました。証明書本体が無いので読み戻し検証に必ず失敗し、本体への証明書インポートも同じ理由で失敗していました（パスワードの問題ではありませんでした）。\n- AltStore本体と同じ方式にしました。証明書を作成した直後に証明書一覧を取り直し、シリアル番号が一致する証明書（こちらには本体データが含まれます）にCSRの秘密鍵を組み合わせてから.p12化します。一覧への反映が遅れる場合に備えて数回リトライします。\n- シリアル番号の比較は大文字・先行ゼロの表記ゆれを吸収して行うようにしました。\n- 失敗した場合は、秘密鍵が取れなかったのか、一覧に反映されなかったのか、証明書本体が取れなかったのかが分かるエラーを表示します。",
       "versions": [
+        {
+          "buildVersion": "9.4.6",
+          "date": "2026-12-05T09:36:20Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.6/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.4.6\n- Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。\n- StickContainerはそのまま.p12化していたため、秘密鍵だけが入った1410バイトの壊れた.p12ができていました。証明書本体が無いので読み戻し検証に必ず失敗し、本体への証明書インポートも同じ理由で失敗していました（パスワードの問題ではありませんでした）。\n- AltStore本体と同じ方式にしました。証明書を作成した直後に証明書一覧を取り直し、シリアル番号が一致する証明書（こちらには本体データが含まれます）にCSRの秘密鍵を組み合わせてから.p12化します。一覧への反映が遅れる場合に備えて数回リトライします。\n- シリアル番号の比較は大文字・先行ゼロの表記ゆれを吸収して行うようにしました。\n- 失敗した場合は、秘密鍵が取れなかったのか、一覧に反映されなかったのか、証明書本体が取れなかったのかが分かるエラーを表示します。",
+          "size": 27557053,
+          "version": "9.4.6"
+        },
         {
           "buildVersion": "9.4.5",
           "date": "2026-12-05T09:19:52Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.3.1\n",
           "size": 26319933,
           "version": "9.3.1"
-        },
-        {
-          "buildVersion": "9.3.0",
-          "date": "2026-12-05T05:51:12Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.0/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.3.0\n- エラー7460の根本原因を修正しました。AltSignはポータルのエラー7460を「コード0＋説明文の中に番号」という形で返すため、9.2.0の「コード7460なら失効して作り直す」分岐が実機では一度も動いていませんでした。9.3.0では説明文の内容でも判定し、証明書の作成前に登録状況を確認してから進みます\n- インストール証明書の自動検出を追加しました。本体のプロファイル（embedded.mobileprovision）を自動で読み取り、チーム名・App ID・証明書シリアル・有効期限を設定の「インストール情報」に表示します。この証明書は本体の命綱なので、証明書作成の邪魔になっていても自動では失効しません\n- 「移行」フローを追加しました。インストール証明書しか登録がなく作成がブロックされる場合、設定に理由と移行ボタンが表示されます。確認のうえ実行すると、インストール証明書の失効→StickStore専用証明書の作成→本体の入れ直しまでを一括で行い、以降は通常の署名・リフレッシュ・証明書インポートが自前証明書で完結します（同じ証明書で入れた他のアプリは起動できなくなるため、実行は手動確認制です）\n- ペアリングファイルの自動検出を強化しました。本体やStikDebugが保持しているファイルをコンテナ内から検索して見つけるため、本体からの共有（種まき）が走っていない状態でも「未設定」になりにくくなりました\n- Mac用ローカルビルドスクリプト（scripts/build_local.sh）を追加しました。CIと同じ工程をMacで再現でき、未署名IPAを手元でビルドできます（READMEの「Macでローカルビルド」参照）\n- なお、Apple IDのメールアドレスはプロファイルに含まれていないため自動取得はできません。証明書の秘密鍵も端末の外（iLoader等）にあるため、証明書そのものの自動取り込みはできません。上記の移行フローが、その場合の完結手段です",
-          "size": 26275255,
-          "version": "9.3.0"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。",
+      "date": "2026-12-05T09:36:20Z",
+      "identifier": "stickcontainer-9.4.6",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.4.6"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "本体は起動しても、StickStoreを開くと「Library not loaded: @rpath/AltSign.framework/AltSign」で読み込みに失敗していました。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.3.1"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "エラー7460の根本原因を修正しました。AltSignはポータルのエラー7460を「コード0＋説明文の中に番号」という形で返すため、9.2.0の「コード7460なら失効して作り直す」分岐が実機では一度も動いていませんでした。9.3.0では説明文の内容でも判定し、証明書の作成前に登録状況を確認してから進みます",
-      "date": "2026-12-05T05:51:12Z",
-      "identifier": "stickcontainer-9.3.0",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.3.0"
     }
   ],
   "subtitle": "AltContainerPlus公式AltStoreソース",
