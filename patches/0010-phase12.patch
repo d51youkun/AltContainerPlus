@@ -1,7 +1,7 @@
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-@@ -376,6 +376,10 @@ struct LCSettingsView: View {
+@@ -376,6 +376,12 @@ struct LCSettingsView: View {
                      }
                  }
              }
