@@ -44,6 +44,9 @@ struct HostAccountSettingsView: View {
             savedAccountsSection
             addAccountSection
         }
+        .contentMargins(.horizontal, 28, for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, 54)
+        .transaction { $0.animation = nil }
         .navigationTitle("Apple ID")
         .task {
             accountStore.reloadSharedState()
@@ -67,39 +70,6 @@ struct HostAccountSettingsView: View {
             }
         } message: {
             Text("Apple IDの2ファクタ認証コードを入力してください。信頼済みデバイスに届きます。")
-        }
-        .confirmationDialog(
-            "新しい証明書を作成しますか？",
-            isPresented: Binding(
-                get: { newCertificateRequirement != nil },
-                set: { if !$0 { newCertificateRequirement = nil } }
-            ),
-            titleVisibility: .visible
-        ) {
-            Button("失効して新しい証明書を作成", role: .destructive) {
-                newCertificateRequirement = nil
-                createNewCertificate()
-            }
-            Button("キャンセル", role: .cancel) { newCertificateRequirement = nil }
-        } message: {
-            Text(newCertificateConfirmationMessage)
-        }
-        .confirmationDialog(
-            "保存済みアカウントを削除しますか？",
-            isPresented: Binding(
-                get: { accountToRemove != nil },
-                set: { if !$0 { accountToRemove = nil } }
-            )
-        ) {
-            Button("削除する", role: .destructive) {
-                if let accountToRemove {
-                    accountStore.removeSavedAccount(appleID: accountToRemove.appleID)
-                }
-                accountToRemove = nil
-            }
-            Button("キャンセル", role: .cancel) { accountToRemove = nil }
-        } message: {
-            Text("\(accountToRemove?.appleID ?? "") の資格情報・セッション・証明書をこの端末から削除します。")
         }
     }
 
@@ -130,7 +100,7 @@ struct HostAccountSettingsView: View {
                         .foregroundStyle(certificateInstalled ? .green : .orange)
                 }
                 if accountStore.certificateBlockedByInstallCertificate {
-                    Text("インストールに使われた証明書が登録済みのため、自動では新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直すか、下の「新しい証明書を作成」で失効を承知のうえ作り直してください（その場合も本体の入れ直しが必要です）。")
+                    Text("インストールに使われた証明書が登録済みのため、自動では新しい証明書を作成できません。StickStoreの設定にある「移行する」から証明書を作り直して本体を入れ直すか、下の「既存を失効して新しい証明書を作成」で失効を承知のうえ作り直してください（その場合も本体の入れ直しが必要です）。")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 } else if let certificateError = accountStore.certificateError {
@@ -144,7 +114,7 @@ struct HostAccountSettingsView: View {
                     if isWorking {
                         ProgressView()
                     } else {
-                        Text("証明書を用意して本体に設定")
+                        HStack { Text("証明書を用意して本体に設定"); Spacer() }
                     }
                 }
                 .disabled(isWorking)
@@ -154,7 +124,7 @@ struct HostAccountSettingsView: View {
                     if isWorking {
                         ProgressView()
                     } else {
-                        Text("新しい証明書を作成")
+                        HStack { Text("既存を失効して新しい証明書を作成"); Spacer() }
                     }
                 }
                 .disabled(isWorking)
@@ -180,6 +150,21 @@ struct HostAccountSettingsView: View {
         } footer: {
             Text("アカウントはStickStoreと共有されます。どちらでログイン・切り替えしても、もう片方に反映されます。StickStoreからの証明書インポートも従来どおり使えます。")
         }
+            .alert(
+                "新しい証明書を作成しますか？",
+                isPresented: Binding(
+                    get: { newCertificateRequirement != nil },
+                    set: { if !$0 { newCertificateRequirement = nil } }
+                )
+            ) {
+                Button("失効して新しい証明書を作成", role: .destructive) {
+                    newCertificateRequirement = nil
+                    createNewCertificate()
+                }
+                Button("キャンセル", role: .cancel) { newCertificateRequirement = nil }
+            } message: {
+                Text(newCertificateConfirmationMessage)
+            }
     }
 
     @ViewBuilder
@@ -223,6 +208,23 @@ struct HostAccountSettingsView: View {
             } header: {
                 Text("保存済みアカウント")
             }
+                    .alert(
+                        "保存済みアカウントを削除しますか？",
+                        isPresented: Binding(
+                            get: { accountToRemove != nil },
+                            set: { if !$0 { accountToRemove = nil } }
+                        )
+                    ) {
+                        Button("削除する", role: .destructive) {
+                            if let accountToRemove {
+                                accountStore.removeSavedAccount(appleID: accountToRemove.appleID)
+                            }
+                            accountToRemove = nil
+                        }
+                        Button("キャンセル", role: .cancel) { accountToRemove = nil }
+                    } message: {
+                        Text("\(accountToRemove?.appleID ?? "") の資格情報・セッション・証明書をこの端末から削除します。")
+                    }
         }
     }
 
@@ -240,7 +242,7 @@ struct HostAccountSettingsView: View {
                 if isWorking {
                     ProgressView()
                 } else {
-                    Text("サインインして証明書を用意")
+                    HStack { Text("サインインして証明書を用意"); Spacer() }
                 }
             }
             .disabled(appleID.isEmpty || password.isEmpty || isWorking)
@@ -304,10 +306,35 @@ struct HostAccountSettingsView: View {
         Task {
             do {
                 try await prepareAndInstallCertificateAsync()
+            } catch CertificatePreparationError.installCertificateOnly {
+                // Only the install certificate is registered:
+                // offer the explicit revocation confirmation
+                // (with its impact warning) instead of leaving
+                // the user at a dead-end error.
+                await presentRevocationConfirmation()
             } catch {
                 errorMessage = error.localizedDescription
             }
             isWorking = false
+        }
+    }
+
+    /// Fetches what creating a new certificate would have to
+    /// revoke and presents the confirmation alert. Falls back
+    /// to a generic strongest-warning requirement when the
+    /// portal list does not reflect the registered
+    /// certificate (the 9.4.5 dead end: the pre-check saw an
+    /// empty list, creation then refused with "revoke first",
+    /// and no revocation UI ever appeared).
+    private func presentRevocationConfirmation() async {
+        let latest = try? await accountStore.newCertificateRevocationRequirement()
+        if let latest, latest.certificateCount > 0 {
+            newCertificateRequirement = latest
+        } else {
+            newCertificateRequirement = AccountStore.NewCertificateRevocationRequirement(
+                certificateCount: 1,
+                includesInstallCertificate: true
+            )
         }
     }
 
@@ -345,7 +372,16 @@ struct HostAccountSettingsView: View {
             do {
                 let requirement = try await accountStore.newCertificateRevocationRequirement()
                 if requirement.certificateCount == 0 {
-                    try await createNewCertificateAsync(revokingExisting: false)
+                    do {
+                        try await createNewCertificateAsync(revokingExisting: false)
+                    } catch CertificatePreparationError.existingCertificatesRequireRevocation {
+                        // The list lagged behind reality: a
+                        // certificate IS registered. Present
+                        // the revocation confirmation rather
+                        // than the dead-end "revoke first"
+                        // error with no way to revoke.
+                        await presentRevocationConfirmation()
+                    }
                 } else {
                     newCertificateRequirement = requirement
                 }

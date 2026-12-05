@@ -270,7 +270,7 @@ enum CertificatePreparationError: LocalizedError {
         case .installCertificateOnly:
             return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直して本体を入れ直してください。"
         case .existingCertificatesRequireRevocation:
-            return "既存の開発者証明書が登録されているため、新しい証明書を作成できません。既存の証明書を失効してから作成してください。"
+            return "既存の開発者証明書が登録されているため、新しい証明書を作成できません。「既存を失効して新しい証明書を作成」から、失効を承知のうえ作り直してください。"
         }
     }
 }

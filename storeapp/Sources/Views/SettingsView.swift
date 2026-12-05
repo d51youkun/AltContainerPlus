@@ -19,6 +19,9 @@ struct SettingsView: View {
 
     @State private var sharePayload: SharePayload?
     @State private var showingMigrationConfirm = false
+    @State private var showingNewCertificateConfirm = false
+    @State private var isCreatingCertificate = false
+    @State private var newCertificateMessage: String?
 
     @State private var appleID = ""
     @State private var password = ""
@@ -94,6 +97,21 @@ struct SettingsView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.orange)
                         }
+                        Button {
+                            showingNewCertificateConfirm = true
+                        } label: {
+                            if isCreatingCertificate {
+                                ProgressView()
+                            } else {
+                                HStack { Text("既存を失効して新しい証明書を作成"); Spacer() }
+                            }
+                        }
+                        .disabled(isCreatingCertificate)
+                        if let newCertificateMessage {
+                            Text(newCertificateMessage)
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                         Button("サインアウト", role: .destructive) {
                             accountStore.signOut()
                         }
@@ -126,6 +144,14 @@ struct SettingsView: View {
                     Text("Apple ID")
                 } footer: {
                     Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこの端末内にのみ保存され、StickContainer本体と共有されます。")
+                }
+                .alert("新しい証明書を作成しますか？", isPresented: $showingNewCertificateConfirm) {
+                    Button("失効して新しい証明書を作成", role: .destructive) {
+                        createNewCertificate()
+                    }
+                    Button("キャンセル", role: .cancel) {}
+                } message: {
+                    Text("登録済みの開発者証明書を失効して、新しい証明書を作成します。失効した証明書で署名したアプリは起動できなくなります。この本体自体のインストール証明書が含まれる場合は、StickContainer自体も次回起動できなくなるため、新しい証明書で本体を入れ直す必要があります（入れ直しまで行う場合は「移行する」を使ってください）。")
                 }
 
                 // MARK: Pairing
@@ -427,7 +453,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.4.6）")
+                        Text("1.0.0（StickStore 9.4.7）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -436,7 +462,10 @@ struct SettingsView: View {
                 }
                 }
                 .scrollContentBackground(.hidden)
-                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
+                .contentMargins(.horizontal, 28, for: .scrollContent)
+                .environment(\.defaultMinListRowHeight, 54)
+                .transaction { $0.animation = nil }
+                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
             }
             .background(GlassPageBackground())
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in
@@ -466,7 +495,7 @@ struct SettingsView: View {
             .sheet(item: $sharePayload) { payload in
                 ActivityView(activityItems: payload.urls)
             }
-            .confirmationDialog("移行を開始しますか？", isPresented: $showingMigrationConfirm) {
+            .alert("移行を開始しますか？", isPresented: $showingMigrationConfirm) {
                 Button("移行する", role: .destructive) {
                     coordinator.migrateHostToOwnCertificate(accountStore: accountStore, importedStore: importedStore, sourceStore: sourceStore)
                 }
@@ -474,6 +503,20 @@ struct SettingsView: View {
             } message: {
                 Text("インストール証明書を失効します。同じ証明書で署名された他のアプリは起動できなくなります。完了するまで本体を終了しないでください。")
             }
+        }
+    }
+
+    private func createNewCertificate() {
+        isCreatingCertificate = true
+        newCertificateMessage = nil
+        Task {
+            do {
+                _ = try await accountStore.createNewDeveloperCertificate(revokingExisting: true)
+                newCertificateMessage = "新しい証明書を作成しました。本体設定の「証明書を用意して本体に設定」でJITなしモード用に設定できます。"
+            } catch {
+                newCertificateMessage = error.localizedDescription
+            }
+            isCreatingCertificate = false
         }
     }
 
