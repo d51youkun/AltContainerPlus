@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.9/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.0/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27678390,
+      "size": 27691898,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.4.9",
-      "versionDate": "2026-12-05T11:39:42Z",
-      "versionDescription": "- デバイス接続（idevice FFI）の操作を直列化し、同時使用と\n- 起動時の受信トレイ処理の二重実行を防止（single-flight）\n- アプリ一覧・リフレッシュ記録の重複IDで落ちないよう防御\n- 起動ステップの診断ログを追加（次回起動時に、落ちた\n- 署名時のエンタイトルメント挿入に範囲チェックを追加",
+      "version": "9.5.0",
+      "versionDate": "2026-12-05T11:48:49Z",
+      "versionDescription": "- デバイス接続（idevice FFI）の操作を直列化し、同時使用と\n- 起動時の受信トレイ処理・ソース更新・証明書ensureの\n- アプリ一覧・リフレッシュ記録・保存アカウント・ソースの\n- 起動ステップの診断ログをアカウント読み込み開始時点から\n- 署名時のエンタイトルメント挿入に範囲チェックを追加",
       "versions": [
+        {
+          "buildVersion": "9.5.0",
+          "date": "2026-12-05T11:48:49Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.0/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.0\n- デバイス接続（idevice FFI）の操作を直列化し、同時使用と\n- 起動時の受信トレイ処理・ソース更新・証明書ensureの\n- アプリ一覧・リフレッシュ記録・保存アカウント・ソースの\n- 起動ステップの診断ログをアカウント読み込み開始時点から\n- 署名時のエンタイトルメント挿入に範囲チェックを追加",
+          "size": 27691898,
+          "version": "9.5.0"
+        },
         {
           "buildVersion": "9.4.9",
           "date": "2026-12-05T11:39:42Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.1\n",
           "size": 27309932,
           "version": "9.4.1"
-        },
-        {
-          "buildVersion": "9.4.0",
-          "date": "2026-12-05T07:24:38Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.0/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.0\n",
-          "size": 27303494,
-          "version": "9.4.0"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "デバイス接続（idevice FFI）の操作を直列化し、同時使用と",
+      "date": "2026-12-05T11:48:49Z",
+      "identifier": "stickcontainer-9.5.0",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.0"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "デバイス接続（idevice FFI）の操作を直列化し、同時使用と",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.1"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "StickContainer 9.4.0",
-      "date": "2026-12-05T07:24:38Z",
-      "identifier": "stickcontainer-9.4.0",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.0"
     }
   ],
   "subtitle": "AltContainerPlus公式AltStoreソース",
