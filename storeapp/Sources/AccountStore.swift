@@ -494,13 +494,24 @@ final class AccountStore: ObservableObject {
 
     private func activateCertificate(from record: SavedAccountRecord?) {
         // Only activate a .p12 that parses with the canonical
-        // password and matches its serial. A broken copy saved
-        // by an older build is dropped (and cleared from the
-        // record) so the next preparation recreates it instead
-        // of resurrecting the same unreadable data on every
+        // password. Its own serial is authoritative: a missing
+        // or differently formatted stored serial must not cause
+        // a usable private key to be dropped. A broken copy
+        // saved by an older build is cleared from the record so
+        // the next preparation recreates it instead of
+        // resurrecting the same unreadable data on every
         // account switch.
-        if let p12 = record?.certificateP12, let serial = record?.certificateSerial,
-           ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)?.serialNumber == serial {
+        if let p12 = record?.certificateP12,
+           let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
+            let serial = parsed.serialNumber
+            if let recordID = record?.id,
+               let index = savedAccounts.firstIndex(where: { $0.id == recordID }),
+               savedAccounts[index].certificateSerial != serial {
+                savedAccounts[index].certificateSerial = serial
+                SharedAccountStorage.update {
+                    $0.accounts = savedAccounts
+                }
+            }
             Keychain.set(p12, forKey: Keys.certificateP12)
             Keychain.setString(serial, forKey: Keys.certificateSerial)
             CertMirror.syncDeveloper(p12: p12, serial: serial)
@@ -546,11 +557,10 @@ final class AccountStore: ObservableObject {
         // shared record, where it would shadow every later
         // preparation attempt on both sides.
         let candidateP12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12()
-        let candidateSerial = Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial()
-        if let candidateP12, let candidateSerial,
-           ALTCertificate(p12Data: candidateP12, password: CertMirror.developerP12Password)?.serialNumber == candidateSerial {
+        if let candidateP12,
+           let parsed = ALTCertificate(p12Data: candidateP12, password: CertMirror.developerP12Password) {
             record.certificateP12 = candidateP12
-            record.certificateSerial = candidateSerial
+            record.certificateSerial = parsed.serialNumber
         } else {
             record.certificateP12 = nil
             record.certificateSerial = nil
@@ -1103,24 +1113,30 @@ final class AccountStore: ObservableObject {
         // fallback (see CertMirror).
         var storedP12 = Keychain.data(forKey: Keys.certificateP12)
         var storedSerial = Keychain.string(forKey: Keys.certificateSerial)
-        if storedP12 == nil || storedSerial == nil,
-           let mirroredP12 = CertMirror.developerP12(),
-           let mirroredSerial = CertMirror.developerSerial() {
-            storedP12 = mirroredP12
-            storedSerial = mirroredSerial
-            // Backfill the keychain so later reads see it too.
-            Keychain.set(mirroredP12, forKey: Keys.certificateP12)
-            Keychain.setString(mirroredSerial, forKey: Keys.certificateSerial)
+        // Fill each missing half independently. Requiring the
+        // mirror to have BOTH the .p12 and its serial (the old
+        // behaviour) could ignore a perfectly usable private
+        // key merely because one metadata copy was missing;
+        // the code below then treated its registered
+        // certificate as someone else's and revoked it.
+        if storedP12 == nil {
+            storedP12 = CertMirror.developerP12()
         }
-        // A stored .p12 that does not parse with the canonical
-        // password (or whose serial does not match the stored
-        // serial) is broken beyond use: discard every copy now
-        // so the creation path below replaces it, instead of
-        // leaving it in place for the host import to trip over
-        // again and again.
+        if storedSerial == nil {
+            storedSerial = CertMirror.developerSerial()
+        }
+        // The .p12 itself is authoritative for its serial. If
+        // the stored serial is missing or merely formatted
+        // differently, derive/repair it instead of discarding
+        // a valid certificate. Only an unparseable .p12 is
+        // broken beyond use.
         if let p12 = storedP12 {
-            let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password)
-            if parsed == nil || (storedSerial != nil && InstallIdentity.normalizedSerial(parsed?.serialNumber ?? "") != InstallIdentity.normalizedSerial(storedSerial ?? "")) {
+            if let parsed = ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) {
+                storedSerial = parsed.serialNumber
+                Keychain.set(p12, forKey: Keys.certificateP12)
+                Keychain.setString(parsed.serialNumber, forKey: Keys.certificateSerial)
+                CertMirror.syncDeveloper(p12: p12, serial: parsed.serialNumber)
+            } else {
                 clearStoredDeveloperCertificate()
                 storedP12 = nil
                 storedSerial = nil
