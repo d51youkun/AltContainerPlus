@@ -232,8 +232,13 @@ struct SystemAppSettingsView: View {
                 }
             }
         }
-        // Text-overlap mitigation (9.5.2): no implicit
-        // animations on form content changes.
+        // Text-overlap mitigation (9.5.2/9.5.4): no implicit
+        // animations on form content changes, and opaque
+        // grouped row backgrounds so translucent glass rows
+        // do not show the previous scroll position through
+        // as doubled text.
+        .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil
         }

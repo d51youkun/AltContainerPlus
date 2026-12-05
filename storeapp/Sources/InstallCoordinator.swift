@@ -372,9 +372,14 @@ final class InstallCoordinator: ObservableObject {
         let deadline = Date().addingTimeInterval(60)
         while !DeviceLink.shared.isConnected && Date() < deadline {
             if cancelRequested { return false }
-            // installedApps() blocks on FFI calls, so probe off
-            // the main actor.
-            let probe = Task.detached { try? DeviceLink.shared.installedApps() }
+            // The probe blocks on FFI calls, so run it off
+            // the main actor. Lightweight UDID probe only
+            // (9.5.4): probing with installedApps() pulled
+            // the full app list through the FFI on every
+            // retry, and that call was in flight when the
+            // host-side recovery exited during this wait
+            // on device (9.5.3).
+            let probe = Task.detached { try? DeviceLink.shared.probeConnection() }
             _ = await probe.value
             if DeviceLink.shared.isConnected { break }
             try? await Task.sleep(nanoseconds: 3_000_000_000)

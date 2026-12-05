@@ -80,6 +80,13 @@ enum SharedAccountStorage {
         // tunnel address the store was configured with.
         var targetDeviceIP: String?
         var remotePairingPort: String?
+        // Last Bonjour-resolved RemotePairing port (9.5.4).
+        // The host-side recovery runs the tunnel machinery
+        // from the host process; reusing the port the store
+        // guest already resolved avoids a fresh Bonjour
+        // browse in that context. Optional so older
+        // accounts.json files still decode.
+        var cachedRemotePairingPort: Int?
     }
 
     /// True when running as the store guest (or standalone
@@ -332,5 +339,36 @@ enum LaunchDiagnostics {
         } else {
             try? data.write(to: fileURL, options: .atomic)
         }
+    }
+}
+
+/// Reader for the install/refresh/recovery breadcrumb log
+/// (9.5.4). RefreshDiagnostics itself lives only in the
+/// store app, but the host settings need to name the step
+/// a host-side recovery died in — on device (9.5.3) both
+/// recovery entries exited during "デバイスへの接続を
+/// 待っています…" and the host UI showed nothing about
+/// where. This file is compiled into both sides, so the
+/// reader lives here; the log format is RefreshDiagnostics'
+/// BEGIN/STEP lines.
+enum RecoveryDiagnosticsLog {
+    private static var fileURL: URL {
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("RefreshDiagnostics.log")
+    }
+
+    /// The last step of a run that terminated without
+    /// finishing, or nil when the previous run completed
+    /// (its log is removed on completion) or never ran.
+    static func previousInterruptedStep() -> String? {
+        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8),
+              contents.hasPrefix("BEGIN") else {
+            return nil
+        }
+        return contents
+            .split(separator: "\n")
+            .last(where: { $0.hasPrefix("STEP ") })
+            .map { String($0.dropFirst("STEP ".count)) } ?? "開始直後"
     }
 }

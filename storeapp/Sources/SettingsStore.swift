@@ -58,6 +58,24 @@ enum SettingsStore {
         }
     }
 
+    /// Last Bonjour-resolved RemotePairing port (9.5.4),
+    /// shared so the host-side recovery can connect without
+    /// browsing Bonjour from the host process. Cleared when
+    /// a tunnel attempt with the cached port fails, so the
+    /// next attempt re-discovers.
+    static var cachedRemotePairingPort: UInt16? {
+        get {
+            guard let value = SharedAccountStorage.load().cachedRemotePairingPort,
+                  value > 0, value <= Int(UInt16.max) else {
+                return nil
+            }
+            return UInt16(value)
+        }
+        set {
+            SharedAccountStorage.update { $0.cachedRemotePairingPort = newValue.map(Int.init) }
+        }
+    }
+
     // The anisette preference lives in SharedAccountStorage so
     // the host and the store agree on it (and on the anisette
     // identity). The UserDefaults keys are only read once, to

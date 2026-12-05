@@ -141,7 +141,12 @@ struct AppDetailView: View {
                             .disabled(coordinator.isWorking || !canInstall)
                         }
                     }
-                    .environment(\.defaultMinListRowHeight, 54)
+                    .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
+                    .scrollContentBackground(.hidden)
+                    .background(Color(UIColor.systemGroupedBackground))
+                    .transaction { transaction in
+                        transaction.animation = nil
+                    }
                 } else {
                     ProgressView("読み込んでいます…")
                 }

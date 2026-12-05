@@ -1,0 +1,50 @@
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+index 6497bdf..434803e 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+@@ -83,6 +83,13 @@ struct LCEntitlementView : View {
+             }
+             // StickContainer 9.5.2: see LCSettingsView
+             // (text-overlap mitigation).
++            // StickContainer 9.5.4: opaque grouped rows.
++            // The default translucent glass rows let the
++            // previous scroll position show through as
++            // doubled/ghosted text while scrolling and
++            // during navigation transitions on iOS 27.
++            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil
+             }
+@@ -324,6 +331,13 @@ struct LCJITLessDiagnoseView : View {
+             }
+             // StickContainer 9.5.2: see LCSettingsView
+             // (text-overlap mitigation).
++            // StickContainer 9.5.4: opaque grouped rows.
++            // The default translucent glass rows let the
++            // previous scroll position show through as
++            // doubled/ghosted text while scrolling and
++            // during navigation transitions on iOS 27.
++            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil
+             }
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index 424395f..4d43be6 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -496,6 +496,13 @@ struct LCSettingsView: View {
+             // Killing implicit animations stops row
+             // insertion/removal and label swaps from
+             // crossfading into doubled text on state changes.
++            // StickContainer 9.5.4: opaque grouped rows.
++            // The default translucent glass rows let the
++            // previous scroll position show through as
++            // doubled/ghosted text while scrolling and
++            // during navigation transitions on iOS 27.
++            .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
++            .background(Color(uiColor: .systemGroupedBackground))
+             .transaction { transaction in
+                 transaction.animation = nil
+             }

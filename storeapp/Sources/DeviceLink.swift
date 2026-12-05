@@ -40,14 +40,54 @@ enum DeviceError: LocalizedError {
 enum RemotePairingPortResolver {
     static let fallback: UInt16 = 49152
 
+    enum Source {
+        case manual
+        case cached
+        case bonjour
+        case fallback
+    }
+
+    struct Resolution {
+        let port: UInt16
+        let source: Source
+    }
+
     static func resolve(targetIPAddress: String, timeout: TimeInterval = 4) -> UInt16 {
+        resolveDetailed(targetIPAddress: targetIPAddress, timeout: timeout).port
+    }
+
+    /// Resolution order (9.5.4): manual override, then the
+    /// port Bonjour resolved last time (shared with the
+    /// host), then a fresh Bonjour browse, then the fixed
+    /// fallback. The cached step matters for the host-side
+    /// recovery: on device (9.5.3) both recovery entries
+    /// exited during the connection wait, which is the
+    /// first time this machinery — Bonjour browse included
+    /// — ran from the host process instead of the store
+    /// guest. Reusing the guest-resolved port keeps the
+    /// host path to a plain TCP/FFI connect. A failed
+    /// tunnel attempt with a cached port clears the cache
+    /// and retries with discovery (see DeviceLink.connect).
+    static func resolveDetailed(
+        targetIPAddress: String,
+        timeout: TimeInterval = 4,
+        allowCached: Bool = true
+    ) -> Resolution {
         let override = SettingsStore.remotePairingPortOverride
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if !override.isEmpty, let port = UInt16(override), port != 0 {
-            return port
+            return Resolution(port: port, source: .manual)
         }
+        if allowCached, let cached = SettingsStore.cachedRemotePairingPort {
+            return Resolution(port: cached, source: .cached)
+        }
+        RefreshDiagnostics.step("RemotePairingポート探索（Bonjour）")
         let worker = DiscoveryWorker()
-        return worker.discover(timeout: timeout) ?? fallback
+        if let discovered = worker.discover(timeout: timeout) {
+            SettingsStore.cachedRemotePairingPort = discovered
+            return Resolution(port: discovered, source: .bonjour)
+        }
+        return Resolution(port: fallback, source: .fallback)
     }
 
     private final class DiscoveryWorker {
@@ -77,7 +117,7 @@ enum RemotePairingPortResolver {
                                 self.resolvedPort = port.rawValue
                                 self.finish()
                             }
-                        case .failed:
+                        case .failed, .cancelled:
                             self.finish()
                         default:
                             break
@@ -87,8 +127,11 @@ enum RemotePairingPortResolver {
                 }
             }
             browser.stateUpdateHandler = { [weak self] state in
-                if case .failed = state {
+                switch state {
+                case .failed, .cancelled:
                     self?.finish()
+                default:
+                    break
                 }
             }
             browser.start(queue: queue)
@@ -159,7 +202,7 @@ final class DeviceLink {
         }
     }
 
-    private func createTunnel(hostname: String) throws -> TunnelHandles {
+    private func createTunnel(hostname: String, resolution: RemotePairingPortResolver.Resolution? = nil) throws -> TunnelHandles {
         // Only a file the RPPairing parser accepts can build the
         // tunnel; a lockdown-format record found by the loose
         // search would fail here with an opaque FFI error.
@@ -182,8 +225,9 @@ final class DeviceLink {
         guard parsed == 1 else {
             throw DeviceError.invalidResponse("接続先IPアドレスが不正です")
         }
-        let port = RemotePairingPortResolver.resolve(targetIPAddress: targetIP)
-        addr.sin_port = port.bigEndian
+        let resolved = resolution ?? RemotePairingPortResolver.resolveDetailed(targetIPAddress: targetIP)
+        addr.sin_port = resolved.port.bigEndian
+        RefreshDiagnostics.step("トンネル接続先ポート確定（\(resolved.port)）")
 
         var storage = sockaddr_storage()
         withUnsafeMutableBytes(of: &storage) { dest in
@@ -201,7 +245,7 @@ final class DeviceLink {
         // "killed in the tunnel FFI" from every other
         // launch-work suspect.
         LaunchDiagnostics.step("トンネル接続")
-        RefreshDiagnostics.step("トンネル接続")
+        RefreshDiagnostics.step("トンネル接続（FFI呼び出し）")
         var tunnel = TunnelHandles()
         let ffiError = hostname.withCString { hostnamePtr in
             withUnsafePointer(to: &storage) { pointer in
@@ -227,6 +271,7 @@ final class DeviceLink {
             tunnel.free()
             throw DeviceError.invalidResponse("トンネル")
         }
+        RefreshDiagnostics.step("トンネル接続完了")
         return tunnel
     }
 
@@ -245,7 +290,27 @@ final class DeviceLink {
         if adapter != nil && handshake != nil {
             return
         }
-        var tunnel = try createTunnel(hostname: "AltContainer")
+        let resolution = RemotePairingPortResolver.resolveDetailed(
+            targetIPAddress: SettingsStore.targetIP
+        )
+        var tunnel: TunnelHandles
+        do {
+            tunnel = try createTunnel(hostname: "AltContainer", resolution: resolution)
+        } catch {
+            // A cached port goes stale when the VPN /
+            // remotepairing service restarts on a new port.
+            // Clear it and retry once with fresh discovery
+            // instead of failing every recovery attempt
+            // until the user reopens StickStore.
+            guard resolution.source == .cached else { throw error }
+            SettingsStore.cachedRemotePairingPort = nil
+            RefreshDiagnostics.step("キャッシュポートで接続失敗、再探索")
+            let retry = RemotePairingPortResolver.resolveDetailed(
+                targetIPAddress: SettingsStore.targetIP,
+                allowCached: false
+            )
+            tunnel = try createTunnel(hostname: "AltContainer", resolution: retry)
+        }
         adapter = tunnel.adapter
         handshake = tunnel.handshake
         tunnel.adapter = nil
@@ -296,6 +361,18 @@ final class DeviceLink {
     }
 
     // MARK: Device info
+
+    /// Lightweight connection probe (9.5.4): tunnel +
+    /// lockdownd UDID only. The connection wait used to
+    /// probe with installedApps(), which pulls the full
+    /// installation_proxy app list (hundreds of plists)
+    /// through the FFI on every retry — the heaviest call
+    /// in this file, and the one in flight when the
+    /// host-side recovery exited during the connection
+    /// wait on device (9.5.3).
+    func probeConnection() throws {
+        _ = try deviceUDID()
+    }
 
     func deviceUDID() throws -> String {
         try withHandles { adapter, handshake in

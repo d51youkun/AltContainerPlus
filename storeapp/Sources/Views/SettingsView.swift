@@ -499,15 +499,21 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.3）")
+                        Text("1.0.0（StickStore 9.5.4）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
                         .stikGuidance()
                 }
                 }
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                .environment(\.defaultMinListRowHeight, 54)
+                // 9.5.4: opaque grouped rows; translucent
+                // glass rows + forced row height ghosted
+                // doubled text while scrolling on iOS 27.
+                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
+                .scrollContentBackground(.hidden)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
             }
             .background(Color(UIColor.systemGroupedBackground))
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in

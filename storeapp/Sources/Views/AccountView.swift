@@ -47,8 +47,14 @@ struct AccountView: View {
                     addAccountSection
                     appIDsSection
                 }
-                .contentMargins(.horizontal, 12, for: .scrollContent)
-                .environment(\.defaultMinListRowHeight, 54)
+                // 9.5.4: opaque grouped rows; translucent
+                // glass rows + forced row height ghosted
+                // doubled text while scrolling on iOS 27.
+                .listRowBackground(Color(UIColor.secondarySystemGroupedBackground))
+                .scrollContentBackground(.hidden)
+                .transaction { transaction in
+                    transaction.animation = nil
+                }
             }
             .background(Color(UIColor.systemGroupedBackground))
             .task {

@@ -52,14 +52,21 @@ struct HostAccountSettingsView: View {
             savedAccountsSection
             addAccountSection
         }
-        .environment(\.defaultMinListRowHeight, 54)
-        // Text-overlap mitigation (9.5.2): padding a Form
-        // insets its scroll view and produced ghosted /
+        // Text-overlap mitigation (9.5.2/9.5.4): padding a
+        // Form insets its scroll view and produced ghosted /
         // doubled row text while scrolling on iPad; the
         // grouped form's own insets are correct. Killing
         // implicit animations stops row insertion/removal
         // and label swaps (spinner <-> text) from
         // crossfading into doubled text on state changes.
+        // 9.5.4: rows also get an opaque grouped background
+        // (the default translucent glass rows let the
+        // previous scroll position show through as doubled
+        // text on iOS 27), and the forced 54pt minimum row
+        // height is gone — it fought the real content
+        // height of multi-line rows during cell reuse.
+        .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
+        .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil
         }
@@ -218,6 +225,11 @@ struct HostAccountSettingsView: View {
                     .font(.body.weight(.semibold))
                     .foregroundStyle(storeLaunchStateColor)
                     .multilineTextAlignment(.trailing)
+            }
+            if let interruptedStep = RecoveryDiagnosticsLog.previousInterruptedStep() {
+                Text("前回の復旧／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度実行してください。繰り返す場合は、この文言をそのまま報告してください。")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
             }
             if jitLessCertificateMatchesInstallProfile == false {
                 Text("証明書が不一致の状態です。まず「現在の証明書で本体を入れ直す」を試してください。登録済みなのがインストール証明書だけで現在の証明書が使えない場合は、「移行して復旧」で証明書の作り直しから入れ直しまで一括で行えます。")
@@ -826,7 +838,14 @@ enum HostRecoveryRunner {
             .appendingPathComponent("Frameworks/StoreApp.framework/StoreApp")
             .path
         if handle == nil {
-            handle = dlopen(frameworkPath, RTLD_NOW | RTLD_GLOBAL)
+            // RTLD_LOCAL, not RTLD_GLOBAL (9.5.4): the store
+            // framework statically carries ldid / libplist /
+            // idevice, and exporting those symbols into the
+            // host process's global namespace lets them
+            // interpose the host's own copies. The guest
+            // launch loads this image as the main executable;
+            // the host must not.
+            handle = dlopen(frameworkPath, RTLD_NOW | RTLD_LOCAL)
         }
         guard let handle else {
             let detail = dlerror().map { String(cString: $0) } ?? "不明なエラー"

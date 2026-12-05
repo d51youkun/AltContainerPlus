@@ -163,18 +163,20 @@ enum HostRecovery {
             throw NSError(domain: "StickContainer", code: -58, userInfo: [NSLocalizedDescriptionKey: "最新版のダウンロードURLがありません。時間をおいてもう一度お試しください。"])
         }
 
+        // No installed-apps lookup here (9.5.4): the host's
+        // on-device bundle ID is already known from its
+        // embedded profile, and that is all the adoption
+        // refresh needs. Querying installation_proxy for
+        // the full app list was one more heavy FFI call in
+        // the host process for no information gain.
         RefreshDiagnostics.step("本体アプリを確認")
-        let installedApps = try await Task.detached(priority: .userInitiated) {
-            try DeviceLink.shared.installedApps()
-        }.value
-        let installed = installedApps.first(where: { $0.bundleID == hostBundleID })
-            ?? DeviceLink.InstalledAppInfo(
-                bundleID: hostBundleID,
-                name: "StickContainer",
-                version: "",
-                isDeveloperApp: true,
-                isUserApp: true
-            )
+        let installed = DeviceLink.InstalledAppInfo(
+            bundleID: hostBundleID,
+            name: "StickContainer",
+            version: "",
+            isDeveloperApp: true,
+            isUserApp: true
+        )
 
         report("最新版をダウンロードしています…", -1)
         RefreshDiagnostics.step("最新版をダウンロード")
