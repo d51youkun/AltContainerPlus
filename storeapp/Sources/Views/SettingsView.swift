@@ -224,7 +224,7 @@ struct SettingsView: View {
                 } header: {
                     Text("証明書インポート署名")
                 } footer: {
-                    Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。証明書の書き出し（吸い出し）もここからできます。なお、StickContainer本体のJITなしモード用証明書は、本体の設定にある「StickContainerから証明書をインポート」でこのストアからそのまま取り込めるため、書き出しは不要です。")
+                    Text("E-Sign等で使っている.p12と.mobileprovisionのペアで署名できます（Apple ID不要）。プロファイルにこのデバイスのUDIDが含まれている必要があります。証明書の書き出し（吸い出し）もここからできます。なお、StickContainer本体のJITなしモード用証明書は、本体の設定にある「StickStoreから証明書をインポート」でこのストアからそのまま取り込めるため、書き出しは不要です。")
                 }
 
                 // MARK: Anisette
@@ -311,16 +311,16 @@ struct SettingsView: View {
                     HStack {
                         Text("名前")
                         Spacer()
-                        Text("StickContainer")
+                        Text("StickStore")
                             .foregroundStyle(.secondary)
                     }
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickContainer 9.0.0）")
+                        Text("1.0.0（StickStore 9.1.0）")
                             .foregroundStyle(.secondary)
                     }
-                    Text("StickContainerは、署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリです。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
+                    Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }

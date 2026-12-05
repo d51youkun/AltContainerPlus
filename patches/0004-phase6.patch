@@ -1,0 +1,98 @@
+diff --git a/TweakLoader/Notification.m b/TweakLoader/Notification.m
+--- a/TweakLoader/Notification.m
++++ b/TweakLoader/Notification.m
+@@ -8,13 +8,50 @@
+ 
+ #import "UserNotifications/UserNotifications.h"
+ #import "../LiveContainer/utils.h"
+ @interface UNUserNotificationCenter(private)
+ @property (nonatomic, copy) NSString *bundleIdentifier;
+ @end
++
++@interface UNUserNotificationCenter(ACPFixLocalNotification)
++- (void)acp_addNotificationRequest:(UNNotificationRequest*)request withCompletionHandler:(void (^)(NSError* error))completionHandler;
++@end
++
++@implementation UNUserNotificationCenter(ACPFixLocalNotification)
++
++// StickContainer: requests a guest schedules are registered
++// under the host's identity (see UNHooksInit below), so the
++// system attributes the banner to the host app. Prefix the
++// guest app's name to the title so the user can tell which
++// guest a notification came from.
++- (void)acp_addNotificationRequest:(UNNotificationRequest*)request withCompletionHandler:(void (^)(NSError* error))completionHandler {
++    UNMutableNotificationContent *content = [request.content mutableCopy];
++    NSString *guestName = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleDisplayName"];
++    if (guestName.length == 0) {
++        guestName = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleName"];
++    }
++    if (guestName.length > 0 && content != nil) {
++        if (content.title.length == 0) {
++            content.title = guestName;
++        } else if (![content.title containsString:guestName]) {
++            content.title = [NSString stringWithFormat:@"%@：%@", guestName, content.title];
++        }
++        request = [UNNotificationRequest requestWithIdentifier:request.identifier content:content trigger:request.trigger];
++    }
++    // After the swizzle in UNHooksInit this calls the original
++    // implementation.
++    [self acp_addNotificationRequest:request withCompletionHandler:completionHandler];
++}
++
++@end
+ 
+ __attribute__((constructor))
+ static void UNHooksInit(void) {
+     if(!NSUserDefaults.lcGuestAppId) return;
+-    if([NSUserDefaults.guestAppInfo[@"fixLocalNotification"] boolValue] || NSUserDefaults.isSideStore) {
++    // StickContainer: an unset fixLocalNotification means ON,
++    // matching LCAppInfo's default (patch 0001). Reading the raw
++    // plist value alone silently disabled the fix for every
++    // guest whose per-app setting had never been toggled.
++    id fixLocalNotification = NSUserDefaults.guestAppInfo[@"fixLocalNotification"];
++    if((fixLocalNotification == nil || [fixLocalNotification boolValue]) || NSUserDefaults.isSideStore) {
+         [UNUserNotificationCenter.currentNotificationCenter setBundleIdentifier:[NSUserDefaults.lcMainBundle bundleIdentifier]];
++        swizzle(UNUserNotificationCenter.class, @selector(addNotificationRequest:withCompletionHandler:), @selector(acp_addNotificationRequest:withCompletionHandler:));
+     }
+ }
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -492,6 +492,10 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+     }
+     func onAppear() {
++        // StickContainer: guest local notifications are
++        // delivered under this app's identity; hold the
++        // authorization and present banners while the host UI
++        // is in the foreground.
++        ACPGuestNotificationSupport.install()
+         // AltContainerPlus: pick up pairing files created inside guest
+         // apps and share the newest one with the built-in store and the
+         // embedded StikDebug.
+         LCPairingFileSync.importFromGuests()
+         LCPairingFileSync.placeIntoBuiltinStoreApp()
+         LCPairingFileSync.placeIntoBuiltinStikDebug()
+         for app in sharedModel.apps {
+diff --git a/LiveContainer/LCBootstrap.m b/LiveContainer/LCBootstrap.m
+--- a/LiveContainer/LCBootstrap.m
++++ b/LiveContainer/LCBootstrap.m
+@@ -294,7 +294,7 @@
+     GuestExtensionHooksInit();
+ 
+     if (!LCSharedUtils.certificatePassword && !isSideStore && !isStikDebug && !isStoreApp) {
+ #if !TARGET_OS_SIMULATOR
+         if(@available(iOS 26.0 ,*))  {
+-            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
++            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to StickContainer settings -> tap \"Import Certificate from StickStore\" / \"Import Certificate\"";
+         }
+ #endif
+         if (checkJITEnabled()) init_bypassDyldLibValidation();
+@@ -337,7 +337,7 @@ static NSString* invokeAppMain(NSString *selectedApp, NSString *selectedContaine
+     if (!LCSharedUtils.certificatePassword && !isSideStore) {
+ #if !TARGET_OS_SIMULATOR
+         if(@available(iOS 26.0 ,*))  {
+-            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to LiveContainer settings -> tap \"Import Certificate from SideStore\" / \"Import Certificate\"";
++            return @"JITLess mode is required since iOS 26. Please set it up in settings. \nPlease go to StickContainer settings -> tap \"Import Certificate from StickStore\" / \"Import Certificate\"";
+         }
+ #endif
+         // First of all, let's check if we have JIT

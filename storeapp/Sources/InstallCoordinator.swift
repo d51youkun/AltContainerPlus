@@ -139,6 +139,13 @@ final class InstallCoordinator: ObservableObject {
         }
         let prepared = try pipeline.prepare(ipaURL: cached)
         defer { prepared.cleanup() }
+        // Apps adopted from another installer (see refreshAdoptable)
+        // keep their on-device bundle ID, which can differ from the
+        // cached IPA's own ID by a team suffix; re-apply it so the
+        // refresh lands on the same app, not a second copy.
+        if prepared.bundleID != record.bundleID {
+            try pipeline.rewriteBundleID(prepared: prepared, newBundleID: record.bundleID)
+        }
         let method = SigningMethod(rawValue: record.method) ?? .appleID
         try await pipeline.sign(
             prepared: prepared,
@@ -168,6 +175,66 @@ final class InstallCoordinator: ObservableObject {
             do {
                 try await performRefresh(record: record, accountStore: accountStore, importedStore: importedStore)
                 completionMessage = "「\(record.name)」をリフレッシュしました。"
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// Refresh for an app that is on the device but was NOT
+    /// installed by this store (e.g. sideloaded through E-Sign):
+    /// downloads the newest IPA from the app's source, signs it,
+    /// and installs it over the existing app under the SAME
+    /// (on-device) bundle ID, so the app and its data carry over.
+    /// The app is registered afterwards, so later refreshes run
+    /// from the cached IPA like any store-managed app. This is
+    /// what gives "My Apps" real refresh targets for apps the
+    /// user already has — most importantly StickContainer itself.
+    func refreshAdoptable(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
+        guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
+            errorMessage = "ダウンロードURLがありません。"
+            return
+        }
+        Task {
+            isWorking = true
+            progress = 0
+            defer { isWorking = false }
+            do {
+                statusText = "ダウンロードしています…"
+                let (downloaded, _) = try await URLSession.shared.download(from: url)
+                let local = FileManager.default.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+                try? FileManager.default.removeItem(at: local)
+                try FileManager.default.moveItem(at: downloaded, to: local)
+
+                let prepared = try pipeline.prepare(ipaURL: local)
+                defer { prepared.cleanup() }
+                if installed.bundleID != prepared.bundleID {
+                    statusText = "バンドルIDを変更しています…"
+                    try pipeline.rewriteBundleID(prepared: prepared, newBundleID: installed.bundleID)
+                }
+                // Prefer the imported certificate only when it is
+                // the user's sole signing method; the Apple ID
+                // flow is the default (it also renews profiles).
+                let method: SigningMethod = (!accountStore.isSignedIn && importedStore.signingPair() != nil) ? .importedCertificate : .appleID
+                try await pipeline.sign(
+                    prepared: prepared,
+                    method: method,
+                    accountStore: accountStore,
+                    importedStore: importedStore,
+                    progress: { [weak self] text in
+                        Task { @MainActor in
+                            self?.statusText = text
+                        }
+                    }
+                )
+                try await pipeline.packageAndInstall(prepared: prepared) { [weak self] text, fraction in
+                    Task { @MainActor in
+                        self?.statusText = text
+                        self?.progress = fraction
+                    }
+                }
+                try RefreshRegistry.register(bundleID: installed.bundleID, name: prepared.name, method: method, originalIPA: local)
+                completionMessage = "「\(installed.name)」をリフレッシュしました。次回からは通常のリフレッシュ対象になります。"
             } catch {
                 errorMessage = error.localizedDescription
             }

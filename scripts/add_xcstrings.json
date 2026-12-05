@@ -52,12 +52,12 @@
     "ja": "実行"
   },
   "acp.settings.importCertificateFromStickContainer": {
-    "en": "Import Certificate from StickContainer",
-    "ja": "StickContainerから証明書をインポート"
+    "en": "Import Certificate from StickStore",
+    "ja": "StickStoreから証明書をインポート"
   },
   "acp.settings.refreshCertificateFromStickContainer": {
-    "en": "Re-import Certificate from StickContainer",
-    "ja": "StickContainerから証明書を再インポート"
+    "en": "Re-import Certificate from StickStore",
+    "ja": "StickStoreから証明書を再インポート"
   },
   "acp.settings.importCertFromStore.notFound": {
     "en": "No certificate in the integrated store yet. Sign in or import a certificate in the store first.",
@@ -84,8 +84,24 @@
     "ja": "追加されるショートカットは「LocalDevVPNを有効化 → 全アプリをリフレッシュ → VPNを切断」の順に自動実行します。追加時にVPNを選ぶ画面が出たらLocalDevVPNを選んでください。"
   },
   "acp.multiLC.installWithStore": {
-    "en": "Install with the Integrated Store (StickContainer)",
-    "ja": "統合ストア（StickContainer）でインストール"
+    "en": "Install with the Integrated Store (StickStore)",
+    "ja": "統合ストア（StickStore）でインストール"
+  },
+  "lc.settings.multiLC": {
+    "en": "Multiple StickContainers",
+    "ja": "複数のStickContainer"
+  },
+  "lc.settings.multiLCInstall": {
+    "en": "Install Another StickContainer",
+    "ja": "別のStickContainerをインストール"
+  },
+  "lc.settings.jitLessDesc": {
+    "en": "JIT-less mode lets you use StickContainer without enabling JIT.",
+    "ja": "JITレスは、JITを有効化せずにStickContainerを使用することができます。"
+  },
+  "lc.settings.importCertificateDesc": {
+    "en": "Import the signing certificate and password from an app installed on this device to use for JIT-less mode signing. If you use the integrated store (StickStore), no file is needed: sign in once in StickStore, then tap \"Import Certificate from StickStore\" above.",
+    "ja": "デバイスにインストールされているアプリから、JITレスモードの署名に使う証明書とパスワードをインポートします。内蔵ストア（StickStore）を使う場合はファイル不要で、StickStoreでサインインした後に上の「StickStoreから証明書をインポート」を押すだけで取り込めます。"
   },
   "acp.multiLC.installAlertDesc": {
     "en": "A new StickContainer has been packed. Open it in the integrated store to install it, or share it to install another way.",

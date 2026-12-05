@@ -74,10 +74,18 @@ struct BrowseView: View {
                 if sourceStore.sources.isEmpty {
                     await sourceStore.refresh()
                 }
+                // Pick up a host hand-off (multi-container IPA,
+                // refresh-all request) even when the store was
+                // already open when the file arrived.
+                await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
             }
-            .fileImporter(isPresented: $importingIPA, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
+            .fileImporter(isPresented: $importingIPA, allowedContentTypes: IPAPicker.contentTypes) { result in
                 if case .success(let url) = result {
-                    coordinator.prepareFromLocalIPA(url)
+                    if IPAPicker.isIPA(url) {
+                        coordinator.prepareFromLocalIPA(url)
+                    } else {
+                        coordinator.errorMessage = "IPAファイルを選んでください。"
+                    }
                 }
             }
             .alert("ソースを追加", isPresented: $addingSource) {

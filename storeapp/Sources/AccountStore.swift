@@ -249,7 +249,34 @@ final class AccountStore: ObservableObject {
         Keychain.setString(account.identifier, forKey: Keys.accountIdentifier)
         Keychain.setString(session.dsid, forKey: Keys.dsid)
         Keychain.setString(session.authToken, forKey: Keys.authToken)
-        team = try await loadTeam(account: account, session: session)
+        let loadedTeam = try await loadTeam(account: account, session: session)
+        team = loadedTeam
+        // Create the signing certificate right away, not at the
+        // first install: the host's "import certificate from the
+        // store" and this store's certificate export both read the
+        // stored .p12, and until 9.0.0 it only appeared after the
+        // first signing operation, so a user who had merely signed
+        // in was told (wrongly) that no certificate exists.
+        // Failure here must not fail the sign-in itself; signing
+        // flows retry on demand.
+        _ = try? await developerCertificate(session: session, team: loadedTeam)
+    }
+
+    /// Ensures the developer certificate exists in the keychain,
+    /// creating it if needed. Called at launch when the account
+    /// was restored from a previous sign-in (the certificate may
+    /// predate the sign-in-time creation, e.g. accounts signed in
+    /// on 9.0.0 or earlier). No-ops when signed out or when the
+    /// .p12 is already stored.
+    func ensureSigningCertificate() async {
+        guard Keychain.data(forKey: Keys.certificateP12) == nil else { return }
+        guard appleID != nil else { return }
+        do {
+            let (_, session, team) = try await ensureSession()
+            _ = try await developerCertificate(session: session, team: team)
+        } catch {
+            // Non-fatal: install / refresh flows retry on demand.
+        }
     }
 
     func signOut() {
@@ -263,8 +290,9 @@ final class AccountStore: ObservableObject {
 
     /// Writes the Apple ID developer certificate (.p12, empty
     /// password) to a temporary file so the user can share /
-    /// back it up （吸い出し）. Nil before the first signing,
-    /// when no certificate exists yet.
+    /// back it up （吸い出し）. The certificate is created at
+    /// sign-in time (and ensured at launch), so this is nil only
+    /// when the user has never signed in.
     func exportDeveloperCertificate() -> URL? {
         guard let p12 = Keychain.data(forKey: Keys.certificateP12) else { return nil }
         let url = FileManager.default.temporaryDirectory
@@ -337,7 +365,7 @@ final class AccountStore: ObservableObject {
                 return certificate
             }
         }
-        let machineName = "StickContainer"
+        let machineName = "StickStore"
         let certificate = try await AltAPI.addCertificate(machineName: machineName, team: team, session: session)
         if let p12 = certificate.p12Data() {
             Keychain.set(p12, forKey: Keys.certificateP12)

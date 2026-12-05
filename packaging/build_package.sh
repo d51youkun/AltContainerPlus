@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.0.0 (rebuild) packaging.
+# StickContainer 9.1.0 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.0.0
+#   - host rebranded to "StickContainer", version 9.1.0
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,19 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.0.0" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.0.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.1.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.1.0" "$INFO_PLIST"
+
+# App Intents metadata: the "Refresh All Apps" intent and its
+# AppShortcutsProvider live in LiveContainerSwiftUI.framework,
+# and Xcode only generated Metadata.appintents inside the
+# framework — the app bundle itself had none in 9.0.0, so
+# Shortcuts only offered the generic "Launch App" action.
+# Copy the framework's metadata to the app level so the intent
+# is registered for the app.
+if [ ! -d Payload/LiveContainer.app/Metadata.appintents ] && [ -d Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/Metadata.appintents ]; then
+  cp -r Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/Metadata.appintents Payload/LiveContainer.app/Metadata.appintents
+fi
 
 # Remove the SideStore support framework shipped in the archive: the
 # SideStore-based store is gone in 8.1.0 and nothing may load it.

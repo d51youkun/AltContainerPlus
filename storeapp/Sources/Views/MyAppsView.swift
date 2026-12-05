@@ -19,6 +19,7 @@ struct MyAppsView: View {
     @EnvironmentObject private var coordinator: InstallCoordinator
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var importedStore: ImportedCertificateStore
+    @EnvironmentObject private var sourceStore: SourceStore
 
     @State private var apps: [DeviceLink.InstalledAppInfo] = []
     @State private var isLoading = false
@@ -40,16 +41,46 @@ struct MyAppsView: View {
         }
     }
 
+    /// Only user apps are listed: the raw installation_proxy
+    /// list also contains every system app (hundreds), which made
+    /// "その他のアプリ" show ~400 entries in 9.0.0.
+    private var userApps: [DeviceLink.InstalledAppInfo] {
+        apps.filter { $0.isUserApp }
+    }
+
     private var appleIDApps: [DeviceLink.InstalledAppInfo] {
-        filtered(apps.filter { records[$0.bundleID]?.method == SigningMethod.appleID.rawValue })
+        filtered(userApps.filter { records[$0.bundleID]?.method == SigningMethod.appleID.rawValue })
     }
 
     private var certificateApps: [DeviceLink.InstalledAppInfo] {
-        filtered(apps.filter { records[$0.bundleID]?.method == SigningMethod.importedCertificate.rawValue })
+        filtered(userApps.filter { records[$0.bundleID]?.method == SigningMethod.importedCertificate.rawValue })
     }
 
     private var otherApps: [DeviceLink.InstalledAppInfo] {
-        filtered(apps.filter { records[$0.bundleID] == nil })
+        filtered(userApps.filter { records[$0.bundleID] == nil && !adoptableIDs.contains($0.bundleID) })
+    }
+
+    /// Apps that are on the device but were installed by another
+    /// tool (e.g. E-Sign), matched against the sources' apps by
+    /// bundle ID — an exact match, or the source ID plus a team
+    /// suffix (".XXXXXXXXXX") the other installer appended. These
+    /// get a real refresh action (download, sign, install over
+    /// the same bundle ID), which is what makes refresh usable
+    /// for StickContainer itself.
+    private var adoptable: [(installed: DeviceLink.InstalledAppInfo, source: SourceApp)] {
+        let sourceApps = sourceStore.sources.flatMap { $0.apps }.filter { $0.latestVersion != nil }
+        guard !sourceApps.isEmpty else { return [] }
+        return userApps.compactMap { app in
+            guard records[app.bundleID] == nil else { return nil }
+            let match = sourceApps.first { source in
+                app.bundleID == source.bundleIdentifier || app.bundleID.hasPrefix(source.bundleIdentifier + ".")
+            }
+            return match.map { (installed: app, source: $0) }
+        }
+    }
+
+    private var adoptableIDs: Set<String> {
+        Set(adoptable.map { $0.installed.bundleID })
     }
 
     var body: some View {
@@ -72,6 +103,7 @@ struct MyAppsView: View {
 
                     appSection(title: "Apple IDで署名", apps: appleIDApps)
                     appSection(title: "証明書で署名", apps: certificateApps)
+                    adoptableSection
                     otherAppsSection(apps: otherApps)
 
                     if apps.isEmpty && !isLoading {
@@ -101,10 +133,21 @@ struct MyAppsView: View {
             }
             .task {
                 if apps.isEmpty { load() }
+                // Pick up a host hand-off (multi-container IPA,
+                // refresh-all request) even when the store was
+                // already open when the file arrived.
+                await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
+                if sourceStore.sources.isEmpty {
+                    await sourceStore.refresh()
+                }
             }
-            .fileImporter(isPresented: $importingIPA, allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
+            .fileImporter(isPresented: $importingIPA, allowedContentTypes: IPAPicker.contentTypes) { result in
                 if case .success(let url) = result {
-                    coordinator.prepareFromLocalIPA(url)
+                    if IPAPicker.isIPA(url) {
+                        coordinator.prepareFromLocalIPA(url)
+                    } else {
+                        coordinator.errorMessage = "IPAファイルを選んでください。"
+                    }
                 }
             }
             .sheet(isPresented: $coordinator.showDetail) {
@@ -160,6 +203,75 @@ struct MyAppsView: View {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Apps installed by other tools but present in a source:
+    /// refreshable from here (the newest IPA is downloaded,
+    /// signed and installed over the same bundle ID). This is
+    /// the section that makes refresh reach StickContainer
+    /// itself, which most users installed through E-Sign.
+    @ViewBuilder
+    private var adoptableSection: some View {
+        let items = adoptable.filter {
+            searchText.isEmpty ||
+            $0.installed.name.localizedCaseInsensitiveContains(searchText) ||
+            $0.installed.bundleID.localizedCaseInsensitiveContains(searchText)
+        }
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("リフレッシュできます")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text("\(items.count)個のアプリ")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 6)
+
+                StikCard {
+                    VStack(spacing: 0) {
+                        ForEach(Array(items.enumerated()), id: \.element.installed.id) { index, item in
+                            if index > 0 {
+                                Divider().padding(.leading, 76)
+                            }
+                            HStack(spacing: 12) {
+                                ManagedAppIconView(bundleID: item.installed.bundleID, name: item.installed.name, managed: false)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(item.installed.name)
+                                        .font(.body.weight(.semibold))
+                                        .lineLimit(1)
+                                    Text(item.installed.version.isEmpty ? item.installed.bundleID : "v\(item.installed.version)")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                Button {
+                                    coordinator.refreshAdoptable(installed: item.installed, sourceApp: item.source, accountStore: accountStore, importedStore: importedStore)
+                                } label: {
+                                    Text("リフレッシュ")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(SettingsStore.accentColor)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 7)
+                                        .background(SettingsStore.accentColor.opacity(0.12), in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(coordinator.isWorking)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 10)
+                        }
+                    }
+                }
+                Text("他のツール（E-Signなど）で入れたアプリです。リフレッシュすると、ソースの最新版を署名して同じアプリに上書きインストールします（データは引き継がれます）。一度リフレッシュすると、次回からは通常の管理対象になります。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 6)
             }
         }
     }

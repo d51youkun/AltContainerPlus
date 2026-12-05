@@ -283,6 +283,10 @@ final class DeviceLink {
         let name: String
         let version: String
         let isDeveloperApp: Bool
+        /// installation_proxy "ApplicationType" == "User". The
+        /// raw list also contains every system app (hundreds),
+        /// which are neither installable nor refreshable here.
+        let isUserApp: Bool
     }
 
     func installedApps() throws -> [InstalledAppInfo] {
@@ -324,11 +328,13 @@ final class DeviceLink {
                 let name = (dict["CFBundleDisplayName"] as? String) ?? (dict["CFBundleName"] as? String) ?? bundleID
                 let version = (dict["CFBundleShortVersionString"] as? String) ?? ""
                 let signer = dict["SignerIdentity"] as? String
+                let applicationType = dict["ApplicationType"] as? String
                 results.append(InstalledAppInfo(
                     bundleID: bundleID,
                     name: name,
                     version: version,
-                    isDeveloperApp: signer != nil && signer != "Apple iPhone OS Application Signing"
+                    isDeveloperApp: signer != nil && signer != "Apple iPhone OS Application Signing",
+                    isUserApp: applicationType == "User"
                 ))
             }
             return results.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }

@@ -11,6 +11,33 @@
 //
 
 import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - IPA file picking
+
+/// Content types for the .ipa file importer.
+///
+/// Until 9.0.0 the importer used only
+/// `UTType(filenameExtension: "ipa")`. On device, an .ipa that no
+/// installed app declares a UTI for (e.g. one the host itself
+/// packed for a multi-container install) carries a dynamic UTI
+/// that does not conform to that type, so the Files picker showed
+/// it greyed out and unselectable. Listing the registered iTunes
+/// IPA type plus `.item` makes every file selectable; the caller
+/// validates the extension after the pick.
+enum IPAPicker {
+    static var contentTypes: [UTType] {
+        var types: [UTType] = []
+        if let itunes = UTType("com.apple.itunes.ipa") { types.append(itunes) }
+        if let byExtension = UTType(filenameExtension: "ipa") { types.append(byExtension) }
+        types.append(.item)
+        return types
+    }
+
+    static func isIPA(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "ipa"
+    }
+}
 
 // MARK: - Colors (StikStore palette)
 

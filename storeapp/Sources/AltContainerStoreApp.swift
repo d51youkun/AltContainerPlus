@@ -30,6 +30,12 @@ struct AltContainerStoreApp: App {
                 .tint(SettingsStore.accentColor)
                 .task {
                     await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
+                    // Accounts restored from a previous launch may
+                    // not have a signing certificate stored yet
+                    // (it is created at sign-in time since 9.1.0);
+                    // make sure one exists so the host can import
+                    // it and the export in Settings works.
+                    await accountStore.ensureSigningCertificate()
                 }
                 .onChange(of: scenePhase) { phase in
                     if phase == .active {
