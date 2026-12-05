@@ -39,6 +39,7 @@ jobs:
           git apply ../acp/patches/0007-phase9.patch
           git apply ../acp/patches/0008-phase10.patch
           git apply ../acp/patches/0009-phase11.patch
+          git apply ../acp/patches/0010-phase12.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
