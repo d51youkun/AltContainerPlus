@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.5/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.6/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 28147603,
+      "size": 28159325,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.5.5",
-      "versionDate": "2026-12-05T16:01:04Z",
-      "versionDescription": "- デバイス接続ライブラリ（idevice）のログをファイルへ出力するようにしました。万一また終了しても、次回起動時に原因の手がかりが残ります。\n- トンネル接続時に更新されるペアリングファイルを、接続のたびに書き戻して保存するようにしました。古いペアリング情報のまま接続を繰り返す状態を防ぎます。\n- 接続確認をトンネル確立のみに軽量化しました（lockdowndへの接続は接続確認では行いません）。\n- 接続後の各処理（AFC接続・転送・インストール実行など）を診断ログへ個別に記録します。終了した場合は、復旧画面に出る前回終了ステップの文言で、どの処理で終了したか特定できます。\n- 接続処理中に画面が固まらないよう、ロックの持ち方を見直しました。\n- 共有アカウントファイルの読み込みを寛容にしました。古いバージョンで書かれたファイルや、一部が壊れたファイルでも、アカウント全体が消えた扱いになりません。",
+      "version": "9.5.6",
+      "versionDate": "2026-12-05T16:45:13Z",
+      "versionDescription": "- 終了ステップが「UDID取得」まで進んだことで、トンネル接続とlockdownd接続は成功し、その直後のUDID取得（lockdownd_get_value）で終了していることが分かりました。\n- このデバイス接続ライブラリの出所であるStikDebugは、既知の正常動作の中でlockdowndを一切使っていません（トンネル→remote_server＋debug_proxyのみ）。そのため、UDID取得を必須経路から外しました。\n- UDIDは本体に埋め込まれたプロファイルのProvisionedDevicesから取得します。登録済みデバイス一覧と照合し、登録済みならUDID取得自体を省略し、未登録ならそのUDIDでそのまま登録します。プロファイルにUDIDが無い場合のみ、従来の取得方法へフォールバックします（その場合も処理ごとに診断ログへ記録します）。\n- デバイス名の取得でもlockdowndを使っていたため、そちらも廃止しました。\n- 証明書確認の内部（セッション確保、anisette取得、チーム一覧取得、保存済み.p12の解析、証明書一覧取得、失効、作成、書き出し・同期）ごとに診断ログへステップを記録するようにしました。次に終了した場合は、復旧画面の前回終了ステップで、どの処理で終了したか特定できます。\n- 本体設定 → Apple ID →「復旧」に「診断ログを共有」を追加しました。ideviceのログ、復旧／リフレッシュの診断ログ、StickStore起動ログ、概要（証明書シリアル・一致状態・前回終了ステップ）を共有シートで送れます。資格情報・ペアリング情報・証明書本体は含まれません。",
       "versions": [
+        {
+          "buildVersion": "9.5.6",
+          "date": "2026-12-05T16:45:13Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.5.6/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.5.6\n- 終了ステップが「UDID取得」まで進んだことで、トンネル接続とlockdownd接続は成功し、その直後のUDID取得（lockdownd_get_value）で終了していることが分かりました。\n- このデバイス接続ライブラリの出所であるStikDebugは、既知の正常動作の中でlockdowndを一切使っていません（トンネル→remote_server＋debug_proxyのみ）。そのため、UDID取得を必須経路から外しました。\n- UDIDは本体に埋め込まれたプロファイルのProvisionedDevicesから取得します。登録済みデバイス一覧と照合し、登録済みならUDID取得自体を省略し、未登録ならそのUDIDでそのまま登録します。プロファイルにUDIDが無い場合のみ、従来の取得方法へフォールバックします（その場合も処理ごとに診断ログへ記録します）。\n- デバイス名の取得でもlockdowndを使っていたため、そちらも廃止しました。\n- 証明書確認の内部（セッション確保、anisette取得、チーム一覧取得、保存済み.p12の解析、証明書一覧取得、失効、作成、書き出し・同期）ごとに診断ログへステップを記録するようにしました。次に終了した場合は、復旧画面の前回終了ステップで、どの処理で終了したか特定できます。\n- 本体設定 → Apple ID →「復旧」に「診断ログを共有」を追加しました。ideviceのログ、復旧／リフレッシュの診断ログ、StickStore起動ログ、概要（証明書シリアル・一致状態・前回終了ステップ）を共有シートで送れます。資格情報・ペアリング情報・証明書本体は含まれません。\n- 完了した復旧／リフレッシュの診断ログも、削除せずに直近1回分を保持するようにしました。\n- 設定系画面（本体のApple ID画面、システムアプリ設定、StickStoreのアカウント／設定／アプリ情報）を、Form＋独自調整から標準のList（insetGrouped）構成へ標準化し、アニメーションを止める調整を外しました。\n- 「移行して復旧」が証明書確認・UDID取得の段階で終了せず完走し、証明書が「一致」になるか\n- 終了する場合は、本体設定 → Apple ID →「復旧」に出る前回終了ステップの文言（今回は証明書確認の内部まで細かく分かれています）と、「診断ログを共有」で送れるログ\n- StickStoreが開いてエラー表示のOK後に終了しなくなったか\n- 設定画面・Apple ID画面の文字二重描画が減ったか\n- JITレス診断が通るか\n- 本体リフレッシュが完走するか",
+          "size": 28159325,
+          "version": "9.5.6"
+        },
         {
           "buildVersion": "9.5.5",
           "date": "2026-12-05T16:01:04Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.4.7\n- 作成前の確認で証明書一覧が空に見えた場合、そのまま作成に進んで「既存の証明書を失効してから作成してください」というエラーで止まっていました。失効する画面がどこにも出ない行き止まりでした。\n- この場合も失効の確認画面（影響の説明つき）を表示するようにしました。「証明書を用意して本体に設定」でインストール証明書だけが登録済みの場合も同じです。\n- ボタン名を「既存を失効して新しい証明書を作成」に変更し、StickStoreの設定にも同じボタンを追加しました。\n- 確認画面はconfirmationDialogからalertに変更しました（iPadで表示されない場合があるため）。\n- 本体設定（Apple ID画面）とStickStore設定の左右余白を広げ、行の高さを上げました。左端の文字が画面端の表示に隠れにくくなります。\n- 行が増減するときのアニメーションを止め、文字が重なって見える表示をなくしました。\n- StickStore設定の行背景を不透明にしました（半透明だとスクロール時に文字が重なって見えました）。",
           "size": 27577420,
           "version": "9.4.7"
-        },
-        {
-          "buildVersion": "9.4.6",
-          "date": "2026-12-05T09:36:20Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.6/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.6\n- Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。\n- StickContainerはそのまま.p12化していたため、秘密鍵だけが入った1410バイトの壊れた.p12ができていました。証明書本体が無いので読み戻し検証に必ず失敗し、本体への証明書インポートも同じ理由で失敗していました（パスワードの問題ではありませんでした）。\n- AltStore本体と同じ方式にしました。証明書を作成した直後に証明書一覧を取り直し、シリアル番号が一致する証明書（こちらには本体データが含まれます）にCSRの秘密鍵を組み合わせてから.p12化します。一覧への反映が遅れる場合に備えて数回リトライします。\n- シリアル番号の比較は大文字・先行ゼロの表記ゆれを吸収して行うようにしました。\n- 失敗した場合は、秘密鍵が取れなかったのか、一覧に反映されなかったのか、証明書本体が取れなかったのかが分かるエラーを表示します。",
-          "size": 27557053,
-          "version": "9.4.6"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "終了ステップが「UDID取得」まで進んだことで、トンネル接続とlockdownd接続は成功し、その直後のUDID取得（lockdownd_get_value）で終了していることが分かりました。",
+      "date": "2026-12-05T16:45:13Z",
+      "identifier": "stickcontainer-9.5.6",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.5.6"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "デバイス接続ライブラリ（idevice）のログをファイルへ出力するようにしました。万一また終了しても、次回起動時に原因の手がかりが残ります。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.4.7"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。",
-      "date": "2026-12-05T09:36:20Z",
-      "identifier": "stickcontainer-9.4.6",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.4.6"
     }
   ],
   "subtitle": "AltContainerPlus公式AltStoreソース",
