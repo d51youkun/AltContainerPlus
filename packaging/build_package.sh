@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.4.3 (rebuild) packaging.
+# StickContainer 9.4.4 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.4.3
+#   - host rebranded to "StickContainer", version 9.4.4
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.3" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.4.3" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.4" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.4.4" "$INFO_PLIST"
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,
@@ -93,6 +93,19 @@ if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
   rm -rf Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework
   cp -r "$PACKAGING_DIR/openssl.framework" Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework
   mv Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/openssl Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
+  # 9.4.4: keep the renamed framework internally consistent.
+  # 9.4.3 renamed the binary but left Info.plist untouched, so
+  # CFBundleExecutable still said "openssl" (and the bundle ID
+  # still duplicated upstream OpenSSL.framework's). External
+  # signers (isideload/iloader) read CFBundleExecutable to find
+  # the binary to sign and failed with "AltOpenSSL.framework/
+  # openssl: No such file or directory". Executable name,
+  # CFBundleExecutable, CFBundleName and the install name tail
+  # must all agree, and the bundle ID must be its own.
+  ALTOPENSSL_PLIST=Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/Info.plist
+  $PLISTBUDDY -c "Set :CFBundleExecutable AltOpenSSL" "$ALTOPENSSL_PLIST"
+  $PLISTBUDDY -c "Set :CFBundleName AltOpenSSL" "$ALTOPENSSL_PLIST"
+  $PLISTBUDDY -c "Set :CFBundleIdentifier com.d51youkun.AltOpenSSL" "$ALTOPENSSL_PLIST"
   install_name_tool -id @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
   install_name_tool -change @rpath/openssl.framework/openssl @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
   ldid -S"" Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign

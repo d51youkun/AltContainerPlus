@@ -16,10 +16,17 @@ the built-in store and AltSign itself:
   * every @rpath dependency resolves (case-sensitively) to a file
     inside Payload/LiveContainer.app/Frameworks, and
   * every symbol imported from AltSign / openssl is actually
-    exported by the embedded copy.
+    exported by the embedded copy, and
+  * every embedded framework's Info.plist CFBundleExecutable
+    names a file that exists inside that framework (external
+    signers such as isideload locate the binary that way;
+    9.4.3 shipped AltOpenSSL.framework with
+    CFBundleExecutable="openssl" after renaming the binary).
 
 Usage: verify_ipa_links.py <StickContainer.ipa>
 """
+import plistlib
+import re
 import struct
 import sys
 import zipfile
@@ -164,6 +171,36 @@ def main():
                      "OpenSSL.framework/OpenSSL"):
         if FRAMEWORKS + "/" + required not in names:
             failures.append(f"missing embedded framework: {required}")
+
+    # 9.4.4: every embedded framework's Info.plist must name an
+    # executable that actually exists inside the framework.
+    # 9.4.3 renamed openssl.framework's binary to AltOpenSSL but
+    # left CFBundleExecutable="openssl"; dyld was fine (install
+    # names were rewritten), but external signers such as
+    # isideload/iloader locate the binary via CFBundleExecutable
+    # and failed signing with "AltOpenSSL.framework/openssl:
+    # No such file or directory".
+    framework_plists = sorted(
+        name for name in names
+        if re.fullmatch(re.escape(FRAMEWORKS) + r"/[^/]+\.framework/Info\.plist", name))
+    for plist_name in framework_plists:
+        framework_dir = plist_name.rsplit("/", 1)[0]
+        try:
+            info = plistlib.loads(read(plist_name))
+        except Exception as error:
+            failures.append(f"{plist_name}: unreadable Info.plist ({error})")
+            continue
+        executable = info.get("CFBundleExecutable")
+        if not executable:
+            failures.append(f"{plist_name}: CFBundleExecutable missing")
+            continue
+        executable_path = framework_dir + "/" + executable
+        status = "ok" if executable_path in names else "MISSING"
+        print(f"{framework_dir}: CFBundleExecutable={executable} -> {status}")
+        if executable_path not in names:
+            failures.append(
+                f"{plist_name}: CFBundleExecutable {executable!r} "
+                f"not found at {executable_path}")
 
     export_cache = {}
 

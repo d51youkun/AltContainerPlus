@@ -1,0 +1,19 @@
+StickContainer 9.4.4
+
+9.4.3 を isideload／iloader などの外部署名ツールで署名しようとすると「AltOpenSSL.framework/openssl: No such file or directory」で失敗する問題を修正しました。
+
+原因: 9.4.3 で AltSign 用の OpenSSL を openssl.framework から AltOpenSSL.framework に改名した際、実行ファイル名と install name は書き換えましたが、フレームワーク内の Info.plist（CFBundleExecutable）が「openssl」のまま残っていました。外部署名ツールは CFBundleExecutable を見て署名対象のバイナリを探すため、存在しないファイルを指して失敗していました。あわせて、上流 OpenSSL.framework と重複していた CFBundleIdentifier も AltOpenSSL 専用のものに変更しています。
+
+修正:
+- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。
+- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。
+
+確認してほしいこと:
+1. StickContainer 本体が起動するか
+2. isideload／iloader で署名・インストールできるか
+3. StickStore が起動し、サインインできるか
+4. 本体リフレッシュが落ちずに完走するか
+5. 証明書インポート／本体での証明書用意が「設定済み」になるか
+
+ターミナル（a-Shell）からインストール:
+curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly/install.sh | sh
