@@ -56,19 +56,19 @@
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 25499068,
+      "size": 27542443,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
       "version": "9.4.3",
-      "versionDate": "2026-12-05T08:43:13Z",
-      "versionDescription": "- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
+      "versionDate": "2026-12-05T08:52:29Z",
+      "versionDescription": "- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
       "versions": [
         {
           "buildVersion": "9.4.3",
-          "date": "2026-12-05T08:43:13Z",
+          "date": "2026-12-05T08:52:29Z",
           "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.3/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.4.3\n- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
-          "size": 25499068,
+          "localizedDescription": "StickContainer 9.4.3\n- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
+          "size": 27542443,
           "version": "9.4.3"
         },
         {
@@ -153,8 +153,8 @@
   "news": [
     {
       "appID": "com.kdt.livecontainer",
-      "caption": "AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。",
-      "date": "2026-12-05T08:43:13Z",
+      "caption": "AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。",
+      "date": "2026-12-05T08:52:29Z",
       "identifier": "stickcontainer-9.4.3",
       "notify": true,
       "tintColor": "#0D61D9",
