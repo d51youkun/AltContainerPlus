@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.0/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.1/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 26275255,
+      "size": 26319933,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.3.0",
-      "versionDate": "2026-12-05T05:51:12Z",
-      "versionDescription": "- エラー7460の根本原因を修正しました。AltSignはポータルのエラー7460を「コード0＋説明文の中に番号」という形で返すため、9.2.0の「コード7460なら失効して作り直す」分岐が実機では一度も動いていませんでした。9.3.0では説明文の内容でも判定し、証明書の作成前に登録状況を確認してから進みます\n- インストール証明書の自動検出を追加しました。本体のプロファイル（embedded.mobileprovision）を自動で読み取り、チーム名・App ID・証明書シリアル・有効期限を設定の「インストール情報」に表示します。この証明書は本体の命綱なので、証明書作成の邪魔になっていても自動では失効しません\n- 「移行」フローを追加しました。インストール証明書しか登録がなく作成がブロックされる場合、設定に理由と移行ボタンが表示されます。確認のうえ実行すると、インストール証明書の失効→StickStore専用証明書の作成→本体の入れ直しまでを一括で行い、以降は通常の署名・リフレッシュ・証明書インポートが自前証明書で完結します（同じ証明書で入れた他のアプリは起動できなくなるため、実行は手動確認制です）\n- ペアリングファイルの自動検出を強化しました。本体やStikDebugが保持しているファイルをコンテナ内から検索して見つけるため、本体からの共有（種まき）が走っていない状態でも「未設定」になりにくくなりました\n- Mac用ローカルビルドスクリプト（scripts/build_local.sh）を追加しました。CIと同じ工程をMacで再現でき、未署名IPAを手元でビルドできます（READMEの「Macでローカルビルド」参照）\n- なお、Apple IDのメールアドレスはプロファイルに含まれていないため自動取得はできません。証明書の秘密鍵も端末の外（iLoader等）にあるため、証明書そのものの自動取り込みはできません。上記の移行フローが、その場合の完結手段です",
+      "version": "9.3.1",
+      "versionDate": "2026-12-05T06:10:41Z",
+      "versionDescription": "StickContainer 9.3.1",
       "versions": [
+        {
+          "buildVersion": "9.3.1",
+          "date": "2026-12-05T06:10:41Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.1/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.3.1\n",
+          "size": 26319933,
+          "version": "9.3.1"
+        },
         {
           "buildVersion": "9.3.0",
           "date": "2026-12-05T05:51:12Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "AltContainerPlus 7.8.2\nAltContainerPlus 7.8.2 を公開しました。\n\n\ncurl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n（2回目以降は短いコマンド「altcontainer」だけでも実行できます）\n\n■ 7.8.2 の内容\n・内蔵ストアのソース入れ替えが実際に動くように直しました。7.8.1 の入れ替え処理は、ストア内部の呼び出し方式の都合で一度も実行されていませんでした（そのため「AltContainer」の更新が公式 AltStore を入れようとして失敗していました）。7.8.2 では保存処理に連動する確実な方式に作り替えました。内蔵ストアを1回開くと、公式ソースが外れて AltContainer のソースに切り替わります。\n・開発者名の表示を既存のデータにも反映しました。マイアプリの「AltContainer」の開発者名が「Riley Testut」から「AltContainerチーム」に変わります（内蔵ストアを1回開くと反映されます）。\n・証明書の診断が「確認中」のまま止まる問題を直しました。証明書から Team ID と有効期限をその場で読み取って表示するようになり、「証明書が読めない」のか「証明書のチームとアプリのチームが違う」のかが診断画面で見分けられます。\n・設定タブの「内蔵ストアの状態」に、ストア側の直近のエラーを表示するようにしました。リフレッシュが失敗したときは、この一行を教えてください（原因の特定に使えます）。\n\n■ お試し手順\n1. このバージョンに入れ替えて、内蔵ストア（AltContainer）を1回開く（LocalDevVPN 接続時）。\n2. マイアプリで開発者名が「AltContainerチーム」になっているか確認。\n3. AltContainer のリフレッシュを実行。アプリIDの残りが 0 の場合は、古いアプリIDが抜けるまで数日かかることがあります。\n4. 失敗したら、AltContainer の設定タブ→内蔵ストア→「ストアの直近エラー」の一行を送ってください。\n5. JITレス診断を開くと、Team ID と有効期限がすぐ表示されるようになっています（「確認中」で止まりません）。\n\n内蔵ストアは公式 AltStore 2.3.3 のままです。バンドルID・アプリグループIDは変更していません。",
           "size": 67144013,
           "version": "7.8.2"
-        },
-        {
-          "buildVersion": "7.8.1",
-          "date": "2026-12-04T10:28:21Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.8.1/AltContainer.ipa",
-          "localizedDescription": "AltContainerPlus 7.8.1\n内蔵ストアの「見つける」クラッシュ修正と、リフレッシュ失敗の切り分け・対策です。\n\n1. 「見つける」（Browse）タブのクラッシュを修正しました\n・内蔵ストアで「見つける」を開くと例外ダイアログが出て使えない問題がありました。ソース内のスクリーンショット情報（縦横比が異常なもの）が原因で、カルーセルのレイアウト計算が壊れていました。\n・ストア側のレイアウト値に異常値が入らないよう、実行時にサニタイズするガードを追加しました。「見つける」からAltContainerのインストールまで進めるようになります。\n\n2. 内蔵ストアのソースをAltContainerソースに置き換えました\n・内蔵ストアの初回起動時に、公式AltStoreソースを外し、AltContainerのソースを登録済みにします（初回のみ。あとから手動で追加し直したソースはそのまま残ります）。\n・これにより、マイアプリの「AltStore」エントリの更新で公式AltStoreが届くことはなくなり、無駄なApp ID登録（AltStore本体＋ウィジェット分）も発生しなくなります。AltContainer本体は、登録されたソースからインストールするとマイアプリに並び、そこから更新・リフレッシュできます。\n\n3. 設定タブに「内蔵ストアの状態」表示を追加しました\n・設定タブの「内蔵ストア」欄で、ストアから見た (1) リモートAltServerのオン/オフ、(2) ペアリングファイルの有無・サイズ・保存日時、(3) 登録済みソース数、を確認できるようになりました（内蔵ストアを最後に開いた時点の状態です）。\n・リフレッシュが失敗したときは、まずここが全部そろっているか確認してください。ペアリングが「なし」の場合は、AltContainerの設定からペアリングファイルをアップロードし直してください。\n\n4. 内蔵ストアの表示名を変更しました\n・内蔵ストアの表示名「AltStore」を「AltContainer」に、ソース内の開発者名を「AltContainerチーム」に変更しました（内部のID類は互換のため変更していません）。\n\n5. リフレッシュ失敗について\n・接続やペアリングの段階は通るようになりましたが、インストール段階で失敗する場合は、内蔵ストアの「設定 → エラーログ」に残る詳細（IdeviceError の内容）が原因特定に必要です。失敗した直後のエラーログを送ってもらえると、的確に直せます。\n\nインストール方法（ターミナル／a-Shell）\n・LocalDevVPNに接続してから、a-Shellで次のコマンドを実行してください：\n  curl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n・ダウンロードしたIPAはE-Sign / AltStoreで開いてインストールしてください。",
-          "size": 67140174,
-          "version": "7.8.1"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "StickContainer 9.3.1",
+      "date": "2026-12-05T06:10:41Z",
+      "identifier": "stickcontainer-9.3.1",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.3.1"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "エラー7460の根本原因を修正しました。AltSignはポータルのエラー7460を「コード0＋説明文の中に番号」という形で返すため、9.2.0の「コード7460なら失効して作り直す」分岐が実機では一度も動いていませんでした。9.3.0では説明文の内容でも判定し、証明書の作成前に登録状況を確認してから進みます",
