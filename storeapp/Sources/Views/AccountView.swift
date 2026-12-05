@@ -49,7 +49,6 @@ struct AccountView: View {
                 }
                 .contentMargins(.horizontal, 12, for: .scrollContent)
                 .environment(\.defaultMinListRowHeight, 54)
-                .transaction { $0.animation = nil }
             }
             .background(Color(UIColor.systemGroupedBackground))
             .task {
