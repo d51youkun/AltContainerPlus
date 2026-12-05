@@ -504,7 +504,6 @@ struct SettingsView: View {
                 }
                 .contentMargins(.horizontal, 12, for: .scrollContent)
                 .environment(\.defaultMinListRowHeight, 54)
-                .transaction { $0.animation = nil }
             }
             .background(Color(UIColor.systemGroupedBackground))
             .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, .data, .item]) { result in
