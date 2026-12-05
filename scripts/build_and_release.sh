@@ -9,7 +9,7 @@
 #   1. ~/StickContainer が無ければ clone、あれば rebuild
 #      ブランチを最新に pull（git 操作は全部スクリプト任せ）
 #   2. scripts/build_local.sh で未署名 IPA をビルド
-#   3. タグ rebuild-<バージョン> の prerelease を作成
+#   3. タグ rebuild-<バージョン> の正式Releaseを作成
 #      （既存ならアセットを差し替え）して IPA を添付
 #   4. ソース JSON を更新して nightly リリースへ再アップロード
 #      （StickStore のソースから新版が見える状態にする）
@@ -101,7 +101,7 @@ NOTES_FILE="release_notes/$VERSION.txt"
 if [ ! -f "$NOTES_FILE" ]; then
     NOTES_FILE="$(mktemp -t stickcontainer-notes)"
     cat > "$NOTES_FILE" <<EOF
-StickContainer $VERSION（rebuild preview）
+StickContainer $VERSION
 
 Mac ローカルビルドから公開したリリースです。
 
@@ -120,13 +120,13 @@ step "GitHub リリースへ公開（$TAG）"
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
     echo "既存のリリース $TAG のアセットを差し替えます。"
     gh release upload "$TAG" "${ASSETS[@]}" --repo "$REPO" --clobber
-    gh release edit "$TAG" --repo "$REPO" --prerelease \
-        --title "StickContainer $VERSION (rebuild preview)" \
+    gh release edit "$TAG" --repo "$REPO" --prerelease=false --latest \
+        --title "StickContainer $VERSION" \
         --notes-file "$NOTES_FILE"
 else
     gh release create "$TAG" "${ASSETS[@]}" --repo "$REPO" \
-        --target "$BRANCH" --prerelease \
-        --title "StickContainer $VERSION (rebuild preview)" \
+        --target "$BRANCH" --latest \
+        --title "StickContainer $VERSION" \
         --notes-file "$NOTES_FILE"
 fi
 echo "公開しました: https://github.com/$REPO/releases/tag/$TAG"
