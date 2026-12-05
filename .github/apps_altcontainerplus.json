@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.3/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.0/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 26319683,
+      "size": 27303494,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.3.3",
-      "versionDate": "2026-12-05T06:45:31Z",
-      "versionDescription": "StickContainer 9.3.3",
+      "version": "9.4.0",
+      "versionDate": "2026-12-05T07:24:38Z",
+      "versionDescription": "StickContainer 9.4.0",
       "versions": [
+        {
+          "buildVersion": "9.4.0",
+          "date": "2026-12-05T07:24:38Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.0/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.4.0\n",
+          "size": 27303494,
+          "version": "9.4.0"
+        },
         {
           "buildVersion": "9.3.3",
           "date": "2026-12-05T06:45:31Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 8.4.0\n- サインインでクラッシュする問題を修正：AltSignの認証メソッド（カテゴリ実装）が静的リンク時に取り込まれていなかったのが原因で、リンク設定に -ObjC を追加しました\n- 内蔵アプリのUIにLiquid Glassマテリアルを採用：ピル型タブバー、ステータスピル、カード、検索欄、GETボタン、＋ボタンをガラス質感に作り直し、背景も淡いブルーのグラデーションに変更して、iPadで読みやすくしました\n- 内蔵アプリの「戻る」ボタンを削除（StikDebug側の終了ボタンは従来通り）\n- ユーザー向けの名称を「StickContainer」に統一（README、ホストの設定文字列、証明書の名前など）\n- 公開ソースを「StickContainer」に切替：ソースの最新版がこの8.4.0を指すようになり、今後は新しいバージョンが出たら内蔵アプリのソースからそのまま更新できます（リリース時にソースJSONが自動更新される仕組みを組み込みました）\n- JITの対象は「StickContainerの中にインストールしたアプリ（ゲストアプリ）」です：端末にインストールしたアプリ向けだった内蔵アプリのJITボタンは廃止し、JITはホスト側の仕組みに一本化しました\n- 一度JITで起動したアプリは、使ったJITスクリプトとJIT有効化の記録がアプリごとに保存され、次回以降は起動時に自動でJITが有効化されます（毎回の手動操作は不要）。ホストの設定に「開いた瞬間にJITを自動有効化」トグルを追加し、アプリ設定で取り込んだスクリプトは共有の「JITスクリプト」フォルダにも自動保存されます\n- 機能は従来通り：AltStore方式ログイン（リモートanisette）、Apple ID署名、証明書インポート署名、AltStore形式ソース、インストール/リフレッシュ。SideStoreは含まれていません",
           "size": 25616374,
           "version": "8.4.0"
-        },
-        {
-          "buildVersion": "7.10.0",
-          "date": "2026-12-04T12:14:16Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/7.10.0/AltContainer.ipa",
-          "localizedDescription": "AltContainerPlus 7.10.0\nAltContainerPlus 7.10.0 を公開しました。\n\n\ncurl -fsSL https://github.com/d51youkun/AltContainerPlus/releases/download/nightly/install.sh | sh\n（2回目以降は短いコマンド「altcontainer」だけでも実行できます）\n\n■ 7.10.0 の内容\n・「本体の更新」に自動アップデートを追加しました（SideStore方式）。Apple IDでサインインするだけで、ダウンロード→署名→インストールまで全部を本体だけで完結します。内蔵ストアのリフレッシュは使わないので、「Pair in Settings」モーダルに悩まされることもありません。\n・サインインはAppleのGSA認証＋anisette方式で、2ファクタ認証（確認コード入力）にも対応します。パスワードは保存しません。セッションだけをキーチェーンに保持するので、次回からは「今すぐ更新」ボタンだけで更新できます（セッションが切れたらサインインし直してください）。\n・署名まわり：端末の登録確認、開発用証明書の作成（本体の中でCSRを生成）、ホスト本体と全拡張機能（ウィジェット含む）のApp ID登録、アプリグループの割り当て、プロビジョニングプロファイルの取得を行い、ZSignでプロファイルを埋め込み＋エンタイトルメント付きで署名します。\n・作成した証明書は内蔵ストアと共有できる形（キーチェーン）で保存します。内蔵ストア側で作った証明書が使える場合はそちらを再利用します。\n・副次対応：内蔵ストアのペアリング種まきで、既存のキーチェーン項目が壊れた内容なのに新しいという理由で差し替えが永久に止まるケースを修正しました。\n\n■ お試し手順（自動アップデート）\n1. 設定タブ→「本体の更新」を開き、前提チェックが両方とも緑になるか確認してください（ペアリングファイル取り込み済み＋LocalDevVPN接続が必要です）。\n2. 「自動アップデート」の欄にApple IDとパスワードを入れて「サインインして更新」を押してください。2ファクタ認証のコードを求められたら、信頼済みデバイスに届いたコードを入力してください。\n3. ログに各段階（チーム取得→端末登録→証明書→App ID→プロファイル→署名→インストール）が出ます。インストールが始まるとアプリが終了・再起動します（正常です）。失敗したらログの最後の行を送ってください。\n※初回だけ注意：今の本体がE-Sign等の別の署名で入っている場合、自分のApple IDの証明書で上書きすると署名者が変わるため、アプリのデータ（設定・ペアリング・証明書など）が初期化されることがあります。2回目以降は同じ証明書で更新されるので問題ありません。\n※無料のApple IDではApp IDの登録上限（7日で10件）があります。本体＋拡張機能で最大6件を使います（登録済みのものは再利用されます）。\n\n内蔵ストアは公式 AltStore 2.3.3 のままです。バンドルID・アプリグループIDは変更していません。",
-          "size": 81144297,
-          "version": "7.10.0"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.altcontainerplus.source",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "StickContainer 9.4.0",
+      "date": "2026-12-05T07:24:38Z",
+      "identifier": "stickcontainer-9.4.0",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.4.0"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "StickContainer 9.3.3",
