@@ -38,9 +38,10 @@ final class InstallCoordinator: ObservableObject {
     private let pipeline = SigningPipeline()
 
     init() {
-        // Launch breadcrumbs (9.4.9): bracket the launch
-        // sequence so a launch crash names its step next time.
-        LaunchDiagnostics.begin()
+        // Launch breadcrumbs: begin() runs in AccountStore.init
+        // (earliest store object, 9.5.0); bracket the rest of
+        // the launch sequence so a launch crash names its step
+        // next time.
         LaunchDiagnostics.step("ストア初期化")
         // A previous install/refresh that terminated without
         // finishing (crash / jetsam) left its breadcrumb log

@@ -23,6 +23,10 @@ struct MyAppsView: View {
 
     @State private var apps: [DeviceLink.InstalledAppInfo] = []
     @State private var isLoading = false
+    /// Load generation (9.5.0): .task, pull-to-refresh, the
+    /// toolbar button and post-uninstall reload can overlap;
+    /// only the newest load may publish its result.
+    @State private var loadGeneration = 0
     @State private var errorText: String?
     @State private var searchText = ""
     @State private var confirmUninstall: DeviceLink.InstalledAppInfo?
@@ -372,6 +376,8 @@ struct MyAppsView: View {
 
     private func load() {
         LaunchDiagnostics.step("マイアプリ一覧取得")
+        loadGeneration += 1
+        let generation = loadGeneration
         isLoading = true
         errorText = nil
         Task.detached(priority: .userInitiated) {
@@ -383,11 +389,13 @@ struct MyAppsView: View {
                 var seen = Set<String>()
                 let fetched = all.filter { seen.insert($0.bundleID).inserted }
                 await MainActor.run {
+                    guard generation == loadGeneration else { return }
                     apps = fetched
                     isLoading = false
                 }
             } catch {
                 await MainActor.run {
+                    guard generation == loadGeneration else { return }
                     errorText = error.localizedDescription
                     isLoading = false
                 }

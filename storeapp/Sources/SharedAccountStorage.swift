@@ -74,6 +74,15 @@ enum SharedAccountStorage {
         var anisettePriorityAligned: Bool = false
     }
 
+    /// True when running as the store guest (or standalone
+    /// store), false in the host. Same path-based detection
+    /// as storeHome below.
+    static var isStoreGuest: Bool {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        return library.path.hasSuffix("/Documents/Store/Library")
+            || Bundle.main.bundleIdentifier == "com.altcontainer.store"
+    }
+
     /// The store guest's home directory, from either side.
     ///
     /// Side detection is path-based, not bundle-based: the guest
@@ -133,5 +142,91 @@ enum SharedAccountStorage {
         var state = load()
         mutate(&state)
         save(state)
+    }
+}
+
+/// Launch breadcrumbs (9.4.9; moved here in 9.5.0 so
+/// AccountStore — compiled into both host and store — can
+/// start the log before any other store object exists.
+/// The host never calls it; only the store brackets its
+/// launch). The StickStore launch crash
+/// ("開いた瞬間") left no trace: RefreshDiagnostics only
+/// covers install/refresh runs. This log brackets the launch
+/// sequence instead — begin() in AccountStore.init (the
+/// earliest store object created at launch),
+/// step() at each launch phase, end() once the App-level
+/// launch task (inbox + certificate ensure) completes. If a
+/// launch dies mid-sequence, the next launch finds BEGIN
+/// without END and names the last step reached.
+enum LaunchDiagnostics {
+    private static var fileURL: URL {
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("LaunchDiagnostics.log")
+    }
+
+    private static let lock = NSLock()
+    private static let interruptedKey = "interruptedLaunchStep"
+
+    /// Starts a fresh launch log. If the previous launch left
+    /// BEGIN without END, its last step is stashed for
+    /// consumeInterruptedStep() before the log is reset.
+    static func begin() {
+        // Store guest only (9.5.0): AccountStore also runs in
+        // the host (shared sources), and a host-side begin()
+        // would reset the store's launch log and fabricate an
+        // interrupted launch on the next store open.
+        guard SharedAccountStorage.isStoreGuest else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        if let contents = try? String(contentsOf: fileURL, encoding: .utf8) {
+            let lines = contents.split(separator: "\n").map(String.init)
+            if let beginIndex = lines.lastIndex(where: { $0.hasPrefix("BEGIN") }),
+               !lines[beginIndex...].contains(where: { $0.hasPrefix("END") }) {
+                let lastStep = lines[beginIndex...]
+                    .last(where: { $0.hasPrefix("STEP ") })
+                    .map { String($0.dropFirst("STEP ".count)) } ?? "開始直後"
+                UserDefaults.standard.set(lastStep, forKey: interruptedKey)
+            }
+        }
+        let dir = fileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? "BEGIN launch\n".write(to: fileURL, atomically: true, encoding: .utf8)
+    }
+
+    static func step(_ step: String) {
+        guard SharedAccountStorage.isStoreGuest else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        append("STEP \(step)\n")
+    }
+
+    static func end() {
+        guard SharedAccountStorage.isStoreGuest else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        append("END launch\n")
+    }
+
+    /// Returns (and clears) the step the previous launch died
+    /// in, if any.
+    static func consumeInterruptedStep() -> String? {
+        let step = UserDefaults.standard.string(forKey: interruptedKey)
+        if step != nil {
+            UserDefaults.standard.removeObject(forKey: interruptedKey)
+        }
+        return step
+    }
+
+    private static func append(_ text: String) {
+        guard let data = text.data(using: .utf8) else { return }
+        if let handle = try? FileHandle(forWritingTo: fileURL) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+            try? handle.synchronize()
+        } else {
+            try? data.write(to: fileURL, options: .atomic)
+        }
     }
 }

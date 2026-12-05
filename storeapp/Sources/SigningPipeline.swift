@@ -544,7 +544,19 @@ enum RefreshRegistry {
               let decoded = try? JSONDecoder().decode([Record].self, from: data) else {
             return []
         }
-        return decoded
+        // Dedupe by bundleID at the source (9.5.0), newest
+        // refresh wins: every consumer keys records by
+        // bundleID, and a duplicated entry must never reach
+        // them (it was a launch-time fatal in MyApps).
+        var byID: [String: Record] = [:]
+        for record in decoded {
+            if let existing = byID[record.bundleID],
+               existing.lastRefreshed >= record.lastRefreshed {
+                continue
+            }
+            byID[record.bundleID] = record
+        }
+        return Array(byID.values)
     }
 
     static func record(for bundleID: String) -> Record? {

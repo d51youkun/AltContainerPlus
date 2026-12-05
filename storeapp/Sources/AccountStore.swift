@@ -289,6 +289,11 @@ final class AccountStore: ObservableObject {
     /// certificate import ("no certificate") failed downstream.
     @Published private(set) var certificateError: String?
     @Published private(set) var hasDeveloperCertificate = false
+    /// Single-flight guard for ensureSigningCertificate (9.5.0):
+    /// launch task, settings appearance and sign-in completion
+    /// can all call it; two concurrent creations would race the
+    /// certificate slot (7460 / revoked-under-us).
+    private var ensureCertificateInFlight = false
     /// True when certificate creation is blocked because the
     /// team's only registered certificate is the one this app
     /// was installed with. Settings shows the migration flow
@@ -326,6 +331,13 @@ final class AccountStore: ObservableObject {
     var appleID: String? { account?.appleID }
 
     init() {
+        // Earliest store object at launch: start the launch
+        // breadcrumb log here (9.5.0) so a crash in account
+        // loading itself is named on the next launch. No-op
+        // in the host (shared sources; LaunchDiagnostics is
+        // gated on the store guest).
+        LaunchDiagnostics.begin()
+        LaunchDiagnostics.step("アカウント読み込み")
         installIdentity = InstallIdentity.current()
         var state = SharedAccountStorage.load()
         savedAccounts = state.accounts
@@ -362,7 +374,18 @@ final class AccountStore: ObservableObject {
 
     private func refreshSummaries() {
         let activeID = account?.appleID.lowercased()
-        savedAccountSummaries = savedAccounts
+        // Dedupe by account id (9.5.0): summary identity is the
+        // lowercased Apple ID, and a duplicated record (shared
+        // file written by both sides) must not produce two rows
+        // with the same identity. Keep the most recently used.
+        var byID: [String: SavedAccountRecord] = [:]
+        for record in savedAccounts {
+            if let existing = byID[record.id], existing.lastUsedAt >= record.lastUsedAt {
+                continue
+            }
+            byID[record.id] = record
+        }
+        savedAccountSummaries = Array(byID.values)
             .sorted {
                 if ($0.id == activeID) != ($1.id == activeID) { return $0.id == activeID }
                 return $0.lastUsedAt > $1.lastUsedAt
@@ -681,6 +704,9 @@ final class AccountStore: ObservableObject {
     /// .p12 is already stored (keychain or file mirror). Failures
     /// are recorded in certificateError and shown in Settings.
     func ensureSigningCertificate() async {
+        guard !ensureCertificateInFlight else { return }
+        ensureCertificateInFlight = true
+        defer { ensureCertificateInFlight = false }
         if let stored = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12() {
             // Presence is not enough: a .p12 left behind by an
             // older build may not parse with the canonical

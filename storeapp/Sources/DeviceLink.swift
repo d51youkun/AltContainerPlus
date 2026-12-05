@@ -125,11 +125,17 @@ final class DeviceLink {
     private let operationLock = NSRecursiveLock()
     private var adapter: OpaquePointer?
     private var handshake: OpaquePointer?
+    /// Set when disconnect() is requested while an operation
+    /// is in flight (9.5.0): the teardown is deferred until
+    /// the operation finishes, and a connect() that wins the
+    /// race in between tears the old tunnel down first instead
+    /// of silently reusing a tunnel the user asked to drop.
+    private var disconnectPending = false
 
     var isConnected: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return adapter != nil && handshake != nil
+        return adapter != nil && handshake != nil && !disconnectPending
     }
 
     // MARK: Error helper
@@ -217,6 +223,15 @@ final class DeviceLink {
     func connect() throws {
         lock.lock()
         defer { lock.unlock() }
+        if disconnectPending {
+            // A disconnect was requested while an operation was
+            // in flight; honor it now (we hold the state lock
+            // and, via withHandles, the operation lock) before
+            // building a fresh tunnel.
+            disconnectPending = false
+            if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
+            if let adapter { adapter_free(adapter); self.adapter = nil }
+        }
         if adapter != nil && handshake != nil {
             return
         }
@@ -236,6 +251,9 @@ final class DeviceLink {
             freeHandles()
             operationLock.unlock()
         } else {
+            lock.lock()
+            disconnectPending = true
+            lock.unlock()
             DispatchQueue.global(qos: .utility).async { [weak self] in
                 guard let self else { return }
                 self.operationLock.lock()
@@ -248,6 +266,7 @@ final class DeviceLink {
     private func freeHandles() {
         lock.lock()
         defer { lock.unlock() }
+        disconnectPending = false
         if let handshake { rsd_handshake_free(handshake); self.handshake = nil }
         if let adapter { adapter_free(adapter); self.adapter = nil }
     }

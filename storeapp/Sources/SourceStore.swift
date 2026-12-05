@@ -142,6 +142,10 @@ final class SourceStore: ObservableObject {
     }
 
     func refresh() async {
+        // Single-flight (9.5.0): launch, tab appearance and
+        // pull-to-refresh can overlap; a second run would
+        // duplicate fetches and race the published list.
+        guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         var fetched: [StoreSource] = []
@@ -157,7 +161,18 @@ final class SourceStore: ObservableObject {
                 errors.append("\(url.host ?? urlString): \(error.localizedDescription)")
             }
         }
-        sources = fetched
+        // Dedupe sources and their apps by identity (9.5.0):
+        // SwiftUI row identity is the source/app identifier,
+        // and a source listing the same app twice (or the same
+        // source added under two URLs) must not produce
+        // duplicate identities.
+        var seenSources = Set<String>()
+        sources = fetched.filter { seenSources.insert($0.id).inserted }.map { source in
+            var source = source
+            var seenApps = Set<String>()
+            source.apps = source.apps.filter { seenApps.insert($0.id).inserted }
+            return source
+        }
         lastError = errors.isEmpty ? nil : errors.joined(separator: "\n")
     }
 }
