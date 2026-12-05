@@ -1,7 +1,7 @@
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
 --- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
-@@ -89,15 +89,10 @@ struct LCEntitlementView : View {
+@@ -89,19 +89,12 @@ struct LCEntitlementView : View {
              // doubled/ghosted text while scrolling and
              // during navigation transitions on iOS 27.
              .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
@@ -25,7 +25,7 @@ diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/L
              .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
              .navigationBarTitleDisplayMode(.inline)
          } else {
-@@ -346,15 +341,10 @@ struct LCJITLessDiagnoseView : View {
+@@ -346,19 +341,12 @@ struct LCJITLessDiagnoseView : View {
              // doubled/ghosted text while scrolling and
              // during navigation transitions on iOS 27.
              .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
@@ -52,7 +52,7 @@ diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/L
 diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 --- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
 +++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
-@@ -502,15 +502,10 @@ struct LCSettingsView: View {
+@@ -502,19 +502,12 @@ struct LCSettingsView: View {
              // doubled/ghosted text while scrolling and
              // during navigation transitions on iOS 27.
              .listRowBackground(Color(uiColor: .secondarySystemGroupedBackground))
