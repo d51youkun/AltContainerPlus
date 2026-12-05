@@ -264,13 +264,26 @@ enum CertificatePreparationError: LocalizedError {
     /// ones are revoked — which must never happen silently,
     /// least of all for the install certificate.
     case existingCertificatesRequireRevocation
+    /// Explicit new-certificate creation would have to revoke
+    /// the certificate this app itself was installed with.
+    /// The normal create-new route must never do that (9.5.1):
+    /// on device, revoking the install certificate and then
+    /// creating a replacement left the host profile pointing
+    /// at the revoked certificate, JIT-less guest signing
+    /// failed with F_ADDFILESIGS_RETURN EPERM, and the
+    /// StickStore guest stopped launching. Only the migration
+    /// flow may revoke it, because it reinstalls the host with
+    /// the replacement certificate in the same run.
+    case installCertificateRevocationBlocked
 
     var errorDescription: String? {
         switch self {
         case .installCertificateOnly:
-            return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直して本体を入れ直してください。"
+            return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。StickStore設定の「移行する」から、証明書を作り直して本体を入れ直すまで一括で行ってください。"
         case .existingCertificatesRequireRevocation:
             return "既存の開発者証明書が登録されているため、新しい証明書を作成できません。「既存を失効して新しい証明書を作成」から、失効を承知のうえ作り直してください。"
+        case .installCertificateRevocationBlocked:
+            return "本体のインストールに使われた証明書が含まれているため、通常の証明書再作成では失効できません。証明書を再作成せず、StickStore設定の「移行する」で入れ直しまで一括で行ってください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。"
         }
     }
 }
@@ -329,6 +342,41 @@ final class AccountStore: ObservableObject {
 
     var isSignedIn: Bool { account != nil }
     var appleID: String? { account?.appleID }
+
+    /// Serial of the stored developer certificate, if any.
+    var developerCertificateSerial: String? {
+        Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial()
+    }
+
+    /// Whether the stored developer certificate is the same
+    /// certificate the host's embedded provisioning profile
+    /// was issued for. `nil` when either side is unknown.
+    /// A mismatch is the state left behind by revoking the
+    /// install certificate and creating a replacement without
+    /// reinstalling the host: JIT-less signing and guest
+    /// launch can then fail even though the replacement
+    /// certificate itself is valid and in the same team.
+    /// The recovery is to refresh/reinstall the host with the
+    /// stored certificate — not to create yet another one.
+    var developerCertificateMatchesInstallProfile: Bool? {
+        guard let serial = developerCertificateSerial,
+              let identity = installIdentity,
+              !identity.certificateSerials.isEmpty else {
+            return nil
+        }
+        // A different team's certificate is expected to differ
+        // from the install profile; that is not the broken
+        // same-team replacement state this check is for.
+        if let teamIdentifier = team?.identifier ?? Keychain.string(forKey: Keys.teamIdentifier),
+           !identity.teamIdentifiers.isEmpty,
+           !identity.teamIdentifiers.contains(teamIdentifier) {
+            return nil
+        }
+        let normalized = InstallIdentity.normalizedSerial(serial)
+        return identity.certificateSerials.contains {
+            InstallIdentity.normalizedSerial($0) == normalized
+        }
+    }
 
     init() {
         // Earliest store object at launch: start the launch
@@ -747,9 +795,8 @@ final class AccountStore: ObservableObject {
     /// showing its confirmation dialog, so the dialog can say
     /// exactly what is at stake — in particular whether the
     /// certificate this app itself was installed with is
-    /// among them (revoking that one invalidates this app
-    /// until it is reinstalled, so it is never revoked
-    /// without the user explicitly confirming the impact).
+    /// among them (the normal route refuses to revoke that
+    /// one at all; only migration may, with a reinstall).
     struct NewCertificateRevocationRequirement {
         let certificateCount: Int
         let includesInstallCertificate: Bool
@@ -779,11 +826,18 @@ final class AccountStore: ObservableObject {
     /// `revokingExisting` is true, which the caller sets
     /// after showing a confirmation dialog that spells out
     /// the impact (apps signed with the old certificate stop
-    /// launching; if the install certificate is among them,
-    /// this app itself needs reinstalling). Without that
-    /// confirmation this throws
+    /// launching). Without that confirmation this throws
     /// existingCertificatesRequireRevocation instead of
     /// touching anything.
+    ///
+    /// The install certificate is never revoked here, even
+    /// with confirmation (9.5.1): replacing it without
+    /// reinstalling the host leaves the embedded profile
+    /// pointing at a revoked certificate, which broke both
+    /// JIT-less signing (F_ADDFILESIGS_RETURN EPERM) and
+    /// StickStore guest launch on device. That replacement
+    /// belongs to the migration flow, which reinstalls the
+    /// host with the new certificate in the same run.
     ///
     /// On success the new certificate is synced to the
     /// keychain, the CertMirror and the shared account
@@ -793,6 +847,13 @@ final class AccountStore: ObservableObject {
     func createNewDeveloperCertificate(revokingExisting: Bool) async throws -> Data {
         let (_, session, team) = try await ensureSession()
         let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        let installSerials = Set((InstallIdentity.current()?.certificateSerials ?? [])
+            .map { InstallIdentity.normalizedSerial($0) })
+        if registered.contains(where: {
+            installSerials.contains(InstallIdentity.normalizedSerial($0.serialNumber))
+        }) {
+            throw CertificatePreparationError.installCertificateRevocationBlocked
+        }
         if !registered.isEmpty {
             guard revokingExisting else {
                 throw CertificatePreparationError.existingCertificatesRequireRevocation
@@ -1223,7 +1284,8 @@ final class AccountStore: ObservableObject {
         // to flash in red: Settings explains it and offers the
         // migration flow instead.
         if let preparationError = error as? CertificatePreparationError,
-           preparationError == .installCertificateOnly {
+           preparationError == .installCertificateOnly
+            || preparationError == .installCertificateRevocationBlocked {
             certificateBlockedByInstallCertificate = true
             certificateError = nil
             return
