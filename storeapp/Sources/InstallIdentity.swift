@@ -39,6 +39,13 @@ enum InstallIdentity {
         var applicationIdentifier: String?
         var certificateSerials: [String]
         var expirationDate: Date?
+        /// The provisioning profile's `get-task-allow`
+        /// entitlement, when present. JIT-less guest signing
+        /// depends on the host being installed with a
+        /// development profile; surfacing this makes a
+        /// distribution-profile install diagnosable instead
+        /// of looking like a certificate failure (9.5.1).
+        var getTaskAllow: Bool?
 
         /// The host's on-device bundle ID: the
         /// application-identifier ("<TEAMID>.<bundle id>") minus
@@ -88,13 +95,15 @@ enum InstallIdentity {
                 }
             }
         }
+        let entitlements = plist["Entitlements"] as? [String: Any]
         return Info(
             teamIdentifiers: plist["TeamIdentifier"] as? [String] ?? [],
             teamName: plist["TeamName"] as? String,
             appIDName: plist["AppIDName"] as? String,
-            applicationIdentifier: (plist["Entitlements"] as? [String: Any])?["application-identifier"] as? String,
+            applicationIdentifier: entitlements?["application-identifier"] as? String,
             certificateSerials: serials,
-            expirationDate: plist["ExpirationDate"] as? Date
+            expirationDate: plist["ExpirationDate"] as? Date,
+            getTaskAllow: entitlements?["get-task-allow"] as? Bool
         )
     }
 
