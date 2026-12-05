@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.6/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.7/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27557053,
+      "size": 27577420,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.4.6",
-      "versionDate": "2026-12-05T09:36:20Z",
-      "versionDescription": "- Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。\n- StickContainerはそのまま.p12化していたため、秘密鍵だけが入った1410バイトの壊れた.p12ができていました。証明書本体が無いので読み戻し検証に必ず失敗し、本体への証明書インポートも同じ理由で失敗していました（パスワードの問題ではありませんでした）。\n- AltStore本体と同じ方式にしました。証明書を作成した直後に証明書一覧を取り直し、シリアル番号が一致する証明書（こちらには本体データが含まれます）にCSRの秘密鍵を組み合わせてから.p12化します。一覧への反映が遅れる場合に備えて数回リトライします。\n- シリアル番号の比較は大文字・先行ゼロの表記ゆれを吸収して行うようにしました。\n- 失敗した場合は、秘密鍵が取れなかったのか、一覧に反映されなかったのか、証明書本体が取れなかったのかが分かるエラーを表示します。",
+      "version": "9.4.7",
+      "versionDate": "2026-12-05T09:50:03Z",
+      "versionDescription": "- 作成前の確認で証明書一覧が空に見えた場合、そのまま作成に進んで「既存の証明書を失効してから作成してください」というエラーで止まっていました。失効する画面がどこにも出ない行き止まりでした。\n- この場合も失効の確認画面（影響の説明つき）を表示するようにしました。「証明書を用意して本体に設定」でインストール証明書だけが登録済みの場合も同じです。\n- ボタン名を「既存を失効して新しい証明書を作成」に変更し、StickStoreの設定にも同じボタンを追加しました。\n- 確認画面はconfirmationDialogからalertに変更しました（iPadで表示されない場合があるため）。\n- 本体設定（Apple ID画面）とStickStore設定の左右余白を広げ、行の高さを上げました。左端の文字が画面端の表示に隠れにくくなります。\n- 行が増減するときのアニメーションを止め、文字が重なって見える表示をなくしました。",
       "versions": [
+        {
+          "buildVersion": "9.4.7",
+          "date": "2026-12-05T09:50:03Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.7/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.4.7\n- 作成前の確認で証明書一覧が空に見えた場合、そのまま作成に進んで「既存の証明書を失効してから作成してください」というエラーで止まっていました。失効する画面がどこにも出ない行き止まりでした。\n- この場合も失効の確認画面（影響の説明つき）を表示するようにしました。「証明書を用意して本体に設定」でインストール証明書だけが登録済みの場合も同じです。\n- ボタン名を「既存を失効して新しい証明書を作成」に変更し、StickStoreの設定にも同じボタンを追加しました。\n- 確認画面はconfirmationDialogからalertに変更しました（iPadで表示されない場合があるため）。\n- 本体設定（Apple ID画面）とStickStore設定の左右余白を広げ、行の高さを上げました。左端の文字が画面端の表示に隠れにくくなります。\n- 行が増減するときのアニメーションを止め、文字が重なって見える表示をなくしました。\n- StickStore設定の行背景を不透明にしました（半透明だとスクロール時に文字が重なって見えました）。",
+          "size": 27577420,
+          "version": "9.4.7"
+        },
         {
           "buildVersion": "9.4.6",
           "date": "2026-12-05T09:36:20Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.3.2\n",
           "size": 26324715,
           "version": "9.3.2"
-        },
-        {
-          "buildVersion": "9.3.1",
-          "date": "2026-12-05T06:10:41Z",
-          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.3.1/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.3.1\n",
-          "size": 26319933,
-          "version": "9.3.1"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "作成前の確認で証明書一覧が空に見えた場合、そのまま作成に進んで「既存の証明書を失効してから作成してください」というエラーで止まっていました。失効する画面がどこにも出ない行き止まりでした。",
+      "date": "2026-12-05T09:50:03Z",
+      "identifier": "stickcontainer-9.4.7",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.4.7"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "Appleの証明書作成（CSR送信）の応答には証明書の本体データが含まれていません。返ってくるのは名前・シリアル番号・秘密鍵だけです。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.3.2"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "StickContainer 9.3.1",
-      "date": "2026-12-05T06:10:41Z",
-      "identifier": "stickcontainer-9.3.1",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.3.1"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
