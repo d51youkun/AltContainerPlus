@@ -25,8 +25,11 @@ enum CertMirror {
     static let importedProfileName = "importedProfile.mobileprovision"
 
     static var directory: URL {
-        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-        return library.appendingPathComponent("CertMirror", isDirectory: true)
+        // Same physical directory from the host and from the
+        // store guest (see SharedAccountStorage): the host writes
+        // here when it prepares a certificate itself, the store
+        // reads it, and vice versa.
+        SharedAccountStorage.certMirrorDirectory
     }
 
     private static func write(_ data: Data, as name: String) {

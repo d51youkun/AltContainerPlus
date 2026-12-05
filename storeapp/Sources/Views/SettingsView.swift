@@ -97,6 +97,9 @@ struct SettingsView: View {
                         Button("サインアウト", role: .destructive) {
                             accountStore.signOut()
                         }
+                        Text("サインアウトしても保存済みアカウントは残ります。アカウントの切り替え・削除とApp IDの確認は「アカウント」タブからできます。")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
                     } else {
                         TextField("Apple ID（メールアドレス）", text: $appleID)
                             .keyboardType(.emailAddress)
@@ -122,7 +125,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Apple ID")
                 } footer: {
-                    Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこのアプリのキーチェーンにのみ保存されます。")
+                    Text("ログインはAltStore方式です（リモートanisetteサーバー経由でGSA認証）。端末内でAppleのPKMプロビジョニングは行いません。資格情報はこの端末内にのみ保存され、StickContainer本体と共有されます。")
                 }
 
                 // MARK: Pairing
@@ -424,7 +427,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.3.3）")
+                        Text("1.0.0（StickStore 9.4.0）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -436,7 +439,7 @@ struct SettingsView: View {
                 .listRowBackground(Color(UIColor.secondarySystemGroupedBackground).opacity(0.72))
             }
             .background(GlassPageBackground())
-            .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, UTType(filenameExtension: "mobiledevicepairing") ?? .data]) { result in
+            .fileImporter(isPresented: $importingPairing, allowedContentTypes: [.propertyList, .xml, UTType(filenameExtension: "mobiledevicepairing") ?? .data, .item]) { result in
                 switch result {
                 case .success(let url):
                     do {
@@ -450,12 +453,12 @@ struct SettingsView: View {
                     pairingMessage = error.localizedDescription
                 }
             }
-            .fileImporter(isPresented: $importingP12, allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data]) { result in
+            .fileImporter(isPresented: $importingP12, allowedContentTypes: [UTType(filenameExtension: "p12") ?? .data, .item]) { result in
                 if case .success(let url) = result {
                     pendingP12URL = url
                 }
             }
-            .fileImporter(isPresented: $importingProfile, allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data]) { result in
+            .fileImporter(isPresented: $importingProfile, allowedContentTypes: [UTType(filenameExtension: "mobileprovision") ?? .data, .item]) { result in
                 if case .success(let url) = result {
                     pendingProfileURL = url
                 }

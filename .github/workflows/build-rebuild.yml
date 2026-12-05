@@ -4,11 +4,11 @@ on:
   workflow_dispatch:
 
 env:
-  ACP_VERSION: "9.3.3"
+  ACP_VERSION: "9.4.0"
 
 jobs:
   build:
-    name: Build StickContainer 9.3.3 (rebuild)
+    name: Build StickContainer 9.4.0 (rebuild)
     runs-on: xcode-27
     env:
       scheme: LiveContainer
@@ -34,12 +34,15 @@ jobs:
           git apply ../acp/patches/0002-jit-auto.patch
           git apply ../acp/patches/0003-phase5.patch
           git apply ../acp/patches/0004-phase6.patch
+          git apply ../acp/patches/0005-phase7.patch
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Utilities/ACPGuestNotificationSupport.swift LiveContainerSwiftUI/Utilities/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift LiveContainerSwiftUI/Models/
           cp ../acp/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift LiveContainerSwiftUI/Models/
+          cp ../acp/overlay/LiveContainerSwiftUI/Views/Settings/HostAccountSettingsView.swift LiveContainerSwiftUI/Views/Settings/
+          cp ../acp/overlay/LiveContainerSwiftUI/Views/AppList/SystemAppSettingsView.swift LiveContainerSwiftUI/Views/AppList/
           # Official icon: overwrite the upstream app icons (the
           # home-screen icon and the multi-container grey variant).
           cp ../acp/packaging/icons/AppIcon1024.png Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
@@ -70,6 +73,26 @@ jobs:
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/altsign-build.log | head -30; exit $code; fi
           cp -r /tmp/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework acp/storeapp/Vendor/AltSignBuild/
           file acp/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign
+      - name: Embed account support into host
+        # 9.4.0: the host signs in with the Apple ID and prepares
+        # the JIT-less certificate itself. It links the same
+        # AltSign static framework and compiles the same account
+        # sources as the store (single source of truth in
+        # storeapp/Sources), so both sides share one account
+        # state through SharedAccountStorage.
+        run: |
+          mkdir -p upstream/Vendor/AltSignBuild
+          cp -r acp/storeapp/Vendor/AltSignBuild/AltSign.framework upstream/Vendor/AltSignBuild/
+          for f in AccountStore AnisetteClient Keychain CertMirror InstallIdentity SharedAccountStorage; do
+            cp "acp/storeapp/Sources/$f.swift" upstream/LiveContainerSwiftUI/Utilities/
+          done
+          # ALTSigner reads apple.pem from the bundle containing
+          # its class. Ship it in every bundle that can host that
+          # class: the store app, the host app and the host
+          # SwiftUI framework (packaging copies it from
+          # acp/packaging). It was missing entirely before 9.4.0.
+          cp /tmp/altsign/AltSign/Resources/apple.pem acp/packaging/apple.pem
+          cp /tmp/altsign/AltSign/Resources/apple.pem upstream/LiveContainerSwiftUI/apple.pem
       - name: Build integrated store app
         run: |
           brew install xcodegen >/dev/null 2>&1 || true
@@ -81,6 +104,7 @@ jobs:
           tail -80 /tmp/store-build.log
           if [ $code -ne 0 ]; then grep -n "error:" /tmp/store-build.log | head -40; exit $code; fi
           APP=/tmp/store-derived/Build/Products/Release-iphoneos/StoreApp.app
+          cp /tmp/altsign/AltSign/Resources/apple.pem "$APP/apple.pem"
           if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
             echo "AltSign is dynamic; embedding it into the store app"
             mkdir -p "$APP/Frameworks"
@@ -138,7 +162,7 @@ jobs:
           path: out/StickContainer-Lite.ipa
 
   release:
-    name: Release rebuild-9.3.3
+    name: Release rebuild-9.4.0
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -159,13 +183,13 @@ jobs:
         continue-on-error: true
         with:
           name: StickContainer-Refresh.shortcut
-      - name: Publish prerelease rebuild-9.3.3
+      - name: Publish prerelease rebuild-9.4.0
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: rebuild-9.3.3
-          name: StickContainer 9.3.3 (rebuild preview)
+          tag_name: rebuild-9.4.0
+          name: StickContainer 9.4.0 (rebuild preview)
           prerelease: true
-          body_path: release_notes/9.3.3.txt
+          body_path: release_notes/9.4.0.txt
           files: |
             StickContainer.ipa
             StickContainer-Lite.ipa

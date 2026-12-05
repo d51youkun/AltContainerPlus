@@ -135,6 +135,18 @@ enum AltAPI {
         }
     }
 
+    static func deleteAppID(_ appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            ALTAppleAPI.shared.deleteAppID(appID, forTeam: team, session: session) { success, error in
+                if success {
+                    continuation.resume(returning: ())
+                } else {
+                    continuation.resume(throwing: error ?? NSError(domain: "StickContainer", code: -1, userInfo: [NSLocalizedDescriptionKey: "App IDの削除に失敗しました"]))
+                }
+            }
+        }
+    }
+
     static func fetchProvisioningProfile(for appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTProvisioningProfile {
         try await withCheckedThrowingContinuation { continuation in
             ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, team: team, session: session) { profile, error in
@@ -227,6 +239,15 @@ final class AccountStore: ObservableObject {
     /// auto-detected from the host's embedded provisioning
     /// profile. Shown in Settings under インストール情報.
     @Published private(set) var installIdentity: InstallIdentity.Info?
+    /// Saved accounts (host and store share them through
+    /// SharedAccountStorage), for the account tab's switcher.
+    @Published private(set) var savedAccountSummaries: [SavedAccountSummary] = []
+    /// The signed-in team's App IDs, for the account tab.
+    @Published private(set) var appIDs: [ALTAppID] = []
+    @Published private(set) var isLoadingAppIDs = false
+    @Published private(set) var appIDError: String?
+
+    private var savedAccounts: [SavedAccountRecord] = []
 
     private(set) var session: ALTAppleAPISession?
     private var pendingCodeCompletion: ((String?) -> Void)?
@@ -243,18 +264,253 @@ final class AccountStore: ObservableObject {
     }
 
     var isSignedIn: Bool { account != nil }
-    var appleID: String? { Keychain.string(forKey: Keys.appleID) }
+    var appleID: String? { account?.appleID }
 
     init() {
         installIdentity = InstallIdentity.current()
-        if let appleID = Keychain.string(forKey: Keys.appleID),
-           let identifier = Keychain.string(forKey: Keys.accountIdentifier) {
-            let restored = ALTAccount()
-            restored.appleID = appleID
-            restored.identifier = identifier
-            account = restored
+        var state = SharedAccountStorage.load()
+        savedAccounts = state.accounts
+        if savedAccounts.isEmpty,
+           let legacyAppleID = Keychain.string(forKey: Keys.appleID),
+           let legacyPassword = Keychain.string(forKey: Keys.password) {
+            // Migrate the single 9.3.x account (keychain-only)
+            // into the shared saved-accounts file.
+            let record = SavedAccountRecord(
+                appleID: legacyAppleID,
+                password: legacyPassword,
+                accountIdentifier: Keychain.string(forKey: Keys.accountIdentifier),
+                dsid: Keychain.string(forKey: Keys.dsid),
+                authToken: Keychain.string(forKey: Keys.authToken),
+                teamIdentifier: Keychain.string(forKey: Keys.teamIdentifier),
+                teamName: nil,
+                certificateP12: Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12(),
+                certificateSerial: Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial(),
+                lastUsedAt: Date()
+            )
+            savedAccounts = [record]
+            state.accounts = savedAccounts
+            state.activeAppleID = legacyAppleID
+            SharedAccountStorage.save(state)
         }
-        hasDeveloperCertificate = Keychain.data(forKey: Keys.certificateP12) != nil || CertMirror.developerP12() != nil
+        if let activeAppleID = state.activeAppleID,
+           let record = savedAccounts.first(where: { $0.id == activeAppleID.lowercased() }) {
+            activateRecord(record)
+        }
+        refreshSummaries()
+    }
+
+    // MARK: Saved accounts (shared with the host)
+
+    private func refreshSummaries() {
+        let activeID = account?.appleID.lowercased()
+        savedAccountSummaries = savedAccounts
+            .sorted {
+                if ($0.id == activeID) != ($1.id == activeID) { return $0.id == activeID }
+                return $0.lastUsedAt > $1.lastUsedAt
+            }
+            .map {
+                SavedAccountSummary(
+                    appleID: $0.appleID,
+                    teamName: $0.teamName,
+                    teamIdentifier: $0.teamIdentifier,
+                    hasCertificate: $0.certificateP12 != nil,
+                    isActive: $0.id == activeID
+                )
+            }
+    }
+
+    /// Makes a saved account the active one: restores its
+    /// credentials/session/team into the legacy keychain slots
+    /// (host certificate import and older code read those) and
+    /// its certificate into the keychain + file mirror. An
+    /// account without a certificate clears the previous
+    /// account's certificate instead of inheriting it — until
+    /// 9.3.3 signing in with a second Apple ID kept the first
+    /// account's .p12 around.
+    private func activateRecord(_ record: SavedAccountRecord) {
+        let restored = ALTAccount()
+        restored.appleID = record.appleID
+        restored.identifier = record.accountIdentifier ?? ""
+        account = restored
+        session = nil
+        team = nil
+        certificateError = nil
+        certificateBlockedByInstallCertificate = false
+        appIDs = []
+        appIDError = nil
+        Keychain.setString(record.appleID, forKey: Keys.appleID)
+        Keychain.setString(record.password, forKey: Keys.password)
+        if let identifier = record.accountIdentifier {
+            Keychain.setString(identifier, forKey: Keys.accountIdentifier)
+        }
+        if let dsid = record.dsid {
+            Keychain.setString(dsid, forKey: Keys.dsid)
+        } else {
+            Keychain.remove(forKey: Keys.dsid)
+        }
+        if let token = record.authToken {
+            Keychain.setString(token, forKey: Keys.authToken)
+        } else {
+            Keychain.remove(forKey: Keys.authToken)
+        }
+        if let teamID = record.teamIdentifier {
+            Keychain.setString(teamID, forKey: Keys.teamIdentifier)
+        } else {
+            Keychain.remove(forKey: Keys.teamIdentifier)
+        }
+        activateCertificate(from: record)
+        refreshSummaries()
+    }
+
+    private func activateCertificate(from record: SavedAccountRecord?) {
+        if let p12 = record?.certificateP12, let serial = record?.certificateSerial {
+            Keychain.set(p12, forKey: Keys.certificateP12)
+            Keychain.setString(serial, forKey: Keys.certificateSerial)
+            CertMirror.syncDeveloper(p12: p12, serial: serial)
+            hasDeveloperCertificate = true
+        } else {
+            Keychain.remove(forKey: Keys.certificateP12)
+            Keychain.remove(forKey: Keys.certificateSerial)
+            CertMirror.clearDeveloper()
+            hasDeveloperCertificate = false
+        }
+    }
+
+    /// Upserts the active account (credentials, session, team,
+    /// certificate) into the shared saved-accounts file and
+    /// marks it active, so the other side (host <-> store) sees
+    /// the same account on its next launch / reload.
+    private func persistActiveAccount() {
+        guard let account,
+              let password = Keychain.string(forKey: Keys.password) else {
+            return
+        }
+        var record = savedAccounts.first(where: { $0.id == account.appleID.lowercased() })
+            ?? SavedAccountRecord(appleID: account.appleID, password: password, lastUsedAt: Date())
+        record.appleID = account.appleID
+        record.password = password
+        record.accountIdentifier = account.identifier
+        record.dsid = session?.dsid ?? Keychain.string(forKey: Keys.dsid)
+        record.authToken = session?.authToken ?? Keychain.string(forKey: Keys.authToken)
+        if let team {
+            record.teamIdentifier = team.identifier
+            record.teamName = team.name
+        }
+        record.certificateP12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12()
+        record.certificateSerial = Keychain.string(forKey: Keys.certificateSerial) ?? CertMirror.developerSerial()
+        record.lastUsedAt = Date()
+        savedAccounts.removeAll { $0.id == record.id }
+        savedAccounts.append(record)
+        SharedAccountStorage.update {
+            $0.accounts = savedAccounts
+            $0.activeAppleID = record.appleID
+        }
+        refreshSummaries()
+    }
+
+    /// Re-reads the shared file (the other side may have signed
+    /// in, switched or signed out since this store was created).
+    func reloadSharedState() {
+        let state = SharedAccountStorage.load()
+        savedAccounts = state.accounts
+        if let activeAppleID = state.activeAppleID,
+           let record = savedAccounts.first(where: { $0.id == activeAppleID.lowercased() }) {
+            if account?.appleID.lowercased() != record.id || session == nil {
+                // Different account, or same account whose
+                // session/certificate may have been refreshed on
+                // the other side.
+                activateRecord(record)
+            }
+        } else if state.activeAppleID == nil, !state.accounts.isEmpty, account != nil {
+            // Signed out on the other side.
+            account = nil
+            session = nil
+            team = nil
+            appIDs = []
+            for key in [Keys.appleID, Keys.password, Keys.dsid, Keys.authToken, Keys.accountIdentifier, Keys.teamIdentifier, Keys.certificateP12, Keys.certificateSerial] {
+                Keychain.remove(forKey: key)
+            }
+            CertMirror.clearDeveloper()
+            hasDeveloperCertificate = false
+        }
+        refreshSummaries()
+    }
+
+    /// Switches the active account to a saved one, validating
+    /// the session (re-authenticating with the stored password
+    /// when needed; 2FA only when Apple demands it) and making
+    /// sure its developer certificate exists.
+    func switchAccount(to appleID: String) async throws {
+        reloadSharedState()
+        guard let record = savedAccounts.first(where: { $0.id == appleID.lowercased() }) else {
+            throw NSError(domain: "StickContainer", code: -5, userInfo: [NSLocalizedDescriptionKey: "保存済みアカウントが見つかりませんでした。"])
+        }
+        if account?.appleID.lowercased() == record.id, session != nil {
+            await ensureSigningCertificate()
+            return
+        }
+        persistActiveAccount()
+        activateRecord(record)
+        SharedAccountStorage.update {
+            $0.accounts = savedAccounts
+            $0.activeAppleID = record.appleID
+        }
+        do {
+            _ = try await ensureSession()
+            await ensureSigningCertificate()
+            persistActiveAccount()
+        } catch {
+            persistActiveAccount()
+            throw error
+        }
+    }
+
+    /// Removes a saved account (credentials, session and its
+    /// certificate) from this device. Signing out alone keeps
+    /// the saved account for switching.
+    func removeSavedAccount(appleID: String) {
+        if account?.appleID.lowercased() == appleID.lowercased() {
+            signOut()
+        }
+        savedAccounts.removeAll { $0.id == appleID.lowercased() }
+        SharedAccountStorage.update {
+            $0.accounts = savedAccounts
+            if $0.activeAppleID?.lowercased() == appleID.lowercased() {
+                $0.activeAppleID = nil
+            }
+        }
+        refreshSummaries()
+    }
+
+    // MARK: App IDs (account tab)
+
+    func refreshAppIDs() async {
+        guard isSignedIn else {
+            appIDs = []
+            return
+        }
+        isLoadingAppIDs = true
+        defer { isLoadingAppIDs = false }
+        do {
+            let (_, session, team) = try await ensureSession()
+            let fetched = try await AltAPI.fetchAppIDs(team: team, session: session)
+            appIDs = fetched.sorted {
+                let lhs = $0.expirationDate ?? .distantFuture
+                let rhs = $1.expirationDate ?? .distantFuture
+                if lhs != rhs { return lhs < rhs }
+                return $0.bundleIdentifier.localizedCaseInsensitiveCompare($1.bundleIdentifier) == .orderedAscending
+            }
+            appIDError = nil
+            persistActiveAccount()
+        } catch {
+            appIDError = "App ID一覧を取得できませんでした: \(error.localizedDescription)"
+        }
+    }
+
+    func deleteAppID(_ appID: ALTAppID) async throws {
+        let (_, session, team) = try await ensureSession()
+        try await AltAPI.deleteAppID(appID, team: team, session: session)
+        appIDs.removeAll { $0.identifier == appID.identifier }
     }
 
     func submitVerificationCode(_ code: String?) {
@@ -292,8 +548,18 @@ final class AccountStore: ObservableObject {
                 }
             }
         )
+        // Save the outgoing account before replacing it, then
+        // restore this account's own certificate (or clear the
+        // previous account's) so accounts never inherit each
+        // other's .p12.
+        if self.account?.appleID.lowercased() != appleID.lowercased() {
+            persistActiveAccount()
+        }
         self.account = account
         self.session = session
+        team = nil
+        appIDs = []
+        activateCertificate(from: savedAccounts.first(where: { $0.id == appleID.lowercased() }))
         Keychain.setString(appleID, forKey: Keys.appleID)
         Keychain.setString(password, forKey: Keys.password)
         Keychain.setString(account.identifier, forKey: Keys.accountIdentifier)
@@ -301,6 +567,7 @@ final class AccountStore: ObservableObject {
         Keychain.setString(session.authToken, forKey: Keys.authToken)
         let loadedTeam = try await loadTeam(account: account, session: session)
         team = loadedTeam
+        persistActiveAccount()
         // Create the signing certificate right away, not at the
         // first install: the host's "import certificate from the
         // store" and this store's certificate export both read the
@@ -317,6 +584,7 @@ final class AccountStore: ObservableObject {
         } catch {
             recordCertificateError(error)
         }
+        persistActiveAccount()
     }
 
     /// Ensures the developer certificate exists in the keychain,
@@ -341,10 +609,35 @@ final class AccountStore: ObservableObject {
         }
     }
 
+    /// Prepares (validates or creates) the active account's
+    /// developer certificate and returns its .p12 data. The host
+    /// settings screen uses this to obtain the JIT-less
+    /// certificate by signing in on the host itself, without
+    /// going through StickStore first.
+    func prepareDeveloperCertificate() async throws -> Data {
+        let (_, session, team) = try await ensureSession()
+        _ = try await developerCertificate(session: session, team: team)
+        guard let p12 = Keychain.data(forKey: Keys.certificateP12) ?? CertMirror.developerP12() else {
+            throw NSError(domain: "StickContainer", code: -32, userInfo: [NSLocalizedDescriptionKey: "証明書データを取得できませんでした。"])
+        }
+        persistActiveAccount()
+        return p12
+    }
+
+    /// Signs out of the active account. The saved account
+    /// (credentials, session, certificate) is kept for one-tap
+    /// switching in the account tab; use removeSavedAccount to
+    /// erase it from this device.
     func signOut() {
+        persistActiveAccount()
         account = nil
         team = nil
         session = nil
+        appIDs = []
+        SharedAccountStorage.update {
+            $0.accounts = savedAccounts
+            $0.activeAppleID = nil
+        }
         for key in [Keys.appleID, Keys.password, Keys.dsid, Keys.authToken, Keys.accountIdentifier, Keys.teamIdentifier, Keys.certificateP12, Keys.certificateSerial] {
             Keychain.remove(forKey: key)
         }
@@ -352,6 +645,7 @@ final class AccountStore: ObservableObject {
         hasDeveloperCertificate = false
         certificateError = nil
         certificateBlockedByInstallCertificate = false
+        refreshSummaries()
     }
 
     /// Writes the Apple ID developer certificate (.p12, empty
@@ -392,6 +686,7 @@ final class AccountStore: ObservableObject {
             if let loadedTeam = try? await loadTeam(account: account, session: restored) {
                 self.session = restored
                 self.team = loadedTeam
+                persistActiveAccount()
                 return (account, restored, loadedTeam)
             }
         }
@@ -611,6 +906,7 @@ final class AccountStore: ObservableObject {
         hasDeveloperCertificate = true
         certificateError = nil
         certificateBlockedByInstallCertificate = false
+        persistActiveAccount()
     }
 
     private func recordCertificateError(_ error: Error) {

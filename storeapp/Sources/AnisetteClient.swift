@@ -58,6 +58,53 @@ enum AnisetteError: LocalizedError {
     }
 }
 
+/// Anisette server preference, shared between host and store
+/// through SharedAccountStorage. SideStore's priority: a manual
+/// custom server if the user entered one, otherwise SideStore's
+/// default, then SideStore's published list in order.
+enum AnisettePreferences {
+    // 9.3.x kept the preference in the store's UserDefaults.
+    // Migrate it on first read from the store side; the host's
+    // defaults never contained it, so the host simply sees the
+    // shared value once the store has run (or the SideStore
+    // default order until then).
+    private static func migrateLegacyPreferenceIfNeeded() {
+        var state = SharedAccountStorage.load()
+        guard state.preferredAnisetteServer == nil,
+              let legacy = UserDefaults.standard.string(forKey: "preferredAnisetteServerURL") else {
+            return
+        }
+        state.preferredAnisetteServer = legacy
+        if UserDefaults.standard.bool(forKey: "preferredAnisetteServerIsManual") {
+            state.anisetteServerIsManual = true
+        }
+        SharedAccountStorage.save(state)
+    }
+
+    static var preferredServer: URL? {
+        migrateLegacyPreferenceIfNeeded()
+        return SharedAccountStorage.load().preferredAnisetteServer.flatMap { URL(string: $0) }
+    }
+
+    static var isManual: Bool {
+        migrateLegacyPreferenceIfNeeded()
+        return SharedAccountStorage.load().anisetteServerIsManual
+    }
+
+    /// One-time alignment (9.3.3): drop the auto-remembered
+    /// server from before SideStore's priority was adopted.
+    static func alignWithSideStoreOnce() {
+        migrateLegacyPreferenceIfNeeded()
+        var state = SharedAccountStorage.load()
+        guard !state.anisettePriorityAligned else { return }
+        state.anisettePriorityAligned = true
+        if !state.anisetteServerIsManual {
+            state.preferredAnisetteServer = nil
+        }
+        SharedAccountStorage.save(state)
+    }
+}
+
 final class AnisetteClient {
     static let shared = AnisetteClient()
 
@@ -134,6 +181,11 @@ final class AnisetteClient {
     /// Drops the cached identity + adi.pb so the next fetch provisions
     /// a fresh identity (recovery path if Apple rejects the data).
     func resetIdentity() {
+        SharedAccountStorage.update {
+            $0.anisetteIdentity = nil
+            $0.anisetteADIPB = nil
+            $0.anisetteClientInfo = nil
+        }
         Keychain.remove(forKey: Keys.identity)
         Keychain.remove(forKey: Keys.adiPB)
         Keychain.remove(forKey: Keys.clientInfo)
@@ -152,7 +204,7 @@ final class AnisetteClient {
     }
 
     func fetchAnisetteData() async throws -> ALTAnisetteData {
-        SettingsStore.alignAnisettePriorityWithSideStoreOnce()
+        AnisettePreferences.alignWithSideStoreOnce()
         // Fixed priority, the same as SideStore's: a manually
         // entered custom server if there is one, otherwise
         // SideStore's default (ani.sidestore.io), then
@@ -162,7 +214,7 @@ final class AnisetteClient {
         // until 9.3.2 — and a failing preferred server falls
         // through to the list instead of failing outright.
         var candidates: [URL] = []
-        if SettingsStore.anisetteServerIsManual, let preferred = SettingsStore.preferredAnisetteServer {
+        if AnisettePreferences.isManual, let preferred = AnisettePreferences.preferredServer {
             candidates.append(preferred)
         } else {
             candidates.append(Self.defaultServerURL)
@@ -208,14 +260,35 @@ final class AnisetteClient {
         // 2. Cached identity + adi.pb for this client_info, else provision.
         let identity: Identity
         let adiPB: Data
-        if let id = Keychain.data(forKey: Keys.identity),
-           let pb = Keychain.data(forKey: Keys.adiPB),
-           Keychain.string(forKey: Keys.clientInfo) == clientInfo.clientInfo {
+        // The identity is shared between host and store: a
+        // session token is issued to one machine identity, and
+        // the other side presenting a different one looks like a
+        // different machine to Apple. Legacy keychain values
+        // (9.3.x, store-only) are migrated on first use.
+        let shared = SharedAccountStorage.load()
+        let cachedIdentity = shared.anisetteIdentity ?? Keychain.data(forKey: Keys.identity)
+        let cachedADIPB = shared.anisetteADIPB ?? Keychain.data(forKey: Keys.adiPB)
+        let cachedClientInfo = shared.anisetteClientInfo ?? Keychain.string(forKey: Keys.clientInfo)
+        if let id = cachedIdentity,
+           let pb = cachedADIPB,
+           cachedClientInfo == clientInfo.clientInfo {
             identity = Identity(bytes: id)
             adiPB = pb
+            if shared.anisetteIdentity == nil {
+                SharedAccountStorage.update {
+                    $0.anisetteIdentity = id
+                    $0.anisetteADIPB = pb
+                    $0.anisetteClientInfo = clientInfo.clientInfo
+                }
+            }
         } else {
             identity = Identity.make()
             adiPB = try await provision(against: serverURL, clientInfo: clientInfo.clientInfo, userAgent: clientInfo.userAgent, identity: identity)
+            SharedAccountStorage.update {
+                $0.anisetteIdentity = identity.bytes
+                $0.anisetteADIPB = adiPB
+                $0.anisetteClientInfo = clientInfo.clientInfo
+            }
             Keychain.set(identity.bytes, forKey: Keys.identity)
             Keychain.set(adiPB, forKey: Keys.adiPB)
             Keychain.setString(clientInfo.clientInfo, forKey: Keys.clientInfo)

@@ -248,5 +248,21 @@
   "lc.signer.crashDuringSignErr": {
     "en": "StickContainer seems to crash during last app signing, and the app might be corrupted. Please consider reinstalling the app or switching to another signer.",
     "ja": "StickContainerが最後のアプリの署名中にクラッシュしました。アプリが破損している可能性があります。アプリを再インストールするか、別の署名者に変更してください。"
+  },
+  "acp.settings.hostAccount": {
+    "en": "Sign In with Apple ID & Prepare Certificate",
+    "ja": "Apple IDでログインして証明書を用意"
+  },
+  "acp.appList.copyAppIcon": {
+    "en": "Copy App Icon",
+    "ja": "アプリアイコンをコピー"
+  },
+  "acp.appList.systemAppSettings": {
+    "en": "Settings & Adjustments",
+    "ja": "設定・調整"
+  },
+  "acp.appList.notIPA": {
+    "en": "Please select an .ipa file.",
+    "ja": ".ipaファイルを選択してください。"
   }
 }

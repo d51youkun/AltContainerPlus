@@ -28,7 +28,14 @@ enum SigningMethod: String {
 struct PreparedApp {
     let workDirectory: URL
     let appURL: URL
-    let application: ALTApplication
+    /// Replaced after a bundle-ID rewrite. ALTApplication reads
+    /// CFBundleIdentifier once in its initializer and caches it,
+    /// so keeping the pre-rewrite object made the Apple ID flow
+    /// register the IPA's original ID (for the host:
+    /// com.kdt.livecontainer) instead of the on-device ID
+    /// (com.kdt.livecontainer.<team>) — the exact failure in the
+    /// 9.3.3 device video.
+    var application: ALTApplication
 
     var bundleID: String { application.bundleIdentifier }
     var name: String { application.name }
@@ -58,6 +65,18 @@ enum PipelineError: LocalizedError {
     }
 }
 
+/// The requested explicit App ID is registered, but not to the
+/// signed-in team (another Apple ID / team owns that bundle ID).
+/// The pipeline recovers by deriving the current team's variant
+/// (base.<teamID>, the AltStore/iLoader convention) and signing
+/// under that ID instead. That installs a separate copy when the
+/// on-device app belongs to the other team; it cannot overwrite
+/// an app whose explicit App ID another team owns.
+private struct AppIDRegistrationConflict: Error {
+    let bundleID: String
+    let teamID: String
+}
+
 final class SigningPipeline {
     // MARK: Prepare
 
@@ -84,7 +103,7 @@ final class SigningPipeline {
 
     /// Rewrites the app's bundle ID (and extension IDs that are
     /// prefixed by it) inside the extracted bundles' Info.plists.
-    func rewriteBundleID(prepared: PreparedApp, newBundleID: String) throws {
+    func rewriteBundleID(prepared: inout PreparedApp, newBundleID: String) throws {
         let oldBundleID = prepared.bundleID
         guard newBundleID != oldBundleID else { return }
         for app in prepared.allApplications {
@@ -102,53 +121,75 @@ final class SigningPipeline {
             info["CFBundleIdentifier"] = rewritten
             try (info as NSDictionary).write(to: infoURL)
         }
+        // ALTApplication caches the bundle ID (and each extension
+        // object is recreated from disk on access), so reload the
+        // main application from the rewritten Info.plist. Without
+        // this, every later step — App ID registration, profile
+        // matching in ALTSigner, the refresh registry — kept
+        // using the IPA's original bundle ID.
+        guard let reloaded = ALTApplication(fileURL: prepared.appURL) else {
+            throw PipelineError.noAppBundle
+        }
+        prepared.application = reloaded
     }
 
     // MARK: Sign
 
-    func sign(prepared: PreparedApp, method: SigningMethod, accountStore: AccountStore, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) async throws {
+    /// Signs the prepared app and returns the bundle ID it was
+    /// actually signed under. This can differ from the requested
+    /// ID when that explicit App ID belongs to another team: the
+    /// Apple ID flow then falls back to the current team's
+    /// variant (see AppIDRegistrationConflict).
+    @discardableResult
+    func sign(prepared: inout PreparedApp, method: SigningMethod, accountStore: AccountStore, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) async throws -> String {
         switch method {
         case .appleID:
-            try await signWithAppleID(prepared: prepared, accountStore: accountStore, progress: progress)
+            return try await signWithAppleID(prepared: &prepared, accountStore: accountStore, progress: progress)
         case .importedCertificate:
             try signWithImportedCertificate(prepared: prepared, importedStore: importedStore, progress: progress)
+            return prepared.bundleID
         }
     }
 
-    private func signWithAppleID(prepared: PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws {
-        do {
-            try await signWithAppleIDOnce(prepared: prepared, accountStore: accountStore, progress: progress)
-        } catch {
-            // Portal error 1100 ("Your session has expired")
-            // can still surface even right after sign-in: the
-            // session's anisette one-time password is
-            // time-bound, and pairing setup or a long
-            // download between sign-in and this operation
-            // ages it out (observed on 9.3.1 at the device
-            // registration step). ensureSession now refreshes
-            // stale anisette data, but if the token itself is
-            // rejected, re-authenticate with the stored
-            // credentials and retry the preparation once.
-            // Partial side effects (device / App ID / group
-            // registration, certificate creation) are
-            // fetch-then-create, so re-running is safe.
-            guard AccountStore.isSessionExpiredError(error) else {
-                throw error
-            }
-            progress("セッションを更新しています…")
+    private func signWithAppleID(prepared: inout PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws -> String {
+        // Two one-shot recoveries can apply, in either order:
+        //  - App ID owned by another team -> derive the current
+        //    team's bundle-ID variant and sign under that.
+        //  - Portal error 1100 (session expired; the anisette
+        //    one-time password is time-bound) -> re-authenticate
+        //    with the stored credentials and retry. Partial side
+        //    effects (device / App ID / group registration,
+        //    certificate creation) are fetch-then-create, so
+        //    re-running is safe.
+        var didBundleIDFallback = false
+        var didReauthenticate = false
+        while true {
             do {
-                try await accountStore.reauthenticate()
-                try await signWithAppleIDOnce(prepared: prepared, accountStore: accountStore, progress: progress)
-            } catch {
-                if AccountStore.isSessionExpiredError(error) {
-                    throw NSError(domain: "StickContainer", code: -23, userInfo: [NSLocalizedDescriptionKey: "Apple IDのセッションが切れました。設定からサインインし直してから、もう一度お試しください。"])
+                return try await signWithAppleIDOnce(prepared: &prepared, accountStore: accountStore, progress: progress)
+            } catch let conflict as AppIDRegistrationConflict {
+                guard !didBundleIDFallback,
+                      let alternate = Self.alternateBundleID(mainBundleID: prepared.bundleID, conflictBundleID: conflict.bundleID, teamID: conflict.teamID),
+                      alternate != prepared.bundleID else {
+                    throw NSError(domain: "StickContainer", code: -24, userInfo: [NSLocalizedDescriptionKey: "バンドルID「\(conflict.bundleID)」は別のチームで登録済みのため、このApple IDでは使えません。アカウントタブでApp ID一覧を確認するか、インストール時と同じApple IDに切り替えてください。"])
                 }
-                throw error
+                didBundleIDFallback = true
+                progress("別チームのApp IDのため、現在のアカウント用IDで入れ直します…")
+                try rewriteBundleID(prepared: &prepared, newBundleID: alternate)
+            } catch {
+                guard AccountStore.isSessionExpiredError(error) else {
+                    throw error
+                }
+                guard !didReauthenticate else {
+                    throw NSError(domain: "StickContainer", code: -23, userInfo: [NSLocalizedDescriptionKey: "Apple IDのセッションが切れました。アカウントタブからサインインし直してから、もう一度お試しください。"])
+                }
+                didReauthenticate = true
+                progress("セッションを更新しています…")
+                try await accountStore.reauthenticate()
             }
         }
     }
 
-    private func signWithAppleIDOnce(prepared: PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws {
+    private func signWithAppleIDOnce(prepared: inout PreparedApp, accountStore: AccountStore, progress: @escaping (String) -> Void) async throws -> String {
         progress("Apple IDでサインインしています…")
         let (_, session, team) = try await accountStore.ensureSession()
 
@@ -221,7 +262,11 @@ final class SigningPipeline {
                         }
                     }
                     guard let found else {
-                        throw NSError(domain: "StickContainer", code: -24, userInfo: [NSLocalizedDescriptionKey: "バンドルID「\(bundleID)」は登録済みですが、App ID一覧で見つかりませんでした。時間をおいてもう一度お試しください。"])
+                        // Registered, but not to this team: another
+                        // Apple ID owns this explicit App ID. The
+                        // caller derives the current team's variant
+                        // and retries under that ID.
+                        throw AppIDRegistrationConflict(bundleID: bundleID, teamID: team.identifier)
                     }
                     appID = found
                 }
@@ -291,6 +336,7 @@ final class SigningPipeline {
                 }
             }
         }
+        return prepared.bundleID
     }
 
     private func signWithImportedCertificate(prepared: PreparedApp, importedStore: ImportedCertificateStore, progress: @escaping (String) -> Void) throws {
@@ -339,6 +385,32 @@ final class SigningPipeline {
             return String(registered.dropFirst(prefix.count)).caseInsensitiveCompare(wanted) == .orderedSame
         }
         return false
+    }
+
+    /// The current team's variant of a bundle ID whose explicit
+    /// App ID another team owns: strip a trailing team-like
+    /// suffix (10 uppercase alphanumerics, e.g. the iLoader /
+    /// AltStore ".<TEAMID>" convention) if present, then append
+    /// the current team ID. Returns nil when the ID already ends
+    /// with the current team ID (nothing better to try).
+    /// `conflictBundleID` may name an extension; the derivation
+    /// always applies to the main bundle ID, and the rewrite
+    /// carries the extensions along by prefix.
+    static func alternateBundleID(mainBundleID: String, conflictBundleID: String, teamID: String) -> String? {
+        _ = conflictBundleID
+        let components = mainBundleID.split(separator: ".").map(String.init)
+        guard components.count >= 2 else { return nil }
+        if let last = components.last, last.caseInsensitiveCompare(teamID) == .orderedSame {
+            return nil
+        }
+        var base = components
+        if let last = components.last,
+           components.count >= 3,
+           last.count == 10,
+           last.allSatisfy({ $0.isUppercase || $0.isNumber }) {
+            base.removeLast()
+        }
+        return (base + [teamID]).joined(separator: ".")
     }
 
     /// Portal "already registered" failures, detected by

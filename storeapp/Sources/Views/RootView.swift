@@ -24,6 +24,8 @@ struct RootView: View {
                     MyAppsView()
                 case .browse:
                     BrowseView()
+                case .account:
+                    AccountView()
                 case .settings:
                     SettingsView()
                 }

@@ -1,7 +1,7 @@
 #!/bin/bash
-# StickContainer 9.3.3 (rebuild) packaging.
+# StickContainer 9.4.0 (rebuild) packaging.
 # Mirrors upstream LiveContainer nightly (f7965ef) packaging, with:
-#   - host rebranded to "StickContainer", version 9.3.3
+#   - host rebranded to "StickContainer", version 9.4.0
 #   - the SideStore-based built-in store REMOVED entirely (no
 #     SideStoreApp.framework, no SideStoreSupport.framework, no
 #     sidestore URL schemes / app groups / settings toggle)
@@ -36,8 +36,8 @@ PLISTBUDDY=/usr/libexec/PlistBuddy
 
 # host rebrand + version
 $PLISTBUDDY -c "Set :CFBundleDisplayName StickContainer" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.3.3" "$INFO_PLIST"
-$PLISTBUDDY -c "Set :CFBundleVersion 9.3.3" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleShortVersionString 9.4.0" "$INFO_PLIST"
+$PLISTBUDDY -c "Set :CFBundleVersion 9.4.0" "$INFO_PLIST"
 
 # App Intents metadata: the "Refresh All Apps" intent and its
 # AppShortcutsProvider live in LiveContainerSwiftUI.framework,
@@ -55,6 +55,19 @@ fi
 rm -rf Payload/LiveContainer.app/Frameworks/SideStoreSupport.framework
 rm -rf Payload/LiveContainer.app/Frameworks/SideStoreApp.framework
 
+# apple.pem (Apple root chain ALTSigner reads from the bundle
+# containing its class): place it in the host app bundle and the
+# host SwiftUI framework as well as the store framework below,
+# so signing works whichever copy of the class the runtime
+# registered first. The build scripts copy it into the
+# packaging directory from the AltSign checkout.
+if [ -f "$PACKAGING_DIR/apple.pem" ]; then
+  cp "$PACKAGING_DIR/apple.pem" Payload/LiveContainer.app/apple.pem
+  if [ -d Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework ]; then
+    cp "$PACKAGING_DIR/apple.pem" Payload/LiveContainer.app/Frameworks/LiveContainerSwiftUI.framework/apple.pem
+  fi
+fi
+
 # Integrated store app -> StoreApp.framework
 cp -r "$STORE_APP" ./Payload/LiveContainer.app/Frameworks/StoreApp.framework
 FW=Payload/LiveContainer.app/Frameworks/StoreApp.framework
@@ -63,6 +76,9 @@ rm ./$FW/StoreApp
 mv ./$FW/StoreApp.dylib ./$FW/StoreApp
 ldid -S"" ./$FW/StoreApp
 cp "$PACKAGING_DIR/LCAppInfo-Store.plist" ./$FW/LCAppInfo.plist
+if [ -f "$PACKAGING_DIR/apple.pem" ]; then
+  cp "$PACKAGING_DIR/apple.pem" ./$FW/apple.pem
+fi
 
 # package Lite (host + integrated store)
 zip -qry "$OUT_DIR/StickContainer-Lite.ipa" Payload -x "._*" -x ".DS_Store" -x "__MACOSX"

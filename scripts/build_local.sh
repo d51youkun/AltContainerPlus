@@ -121,12 +121,15 @@ git apply "$REPO_ROOT/patches/0001-altcontainerplus-core.patch"
 git apply "$REPO_ROOT/patches/0002-jit-auto.patch"
 git apply "$REPO_ROOT/patches/0003-phase5.patch"
 git apply "$REPO_ROOT/patches/0004-phase6.patch"
+git apply "$REPO_ROOT/patches/0005-phase7.patch"
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/LCPairingFileSync.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/ACPJITScriptStore.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/StickContainerIntents.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Utilities/ACPGuestNotificationSupport.swift" LiveContainerSwiftUI/Utilities/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Models/BuiltInStikDebugAppInfo.swift" LiveContainerSwiftUI/Models/
 cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Models/BuiltInStoreAppInfo.swift" LiveContainerSwiftUI/Models/
+cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Views/Settings/HostAccountSettingsView.swift" LiveContainerSwiftUI/Views/Settings/
+cp "$REPO_ROOT/overlay/LiveContainerSwiftUI/Views/AppList/SystemAppSettingsView.swift" LiveContainerSwiftUI/Views/AppList/
 cp "$REPO_ROOT/packaging/icons/AppIcon1024.png" Resources/Assets.xcassets/AppIcon.appiconset/AppIcon1024.png
 cp "$REPO_ROOT/packaging/icons/AppIconDark1024.png" Resources/Assets.xcassets/AppIcon.appiconset/AppIconDark1024.png
 cp "$REPO_ROOT/packaging/icons/AppIconDark1024 1.png" "Resources/Assets.xcassets/AppIcon.appiconset/AppIconDark1024 1.png"
@@ -168,6 +171,17 @@ rm -rf "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework"
 cp -r "$TMP_DIR/altsign-derived/Build/Products/Release-iphoneos/AltSign.framework" "$REPO_ROOT/storeapp/Vendor/AltSignBuild/"
 file "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework/AltSign"
 
+# 9.4.0: 本体側ログインのため、AltSign と共有アカウント
+# ソースをホストへも組み込む（CI と同じ工程）。
+mkdir -p "$UPSTREAM_DIR/Vendor/AltSignBuild"
+rm -rf "$UPSTREAM_DIR/Vendor/AltSignBuild/AltSign.framework"
+cp -r "$REPO_ROOT/storeapp/Vendor/AltSignBuild/AltSign.framework" "$UPSTREAM_DIR/Vendor/AltSignBuild/"
+for f in AccountStore AnisetteClient Keychain CertMirror InstallIdentity SharedAccountStorage; do
+    cp "$REPO_ROOT/storeapp/Sources/$f.swift" "$UPSTREAM_DIR/LiveContainerSwiftUI/Utilities/"
+done
+cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$REPO_ROOT/packaging/apple.pem"
+cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$UPSTREAM_DIR/LiveContainerSwiftUI/apple.pem"
+
 # ----------------------------------------------------------------
 step "内蔵ストア（StickStore）のビルド"
 # ----------------------------------------------------------------
@@ -180,6 +194,7 @@ run_logged "$LOG_DIR/store-build.log" xcodebuild build \
     -derivedDataPath "$TMP_DIR/store-derived" \
     CODE_SIGNING_ALLOWED=NO
 STORE_APP_PATH="$TMP_DIR/store-derived/Build/Products/Release-iphoneos/StoreApp.app"
+cp "$TMP_DIR/altsign/AltSign/Resources/apple.pem" "$STORE_APP_PATH/apple.pem"
 if file Vendor/AltSignBuild/AltSign.framework/AltSign | grep -q "dynamically linked"; then
     echo "AltSign は動的リンクのためストアへ埋め込みます"
     mkdir -p "$STORE_APP_PATH/Frameworks"

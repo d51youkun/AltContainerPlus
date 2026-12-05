@@ -1,0 +1,239 @@
+diff --git a/LiveContainer.xcodeproj/project.pbxproj b/LiveContainer.xcodeproj/project.pbxproj
+index f44e259..fa1a1a3 100644
+--- a/LiveContainer.xcodeproj/project.pbxproj
++++ b/LiveContainer.xcodeproj/project.pbxproj
+@@ -1168,7 +1168,8 @@
+ 					"-DCONFIG_BRANCH=\\\"$(CONFIG_BRANCH)\\\"",
+ 					"-DCONFIG_COMMIT=\\\"$(CONFIG_COMMIT)\\\"",
+ 				);
+-				OTHER_LDFLAGS = "-Wl,-U,_OBJC_CLASS_$_RBSTarget";
++				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/Vendor/AltSignBuild";
++				OTHER_LDFLAGS = "-Wl,-U,_OBJC_CLASS_$_RBSTarget -ObjC -F$(PROJECT_DIR)/Vendor/AltSignBuild -framework AltSign -framework Security -framework SystemConfiguration -liconv -lresolv";
+ 				PRODUCT_BUNDLE_IDENTIFIER = com.kdtLiveContainerSwiftUI;
+ 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+ 				SKIP_INSTALL = YES;
+@@ -1211,7 +1212,8 @@
+ 					"-DCONFIG_BRANCH=\\\"$(CONFIG_BRANCH)\\\"",
+ 					"-DCONFIG_COMMIT=\\\"$(CONFIG_COMMIT)\\\"",
+ 				);
+-				OTHER_LDFLAGS = "-Wl,-U,_OBJC_CLASS_$_RBSTarget";
++				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(PROJECT_DIR)/Vendor/AltSignBuild";
++				OTHER_LDFLAGS = "-Wl,-U,_OBJC_CLASS_$_RBSTarget -ObjC -F$(PROJECT_DIR)/Vendor/AltSignBuild -framework AltSign -framework Security -framework SystemConfiguration -liconv -lresolv";
+ 				PRODUCT_BUNDLE_IDENTIFIER = com.kdtLiveContainerSwiftUI;
+ 				PRODUCT_NAME = "$(TARGET_NAME:c99extidentifier)";
+ 				SKIP_INSTALL = YES;
+diff --git a/LiveContainer/Info.plist b/LiveContainer/Info.plist
+index 31cbe10..b5ae43e 100644
+--- a/LiveContainer/Info.plist
++++ b/LiveContainer/Info.plist
+@@ -21,6 +21,27 @@
+ 			</array>
+ 		</dict>
+ 	</array>
++	<key>UTImportedTypeDeclarations</key>
++	<array>
++		<dict>
++			<key>UTTypeIdentifier</key>
++			<string>com.apple.itunes.ipa</string>
++			<key>UTTypeDescription</key>
++			<string>iOS App Package</string>
++			<key>UTTypeConformsTo</key>
++			<array>
++				<string>public.data</string>
++				<string>public.archive</string>
++			</array>
++			<key>UTTypeTagSpecification</key>
++			<dict>
++				<key>public.filename-extension</key>
++				<array>
++					<string>ipa</string>
++				</array>
++			</dict>
++		</dict>
++	</array>
+ 	<key>CFBundleExecutable</key>
+ 	<string>LiveContainer</string>
+ 	<key>CFBundleIconName</key>
+diff --git a/LiveContainerSwiftUI/LiveContainerSwiftUI-Bridging-Header.h b/LiveContainerSwiftUI/LiveContainerSwiftUI-Bridging-Header.h
+index 5285184..d770e24 100644
+--- a/LiveContainerSwiftUI/LiveContainerSwiftUI-Bridging-Header.h
++++ b/LiveContainerSwiftUI/LiveContainerSwiftUI-Bridging-Header.h
+@@ -16,5 +16,12 @@
+ #include "MultitaskSupport/PiPManager.h"
+ #include "MultitaskSupport/VirtualWindowsHostView.h"
+ #include "../LiveContainer/FoundationPrivate.h"
++// StickContainer (9.4.0): the host signs in with the Apple ID and
++// prepares the JIT-less certificate itself, using the same
++// AltSign + anisette stack as the integrated store. The build
++// scripts copy the built AltSign.framework into
++// Vendor/AltSignBuild and the shared account sources into
++// LiveContainerSwiftUI/Utilities.
++#import <AltSign/AltSign.h>
+ 
+ #endif /* LiveContainerSwiftUI_Bridging_Header_h_h */
+diff --git a/LiveContainerSwiftUI/Models/LCAppInfo.m b/LiveContainerSwiftUI/Models/LCAppInfo.m
+index b70ae27..2db9b9c 100644
+--- a/LiveContainerSwiftUI/Models/LCAppInfo.m
++++ b/LiveContainerSwiftUI/Models/LCAppInfo.m
+@@ -281,7 +281,7 @@
+         @"PayloadOrganization": @"LiveContainer",
+         @"PayloadRemovalDisallowed": @(NO),
+         @"PayloadType": @"Configuration",
+-        @"PayloadUUID": @"345097fb-d4f7-4a34-ab90-2e3f1ad62eed",
++        @"PayloadUUID": NSUUID.UUID.UUIDString,
+         @"PayloadVersion": @(1),
+     };
+ }
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+index 292f412..69fef7b 100644
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -144,7 +144,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                             systemAppRow(
+                                 icon: BuiltInStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon),
+                                 name: "StickStore",
+-                                subtitle: "com.altcontainer.store"
++                                subtitle: "com.altcontainer.store",
++                                launchName: "builtinStore",
++                                homeFolderName: "Store",
++                                isStore: true,
++                                appInfo: BuiltInStoreAppInfo.shared
+                             ) {
+                                 LCUtils.openStore(delegate: self)
+                             }
+@@ -153,7 +157,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                             systemAppRow(
+                                 icon: BuiltInStikDebugAppInfo.shared.iconIsDarkIcon(darkModeIcon),
+                                 name: "StikDebug",
+-                                subtitle: "com.stik.stikdebug"
++                                subtitle: "com.stik.stikdebug",
++                                launchName: "builtinStikDebug",
++                                homeFolderName: "StikDebug",
++                                isStore: false,
++                                appInfo: BuiltInStikDebugAppInfo.shared
+                             ) {
+                                 LCUtils.openStikDebug(delegate: self)
+                             }
+@@ -333,8 +341,22 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+         } message: {
+             Text(errorInfo)
+         }
+-        .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .tipa], multiple: false, callback: { fileUrls in
+-            Task { await startInstallApp(fileUrls[0]) }
++        // StickContainer (9.4.0): .item is included because an
++        // .ipa no installed app declares a UTI for carries a
++        // dynamic type that does not conform to the
++        // filename-extension types, so Files greyed it out and
++        // it could not be selected at all (the store pickers
++        // were fixed in 9.1.0; this host picker was not). The
++        // extension is validated after the pick instead.
++        .betterFileImporter(isPresented: $choosingIPA, types: [.ipa, .tipa, .item], multiple: false, callback: { fileUrls in
++            let fileUrl = fileUrls[0]
++            let ext = fileUrl.pathExtension.lowercased()
++            if ext == "ipa" || ext == "tipa" {
++                Task { await startInstallApp(fileUrl) }
++            } else {
++                errorInfo = "acp.appList.notIPA".loc
++                errorShow = true
++            }
+         }, onDismiss: {
+             choosingIPA = false
+         })
+@@ -522,8 +544,11 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+         await openWebView(urlString: urlToOpen)
+         
+     }
++    // StickContainer (9.4.0): system apps get the same long-press
++    // menu as guest apps — add to home screen and a settings /
++    // adjustment screen — instead of tap-to-run only.
+     @ViewBuilder
+-    private func systemAppRow(icon: UIImage?, name: String, subtitle: String, action: @escaping () -> Void) -> some View {
++    private func systemAppRow(icon: UIImage?, name: String, subtitle: String, launchName: String, homeFolderName: String, isStore: Bool, appInfo: LCAppInfo, action: @escaping () -> Void) -> some View {
+         Button(action: action) {
+             HStack(spacing: 12) {
+                 if let icon {
+@@ -550,6 +575,58 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+             .background(Color(UIColor.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+         }
+         .buttonStyle(.plain)
++        .contextMenu {
++            Button {
++                action()
++            } label: {
++                Label("lc.appBanner.run".loc, systemImage: "play.fill")
++            }
++            Menu {
++                Button {
++                    SystemAppHomeScreen.copyLaunchURL(launchName: launchName)
++                } label: {
++                    Label("lc.appBanner.copyLaunchUrl".loc, systemImage: "link")
++                }
++                Button {
++                    Task {
++                        guard let style = await promptForGeneratedIconStyle() else { return }
++                        SystemAppHomeScreen.copyIcon(appInfo: appInfo, style: style)
++                    }
++                } label: {
++                    Label("acp.appList.copyAppIcon".loc, systemImage: "photo")
++                }
++                Button {
++                    Task {
++                        guard let style = await promptForGeneratedIconStyle(),
++                              let data = SystemAppHomeScreen.webClipProfileData(
++                                appInfo: appInfo,
++                                name: name,
++                                launchName: launchName,
++                                bundleID: subtitle,
++                                style: style
++                              ) else { return }
++                        installMdm(data: data)
++                    }
++                } label: {
++                    Label("lc.appBanner.createAppClip".loc, systemImage: "appclip")
++                }
++            } label: {
++                Label("lc.appBanner.addToHomeScreen".loc, systemImage: "plus.app")
++            }
++            Button {
++                openNavigationView(view: AnyView(SystemAppSettingsView(
++                    name: name,
++                    bundleID: subtitle,
++                    launchName: launchName,
++                    homeFolderName: homeFolderName,
++                    isStore: isStore,
++                    appInfo: appInfo,
++                    openAction: action
++                )))
++            } label: {
++                Label("acp.appList.systemAppSettings".loc, systemImage: "gear")
++            }
++        }
+     }
+ 
+     func onAppear() {
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index f3bf1ab..6c5de44 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -124,6 +124,12 @@ struct LCSettingsView: View {
+                             }
+                         }
+ 
++                        NavigationLink {
++                            HostAccountSettingsView()
++                        } label: {
++                            Text("acp.settings.hostAccount".loc)
++                        }
++
+                         NavigationLink {
+                             LCJITLessDiagnoseView()
+                         } label: {
+@@ -530,7 +536,7 @@ struct LCSettingsView: View {
+             } message: {
+                 Text("lc.settings.importCertFromBuiltinSideStoreDesc".loc)
+             }
+-            .betterFileImporter(isPresented: $certificateImportFileAlert.show, types: [.p12], multiple: false, callback: { fileUrls in
++            .betterFileImporter(isPresented: $certificateImportFileAlert.show, types: [.p12, .item], multiple: false, callback: { fileUrls in
+                 certificateImportFileAlert.close(result: fileUrls[0])
+             }, onDismiss: {
+                 certificateImportFileAlert.close(result: nil)

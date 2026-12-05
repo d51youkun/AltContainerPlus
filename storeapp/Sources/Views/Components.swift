@@ -247,12 +247,14 @@ struct StikSearchField: View {
 enum StickTab: Int, CaseIterable {
     case myApps
     case browse
+    case account
     case settings
 
     var title: String {
         switch self {
         case .myApps: return "マイアプリ"
         case .browse: return "見つける"
+        case .account: return "アカウント"
         case .settings: return "設定"
         }
     }
@@ -261,13 +263,15 @@ enum StickTab: Int, CaseIterable {
         switch self {
         case .myApps: return "square.stack.3d.up.fill"
         case .browse: return "cart.fill"
+        case .account: return "person.crop.circle.fill"
         case .settings: return "gearshape.fill"
         }
     }
 }
 
 /// Liquid Glass capsule tab bar floating above the bottom edge,
-/// centered, ~360pt wide — the StikStore signature element.
+/// centered, up to 440pt wide (four tabs since 9.4.0) — the
+/// StikStore signature element.
 struct FloatingTabBar: View {
     @Binding var selection: StickTab
 
@@ -299,8 +303,9 @@ struct FloatingTabBar: View {
             }
         }
         .padding(6)
-        .frame(width: 360)
+        .frame(maxWidth: 440)
         .glassCapsule()
+        .padding(.horizontal, 16)
     }
 }
 

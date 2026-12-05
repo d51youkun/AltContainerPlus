@@ -101,7 +101,7 @@ final class InstallCoordinator: ObservableObject {
     // MARK: Install
 
     func install(method: SigningMethod, bundleIDOverride: String?, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
-        guard let preparedApp, let originalIPAURL else { return }
+        guard var preparedApp, let originalIPAURL else { return }
         Task {
             cancelRequested = false
             isWorking = true
@@ -110,10 +110,10 @@ final class InstallCoordinator: ObservableObject {
             do {
                 if let bundleIDOverride, bundleIDOverride != preparedApp.bundleID {
                     statusText = "バンドルIDを変更しています…"
-                    try pipeline.rewriteBundleID(prepared: preparedApp, newBundleID: bundleIDOverride)
+                    try pipeline.rewriteBundleID(prepared: &preparedApp, newBundleID: bundleIDOverride)
                 }
-                try await pipeline.sign(
-                    prepared: preparedApp,
+                let installedBundleID = try await pipeline.sign(
+                    prepared: &preparedApp,
                     method: method,
                     accountStore: accountStore,
                     importedStore: importedStore,
@@ -130,7 +130,9 @@ final class InstallCoordinator: ObservableObject {
                     }
                 }
                 // Cache the original IPA + signing method for refresh.
-                let installedBundleID = bundleIDOverride ?? preparedApp.bundleID
+                // installedBundleID is what signing actually used,
+                // which can differ from the requested ID when that
+                // explicit App ID belongs to another team.
                 try RefreshRegistry.register(bundleID: installedBundleID, name: preparedApp.name, method: method, originalIPA: originalIPAURL)
                 completionMessage = "「\(preparedApp.name)」をインストールしました。"
                 dismissDetail()
@@ -150,18 +152,18 @@ final class InstallCoordinator: ObservableObject {
         guard FileManager.default.fileExists(atPath: cached.path) else {
             throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "キャッシュしたIPAが見つかりません。再度インストールしてください。"])
         }
-        let prepared = try pipeline.prepare(ipaURL: cached)
+        var prepared = try pipeline.prepare(ipaURL: cached)
         defer { prepared.cleanup() }
         // Apps adopted from another installer (see refreshAdoptable)
         // keep their on-device bundle ID, which can differ from the
         // cached IPA's own ID by a team suffix; re-apply it so the
         // refresh lands on the same app, not a second copy.
         if prepared.bundleID != record.bundleID {
-            try pipeline.rewriteBundleID(prepared: prepared, newBundleID: record.bundleID)
+            try pipeline.rewriteBundleID(prepared: &prepared, newBundleID: record.bundleID)
         }
         let method = SigningMethod(rawValue: record.method) ?? .appleID
-        try await pipeline.sign(
-            prepared: prepared,
+        let finalBundleID = try await pipeline.sign(
+            prepared: &prepared,
             method: method,
             accountStore: accountStore,
             importedStore: importedStore,
@@ -177,7 +179,15 @@ final class InstallCoordinator: ObservableObject {
                 self?.progress = fraction
             }
         }
-        RefreshRegistry.touch(bundleID: record.bundleID)
+        if finalBundleID == record.bundleID {
+            RefreshRegistry.touch(bundleID: record.bundleID)
+        } else {
+            // Signed under the current team's variant because the
+            // recorded ID belongs to another team: this landed as
+            // a separate copy. Move the refresh record to it.
+            try RefreshRegistry.register(bundleID: finalBundleID, name: record.name, method: method, originalIPA: cached)
+            RefreshRegistry.remove(bundleID: record.bundleID)
+        }
     }
 
     func refresh(record: RefreshRegistry.Record, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
@@ -211,8 +221,12 @@ final class InstallCoordinator: ObservableObject {
             progress = 0
             defer { isWorking = false }
             do {
-                _ = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: nil, accountStore: accountStore, importedStore: importedStore)
-                completionMessage = "「\(installed.name)」をリフレッシュしました。次回からは通常のリフレッシュ対象になります。"
+                let result = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: nil, accountStore: accountStore, importedStore: importedStore)
+                if result.finalBundleID == installed.bundleID {
+                    completionMessage = "「\(installed.name)」をリフレッシュしました。次回からは通常のリフレッシュ対象になります。"
+                } else {
+                    completionMessage = "「\(installed.name)」は別チームのApp IDだったため、現在のアカウント用ID（\(result.finalBundleID)）で別コピーとしてインストールしました。元のアプリとデータはそのまま残っています。"
+                }
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -226,7 +240,7 @@ final class InstallCoordinator: ObservableObject {
     /// migration flow uses .appleID because by then the store
     /// owns a fresh certificate of its own.
     @discardableResult
-    func performAdoptionRefresh(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, forcedMethod: SigningMethod?, accountStore: AccountStore, importedStore: ImportedCertificateStore) async throws -> SigningMethod {
+    func performAdoptionRefresh(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, forcedMethod: SigningMethod?, accountStore: AccountStore, importedStore: ImportedCertificateStore) async throws -> (method: SigningMethod, finalBundleID: String) {
         guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
             throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ダウンロードURLがありません。"])
         }
@@ -236,11 +250,11 @@ final class InstallCoordinator: ObservableObject {
         try? FileManager.default.removeItem(at: local)
         try FileManager.default.moveItem(at: downloaded, to: local)
 
-        let prepared = try pipeline.prepare(ipaURL: local)
+        var prepared = try pipeline.prepare(ipaURL: local)
         defer { prepared.cleanup() }
         if installed.bundleID != prepared.bundleID {
             statusText = "バンドルIDを変更しています…"
-            try pipeline.rewriteBundleID(prepared: prepared, newBundleID: installed.bundleID)
+            try pipeline.rewriteBundleID(prepared: &prepared, newBundleID: installed.bundleID)
         }
         // The imported pair (e.g. from E-Sign) is the
         // primary signing source whenever its profile
@@ -266,8 +280,8 @@ final class InstallCoordinator: ObservableObject {
         } else {
             method = .appleID
         }
-        try await pipeline.sign(
-            prepared: prepared,
+        let finalBundleID = try await pipeline.sign(
+            prepared: &prepared,
             method: method,
             accountStore: accountStore,
             importedStore: importedStore,
@@ -283,8 +297,8 @@ final class InstallCoordinator: ObservableObject {
                 self?.progress = fraction
             }
         }
-        try RefreshRegistry.register(bundleID: installed.bundleID, name: prepared.name, method: method, originalIPA: local)
-        return method
+        try RefreshRegistry.register(bundleID: finalBundleID, name: prepared.name, method: method, originalIPA: local)
+        return (method, finalBundleID)
     }
 
     // MARK: Migration (install certificate -> the store's own)

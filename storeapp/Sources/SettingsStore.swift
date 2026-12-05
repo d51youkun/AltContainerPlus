@@ -25,17 +25,40 @@ enum SettingsStore {
         return (stored?.isEmpty == false) ? stored! : "10.7.0.1"
     }
 
+    // The anisette preference lives in SharedAccountStorage so
+    // the host and the store agree on it (and on the anisette
+    // identity). The UserDefaults keys are only read once, to
+    // migrate a preference saved by 9.3.x.
     static var preferredAnisetteServer: URL? {
-        get { UserDefaults.standard.string(forKey: anisetteServerKey).flatMap { URL(string: $0) } }
-        set { UserDefaults.standard.set(newValue?.absoluteString, forKey: anisetteServerKey) }
+        get {
+            if let stored = SharedAccountStorage.load().preferredAnisetteServer {
+                return URL(string: stored)
+            }
+            if let legacy = UserDefaults.standard.string(forKey: anisetteServerKey) {
+                SharedAccountStorage.update { $0.preferredAnisetteServer = legacy }
+                return URL(string: legacy)
+            }
+            return nil
+        }
+        set {
+            SharedAccountStorage.update { $0.preferredAnisetteServer = newValue?.absoluteString }
+            UserDefaults.standard.set(newValue?.absoluteString, forKey: anisetteServerKey)
+        }
     }
 
     /// True only when the user typed the custom server URL in
     /// Settings themselves. Auto-remembered servers (the
     /// pre-9.3.3 behaviour) do not count.
     static var anisetteServerIsManual: Bool {
-        get { UserDefaults.standard.bool(forKey: anisetteServerManualKey) }
-        set { UserDefaults.standard.set(newValue, forKey: anisetteServerManualKey) }
+        get {
+            let state = SharedAccountStorage.load()
+            if state.anisetteServerIsManual { return true }
+            return UserDefaults.standard.bool(forKey: anisetteServerManualKey)
+        }
+        set {
+            SharedAccountStorage.update { $0.anisetteServerIsManual = newValue }
+            UserDefaults.standard.set(newValue, forKey: anisetteServerManualKey)
+        }
     }
 
     /// One-time alignment (9.3.3): until 9.3.2 the first
@@ -46,12 +69,7 @@ enum SettingsStore {
     /// SideStore order take over. A custom server entered
     /// from now on is flagged manual and kept.
     static func alignAnisettePriorityWithSideStoreOnce() {
-        let defaults = UserDefaults.standard
-        guard !defaults.bool(forKey: anisetteAlignmentKey) else { return }
-        defaults.set(true, forKey: anisetteAlignmentKey)
-        if !anisetteServerIsManual {
-            preferredAnisetteServer = nil
-        }
+        AnisettePreferences.alignWithSideStoreOnce()
     }
 
     static var accentName: String {
