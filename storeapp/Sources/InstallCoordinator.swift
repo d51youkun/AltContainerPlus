@@ -191,68 +191,155 @@ final class InstallCoordinator: ObservableObject {
     /// what gives "My Apps" real refresh targets for apps the
     /// user already has — most importantly StickContainer itself.
     func refreshAdoptable(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, accountStore: AccountStore, importedStore: ImportedCertificateStore) {
-        guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
-            errorMessage = "ダウンロードURLがありません。"
-            return
-        }
         Task {
             isWorking = true
             progress = 0
             defer { isWorking = false }
             do {
-                statusText = "ダウンロードしています…"
-                let (downloaded, _) = try await URLSession.shared.download(from: url)
-                let local = FileManager.default.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
-                try? FileManager.default.removeItem(at: local)
-                try FileManager.default.moveItem(at: downloaded, to: local)
-
-                let prepared = try pipeline.prepare(ipaURL: local)
-                defer { prepared.cleanup() }
-                if installed.bundleID != prepared.bundleID {
-                    statusText = "バンドルIDを変更しています…"
-                    try pipeline.rewriteBundleID(prepared: prepared, newBundleID: installed.bundleID)
-                }
-                // The imported pair (e.g. from E-Sign) is the
-                // primary signing source whenever its profile
-                // covers the on-device bundle ID — per the user's
-                // setup, that pair is what everything should
-                // complete with. The Apple ID flow is the fallback
-                // (it also renews profiles). Until 9.1.0 a
-                // signed-in user always took the Apple ID path,
-                // which died with error 7460 when the team already
-                // had a certificate whose key was lost.
-                let method: SigningMethod
-                if let pair = importedStore.signingPair(),
-                   SigningPipeline.profile(pair.profile.bundleIdentifier, matches: installed.bundleID) {
-                    method = .importedCertificate
-                } else if accountStore.isSignedIn {
-                    method = .appleID
-                } else if importedStore.signingPair() != nil {
-                    // Surfaces the profile-mismatch error with
-                    // guidance instead of a sign-in demand.
-                    method = .importedCertificate
-                } else {
-                    method = .appleID
-                }
-                try await pipeline.sign(
-                    prepared: prepared,
-                    method: method,
-                    accountStore: accountStore,
-                    importedStore: importedStore,
-                    progress: { [weak self] text in
-                        Task { @MainActor in
-                            self?.statusText = text
-                        }
-                    }
-                )
-                try await pipeline.packageAndInstall(prepared: prepared) { [weak self] text, fraction in
-                    Task { @MainActor in
-                        self?.statusText = text
-                        self?.progress = fraction
-                    }
-                }
-                try RefreshRegistry.register(bundleID: installed.bundleID, name: prepared.name, method: method, originalIPA: local)
+                _ = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: nil, accountStore: accountStore, importedStore: importedStore)
                 completionMessage = "「\(installed.name)」をリフレッシュしました。次回からは通常のリフレッシュ対象になります。"
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    /// Core of the adoption refresh (see refreshAdoptable):
+    /// downloads the source's newest IPA, rewrites its bundle ID
+    /// to the on-device one, signs and installs over the existing
+    /// app. `forcedMethod` pins the signing source — the
+    /// migration flow uses .appleID because by then the store
+    /// owns a fresh certificate of its own.
+    @discardableResult
+    func performAdoptionRefresh(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, forcedMethod: SigningMethod?, accountStore: AccountStore, importedStore: ImportedCertificateStore) async throws -> SigningMethod {
+        guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
+            throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ダウンロードURLがありません。"])
+        }
+        statusText = "ダウンロードしています…"
+        let (downloaded, _) = try await URLSession.shared.download(from: url)
+        let local = FileManager.default.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+        try? FileManager.default.removeItem(at: local)
+        try FileManager.default.moveItem(at: downloaded, to: local)
+
+        let prepared = try pipeline.prepare(ipaURL: local)
+        defer { prepared.cleanup() }
+        if installed.bundleID != prepared.bundleID {
+            statusText = "バンドルIDを変更しています…"
+            try pipeline.rewriteBundleID(prepared: prepared, newBundleID: installed.bundleID)
+        }
+        // The imported pair (e.g. from E-Sign) is the
+        // primary signing source whenever its profile
+        // covers the on-device bundle ID — per the user's
+        // setup, that pair is what everything should
+        // complete with. The Apple ID flow is the fallback
+        // (it also renews profiles). Until 9.1.0 a
+        // signed-in user always took the Apple ID path,
+        // which died with error 7460 when the team already
+        // had a certificate whose key was lost.
+        let method: SigningMethod
+        if let forcedMethod {
+            method = forcedMethod
+        } else if let pair = importedStore.signingPair(),
+                  SigningPipeline.profile(pair.profile.bundleIdentifier, matches: installed.bundleID) {
+            method = .importedCertificate
+        } else if accountStore.isSignedIn {
+            method = .appleID
+        } else if importedStore.signingPair() != nil {
+            // Surfaces the profile-mismatch error with
+            // guidance instead of a sign-in demand.
+            method = .importedCertificate
+        } else {
+            method = .appleID
+        }
+        try await pipeline.sign(
+            prepared: prepared,
+            method: method,
+            accountStore: accountStore,
+            importedStore: importedStore,
+            progress: { [weak self] text in
+                Task { @MainActor in
+                    self?.statusText = text
+                }
+            }
+        )
+        try await pipeline.packageAndInstall(prepared: prepared) { [weak self] text, fraction in
+            Task { @MainActor in
+                self?.statusText = text
+                self?.progress = fraction
+            }
+        }
+        try RefreshRegistry.register(bundleID: installed.bundleID, name: prepared.name, method: method, originalIPA: local)
+        return method
+    }
+
+    // MARK: Migration (install certificate -> the store's own)
+
+    /// Waits (bounded, ~90 seconds) for the device tunnel to
+    /// come up. Used before any flow whose steps need the
+    /// idevice connection while the VPN may still be starting.
+    func waitForConnectionIfNeeded() async {
+        guard !DeviceLink.shared.isConnected else { return }
+        statusText = "デバイスへの接続を待っています…"
+        var waited = 0
+        while !DeviceLink.shared.isConnected && waited < 90 {
+            // installedApps() blocks on FFI calls, so probe off
+            // the main actor.
+            let probe = Task.detached { try? DeviceLink.shared.installedApps() }
+            _ = await probe.value
+            if DeviceLink.shared.isConnected { break }
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            waited += 5
+        }
+    }
+
+    /// Migration for the "installed with someone else's
+    /// certificate" state (iLoader / E-Sign): the install
+    /// certificate blocks creation of the store's own
+    /// certificate, but revoking it invalidates the host itself.
+    /// After the user's explicit confirmation in Settings this
+    /// flow (1) revokes the install certificate, (2) creates the
+    /// store's own certificate, and (3) reinstalls the host over
+    /// itself signed with the new certificate — completing the
+    /// handover in one run. From then on, signing, refresh and
+    /// the host-side certificate import all work with the
+    /// store's own certificate.
+    func migrateHostToOwnCertificate(accountStore: AccountStore, importedStore: ImportedCertificateStore, sourceStore: SourceStore) {
+        Task {
+            isWorking = true
+            progress = 0
+            defer { isWorking = false }
+            do {
+                guard let identity = InstallIdentity.current(),
+                      let hostBundleID = identity.hostBundleIdentifier else {
+                    throw NSError(domain: "StickContainer", code: -41, userInfo: [NSLocalizedDescriptionKey: "インストール情報を読み取れませんでした（プロファイルが見つかりません）。"])
+                }
+                let (_, session, team) = try await accountStore.ensureSession()
+                statusText = "インストール証明書を失効しています…"
+                let revoked = try await accountStore.revokeInstallCertificates(session: session, team: team)
+                guard revoked > 0 else {
+                    throw NSError(domain: "StickContainer", code: -42, userInfo: [NSLocalizedDescriptionKey: "失効できるインストール証明書が見つかりませんでした。"])
+                }
+                statusText = "新しい証明書を作成しています…"
+                _ = try await accountStore.developerCertificate(session: session, team: team)
+
+                await waitForConnectionIfNeeded()
+                statusText = "本体アプリを確認しています…"
+                let installedApps = try await Task.detached(priority: .userInitiated) {
+                    try DeviceLink.shared.installedApps()
+                }.value
+                guard let installed = installedApps.first(where: { $0.bundleID == hostBundleID }) else {
+                    throw NSError(domain: "StickContainer", code: -43, userInfo: [NSLocalizedDescriptionKey: "本体アプリがデバイス上に見つかりませんでした。"])
+                }
+                if sourceStore.sources.isEmpty {
+                    await sourceStore.refresh()
+                }
+                guard let sourceApp = sourceStore.sources.flatMap({ $0.apps }).first(where: {
+                    hostBundleID == $0.bundleIdentifier || hostBundleID.hasPrefix($0.bundleIdentifier + ".")
+                }) else {
+                    throw NSError(domain: "StickContainer", code: -44, userInfo: [NSLocalizedDescriptionKey: "ソースに本体アプリが見つかりませんでした。"])
+                }
+                _ = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: .appleID, accountStore: accountStore, importedStore: importedStore)
+                completionMessage = "移行が完了しました。StickContainerはStickStoreの証明書で署名されました。次回からは通常のリフレッシュが使えます。"
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -271,19 +358,7 @@ final class InstallCoordinator: ObservableObject {
         progress = 0
         defer { isWorking = false }
 
-        if !DeviceLink.shared.isConnected {
-            statusText = "デバイスへの接続を待っています…"
-            var waited = 0
-            while !DeviceLink.shared.isConnected && waited < 90 {
-                // installedApps() blocks on FFI calls, so probe off
-                // the main actor.
-                let probe = Task.detached { try? DeviceLink.shared.installedApps() }
-                _ = await probe.value
-                if DeviceLink.shared.isConnected { break }
-                try? await Task.sleep(nanoseconds: 5_000_000_000)
-                waited += 5
-            }
-        }
+        await waitForConnectionIfNeeded()
 
         var succeeded = 0
         var failed = 0

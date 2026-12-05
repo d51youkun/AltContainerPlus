@@ -184,6 +184,26 @@ enum AltAPI {
     }
 }
 
+// MARK: - Certificate preparation state
+
+/// Why preparing a developer certificate stopped without a
+/// raw portal error being the user's problem.
+enum CertificatePreparationError: LocalizedError {
+    /// The only certificate registered for the team is the one
+    /// this app itself was installed with (iLoader / E-Sign).
+    /// It must not be revoked automatically — that would
+    /// invalidate this app — so creation is blocked until the
+    /// user runs the migration flow from Settings.
+    case installCertificateOnly
+
+    var errorDescription: String? {
+        switch self {
+        case .installCertificateOnly:
+            return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直して本体を入れ直してください。"
+        }
+    }
+}
+
 // MARK: - Account store
 
 @MainActor
@@ -198,6 +218,15 @@ final class AccountStore: ObservableObject {
     /// certificate import ("no certificate") failed downstream.
     @Published private(set) var certificateError: String?
     @Published private(set) var hasDeveloperCertificate = false
+    /// True when certificate creation is blocked because the
+    /// team's only registered certificate is the one this app
+    /// was installed with. Settings shows the migration flow
+    /// instead of an error in this state.
+    @Published private(set) var certificateBlockedByInstallCertificate = false
+    /// How this app was installed (team / signing certificate),
+    /// auto-detected from the host's embedded provisioning
+    /// profile. Shown in Settings under インストール情報.
+    @Published private(set) var installIdentity: InstallIdentity.Info?
 
     private(set) var session: ALTAppleAPISession?
     private var pendingCodeCompletion: ((String?) -> Void)?
@@ -217,6 +246,7 @@ final class AccountStore: ObservableObject {
     var appleID: String? { Keychain.string(forKey: Keys.appleID) }
 
     init() {
+        installIdentity = InstallIdentity.current()
         if let appleID = Keychain.string(forKey: Keys.appleID),
            let identifier = Keychain.string(forKey: Keys.accountIdentifier) {
             let restored = ALTAccount()
@@ -321,6 +351,7 @@ final class AccountStore: ObservableObject {
         CertMirror.clearDeveloper()
         hasDeveloperCertificate = false
         certificateError = nil
+        certificateBlockedByInstallCertificate = false
     }
 
     /// Writes the Apple ID developer certificate (.p12, empty
@@ -414,21 +445,61 @@ final class AccountStore: ObservableObject {
             markCertificateReady()
             return certificate
         }
-        // Create a new certificate. When the team already has a
-        // development certificate (or a pending request) the
-        // portal rejects creation with error 7460 — exactly the
-        // on-device state: the existing certificate's private key
-        // lived in a previous install's keychain, so it can never
-        // be reused. Revoke the listed certificates, retry once.
-        let certificate: ALTCertificate
-        do {
-            certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
-        } catch let error as NSError where error.code == 7460 {
-            for existing in registered {
+        // No usable local certificate. Work out how to reach one
+        // WITHOUT destroying the certificate this app itself was
+        // installed with (its lifeline — revoking it would
+        // invalidate this app). The registered certificates fall
+        // into two groups: the install certificate (protected)
+        // and everything else (created by other tools/machines,
+        // private keys not on this device, safe to revoke).
+        let installSerials = Set((InstallIdentity.current()?.certificateSerials ?? [])
+            .map { InstallIdentity.normalizedSerial($0) })
+        func isInstallCertificate(_ certificate: ALTCertificate) -> Bool {
+            installSerials.contains(InstallIdentity.normalizedSerial(certificate.serialNumber))
+        }
+        let installCertificates = registered.filter(isInstallCertificate)
+        let otherCertificates = registered.filter { !isInstallCertificate($0) }
+
+        if !otherCertificates.isEmpty {
+            for existing in otherCertificates {
                 try? await AltAPI.revokeCertificate(existing, team: team, session: session)
             }
-            certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
+        } else if !installCertificates.isEmpty {
+            throw CertificatePreparationError.installCertificateOnly
         }
+
+        do {
+            return try await createCertificate(session: session, team: team)
+        } catch {
+            // A pending CSR (or a certificate the list above did
+            // not reflect) can still block creation. Note the
+            // pinned AltSign reports portal error 7460 as an
+            // NSError with code 0 (ALTAppleAPIErrorUnknown) and
+            // the number only inside the description text, which
+            // is why the 9.2.0 fallback keyed on `code == 7460`
+            // never fired on device. Detect it by content, then
+            // revoke whatever is listed now — except the install
+            // certificate — and retry once.
+            guard Self.isCertificateExistsError(error) else {
+                throw error
+            }
+            let nowRegistered = try await AltAPI.fetchCertificates(team: team, session: session)
+            let nowOthers = nowRegistered.filter { !isInstallCertificate($0) }
+            if nowOthers.isEmpty && !nowRegistered.isEmpty {
+                throw CertificatePreparationError.installCertificateOnly
+            }
+            for existing in nowOthers {
+                try? await AltAPI.revokeCertificate(existing, team: team, session: session)
+            }
+            return try await createCertificate(session: session, team: team)
+        }
+    }
+
+    /// Creates a brand-new developer certificate and persists
+    /// its .p12 (keychain + file mirror), failing loudly if the
+    /// data lands nowhere.
+    private func createCertificate(session: ALTAppleAPISession, team: ALTTeam) async throws -> ALTCertificate {
+        let certificate = try await AltAPI.addCertificate(machineName: "StickStore", team: team, session: session)
         guard let p12 = certificate.p12Data() else {
             throw NSError(domain: "StickContainer", code: -30, userInfo: [NSLocalizedDescriptionKey: "証明書の.p12データを取得できませんでした"])
         }
@@ -446,13 +517,65 @@ final class AccountStore: ObservableObject {
         return certificate
     }
 
+    /// Revokes the certificate(s) this app was installed with.
+    /// Only the migration flow calls this, after an explicit
+    /// user confirmation: revoking the install certificate
+    /// invalidates every app signed with it, including this one
+    /// once it is relaunched — the migration reinstalls the host
+    /// with the store's own certificate in the same run.
+    @discardableResult
+    func revokeInstallCertificates(session: ALTAppleAPISession, team: ALTTeam) async throws -> Int {
+        guard let identity = InstallIdentity.current() else {
+            return 0
+        }
+        let serials = Set(identity.certificateSerials.map { InstallIdentity.normalizedSerial($0) })
+        let registered = try await AltAPI.fetchCertificates(team: team, session: session)
+        var revoked = 0
+        for certificate in registered where serials.contains(InstallIdentity.normalizedSerial(certificate.serialNumber)) {
+            try await AltAPI.revokeCertificate(certificate, team: team, session: session)
+            revoked += 1
+        }
+        return revoked
+    }
+
+    /// Whether an error is the portal's "a current development
+    /// certificate or a pending certificate request already
+    /// exists" (result code 7460). The pinned AltSign surfaces
+    /// it as code 0 with the number embedded in the description,
+    /// so detection has to look at the text as well as the code.
+    static func isCertificateExistsError(_ error: Error) -> Bool {
+        let nsError = error as NSError
+        if nsError.code == 7460 {
+            return true
+        }
+        let description = nsError.localizedDescription
+        return description.contains("7460")
+            || description.contains("already have a current iOS Development certificate")
+            || description.contains("pending certificate request")
+    }
+
     private func markCertificateReady() {
         hasDeveloperCertificate = true
         certificateError = nil
+        certificateBlockedByInstallCertificate = false
     }
 
     private func recordCertificateError(_ error: Error) {
+        // The install-certificate-blocked state is not an error
+        // to flash in red: Settings explains it and offers the
+        // migration flow instead.
+        if let preparationError = error as? CertificatePreparationError,
+           preparationError == .installCertificateOnly {
+            certificateBlockedByInstallCertificate = true
+            certificateError = nil
+            return
+        }
+        certificateBlockedByInstallCertificate = false
         let nsError = error as NSError
-        certificateError = "開発者証明書を用意できませんでした: \(nsError.localizedDescription)（\(nsError.code)）"
+        if Self.isCertificateExistsError(nsError) {
+            certificateError = "既存の開発者証明書があるため、新しい証明書を作成できませんでした。証明書インポート署名（E-Sign等のペア）を使うか、不要な証明書を失効してからお試しください。"
+        } else {
+            certificateError = "開発者証明書を用意できませんでした: \(nsError.localizedDescription)（\(nsError.code)）"
+        }
     }
 }

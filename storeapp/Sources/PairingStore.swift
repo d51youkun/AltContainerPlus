@@ -51,7 +51,61 @@ enum PairingStore {
                 return found
             }
         }
-        return nil
+        // Fall back to a container-wide search: the host keeps
+        // the canonical copy in its own Documents (the
+        // "ペアリングファイル" folder) and the embedded
+        // StikDebug keeps one in its HOME. The host seeds this
+        // app's Documents before launch, but that seeding only
+        // runs on specific triggers; searching the whole
+        // container (this app runs inside the host process, so
+        // the files are readable) makes the lookup independent
+        // of whether seeding happened.
+        return containerWidePairingFile()
+    }
+
+    /// Searches locations elsewhere in the host's container
+    /// for a valid pairing record and returns the newest one.
+    private static func containerWidePairingFile() -> URL? {
+        let fm = FileManager.default
+        // This app's HOME is its Documents folder's parent.
+        let ownHome = documentsURL.deletingLastPathComponent()
+        var directories: [URL] = [
+            // StikDebug-style canonical location inside our own HOME.
+            ownHome.appendingPathComponent("Library/Application Support/Pairing", isDirectory: true),
+        ]
+        // Our HOME is <container>/Documents/Store, so the host's
+        // Documents is two levels up from our Documents folder.
+        // Only trust that layout when the folder really is the
+        // store slot's.
+        if ownHome.lastPathComponent == "Store" {
+            let hostDocs = ownHome.deletingLastPathComponent()
+            directories += [
+                hostDocs.appendingPathComponent("ペアリングファイル", isDirectory: true),
+                hostDocs.appendingPathComponent("StikDebug/Documents", isDirectory: true),
+                hostDocs.appendingPathComponent("StikDebug/Library/Application Support/Pairing", isDirectory: true),
+                hostDocs,
+            ]
+        }
+        var best: (url: URL, date: Date)?
+        for directory in directories {
+            guard let items = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey]) else {
+                continue
+            }
+            for item in items where !item.hasDirectoryPath {
+                let name = item.lastPathComponent.lowercased()
+                guard name.contains("pairing") || directory.lastPathComponent == "Pairing" else {
+                    continue
+                }
+                guard isPairingRecord(at: item) else {
+                    continue
+                }
+                let date = (try? item.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+                if best == nil || date > best!.date {
+                    best = (item, date)
+                }
+            }
+        }
+        return best?.url
     }
 
     static func requirePairingFileURL() throws -> URL {

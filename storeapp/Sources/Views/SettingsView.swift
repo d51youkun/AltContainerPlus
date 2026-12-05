@@ -14,9 +14,11 @@ struct SettingsView: View {
     @EnvironmentObject private var accountStore: AccountStore
     @EnvironmentObject private var sourceStore: SourceStore
     @EnvironmentObject private var importedStore: ImportedCertificateStore
+    @EnvironmentObject private var coordinator: InstallCoordinator
     @Environment(\.openURL) private var openURL
 
     @State private var sharePayload: SharePayload?
+    @State private var showingMigrationConfirm = false
 
     @State private var appleID = ""
     @State private var password = ""
@@ -71,7 +73,17 @@ struct SettingsView: View {
                                 sharePayload = SharePayload(urls: [url])
                             }
                         }
-                        if let certificateError = accountStore.certificateError {
+                        if accountStore.certificateBlockedByInstallCertificate {
+                            Text("このアプリは、インストールに使われた証明書（iLoaderやE-Sign等）で署名されています。その証明書がAppleに登録済みのため、新しい証明書を作成できませんでした。失効するとこのアプリ自体が起動できなくなるため、自動では失効しません。")
+                                .font(.footnote)
+                                .foregroundStyle(.orange)
+                            Button("移行する（証明書を作り直して本体を入れ直す）") {
+                                showingMigrationConfirm = true
+                            }
+                            Text("移行すると、インストール証明書を失効してStickStore専用の証明書を作成し、本体をその証明書で入れ直します。同じ証明書で入れた他のアプリは起動できなくなります。実行中は本体を終了しないでください。ペアリングとVPN接続が必要です。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else if let certificateError = accountStore.certificateError {
                             Text(certificateError)
                                 .font(.footnote)
                                 .foregroundStyle(.red)
@@ -136,7 +148,51 @@ struct SettingsView: View {
                 } header: {
                     Text("ペアリング")
                 } footer: {
-                    Text("通常はStickContainer本体が保持するペアリングファイルが自動で共有されます。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                    Text("通常はStickContainer本体が保持するペアリングファイルが自動で共有されます（本体やStikDebugが保持しているファイルは、コンテナ内を検索して自動で見つけます）。LL Pairなどで書き出したファイルを直接読み込むこともできます。")
+                }
+
+                // MARK: Install identity
+                if let identity = accountStore.installIdentity {
+                    Section {
+                        if let teamName = identity.teamName {
+                            HStack {
+                                Text("インストール時のチーム")
+                                Spacer()
+                                Text(teamName)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        if let appID = identity.applicationIdentifier {
+                            HStack {
+                                Text("App ID")
+                                Spacer()
+                                Text(appID)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                        }
+                        if let serial = identity.certificateSerials.first {
+                            HStack {
+                                Text("証明書シリアル")
+                                Spacer()
+                                Text(String(serial.prefix(12)) + "…")
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        if let expiration = identity.expirationDate {
+                            HStack {
+                                Text("プロファイル有効期限")
+                                Spacer()
+                                Text(expiration.formatted(date: .abbreviated, time: .omitted))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    } header: {
+                        Text("インストール情報")
+                    } footer: {
+                        Text("このアプリのプロファイルから自動で読み取った情報です。インストール証明書を自動で失効させない判定と、移行フローの対象確認に使います。Apple IDのメールアドレスはプロファイルに含まれていないため、ここからは取得できません（サインイン中のApple IDが目安になります）。")
+                    }
                 }
 
                 // MARK: Device target
@@ -326,7 +382,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.1.0）")
+                        Text("1.0.0（StickStore 9.3.0）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -364,6 +420,14 @@ struct SettingsView: View {
             }
             .sheet(item: $sharePayload) { payload in
                 ActivityView(activityItems: payload.urls)
+            }
+            .confirmationDialog("移行を開始しますか？", isPresented: $showingMigrationConfirm) {
+                Button("移行する", role: .destructive) {
+                    coordinator.migrateHostToOwnCertificate(accountStore: accountStore, importedStore: importedStore, sourceStore: sourceStore)
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("インストール証明書を失効します。同じ証明書で署名された他のアプリは起動できなくなります。完了するまで本体を終了しないでください。")
             }
         }
     }

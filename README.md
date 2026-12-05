@@ -80,6 +80,22 @@ curl -fsSL https://github.com/d51youkun/StickContainer/releases/download/nightly
 
 GitHub Actions（`build-rebuild.yml`、Xcode 27）が未署名 IPA をビルドし、`rebuild-<バージョン>` の prerelease として公開します。リリース時にソース JSON（nightly アセット）は自動で最新版に更新されます。
 
+### Macでローカルビルド
+
+Mac（Xcode 26以上、CI と揃えるなら 27.2 推奨）があれば、CI と同じ工程を手元で再現できます。リポジトリを取得してスクリプトを実行するだけです。
+
+```sh
+git clone https://github.com/d51youkun/StickContainer.git -b rebuild
+cd StickContainer
+bash scripts/build_local.sh
+```
+
+- スクリプトは前提チェック（macOS / Xcode バージョン / 必要なコマンド）から始まり、XcodeGen が無ければ Homebrew 経由で自動取得します（brew が無い場合は案内を表示して止まります）。
+- 工程は CI と同一です：上流 LiveContainer（nightly ピン留め）の取得 → パッチ適用とオーバーレイ配置 → AltSign・内蔵ストアのビルド → ホストのアーカイブ → 未署名 IPA のパッケージング。
+- 成果物は `.local-build/out/StickContainer.ipa` と `StickContainer-Lite.ipa`（未署名）です。インストール時は E-Sign / iLoader / StickStore などで署名してください。
+- Apple ID でサインイン済みの Mac では、末尾でリフレッシュ用ショートカット（`.shortcut`）の署名も試みます。失敗しても本体のビルドは成功扱いになります。
+- ローカルビルドは公開を行いません。リリース作成とソース JSON の更新は GitHub Actions 側で行います。
+
 ## ライセンス
 
 AGPL-3.0（上流の LiveContainer を継承）
