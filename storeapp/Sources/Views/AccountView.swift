@@ -121,7 +121,10 @@ struct AccountView: View {
                     Text(accountStore.hasDeveloperCertificate ? "用意できています" : "まだありません")
                         .foregroundStyle(accountStore.hasDeveloperCertificate ? .green : .orange)
                 }
-                if accountStore.certificateBlockedByInstallCertificate {
+                if accountStore.developerCertificateMatchesInstallProfile == false {
+                    Text("本体のプロファイル証明書とStickStoreの証明書が一致していません。証明書を再作成せず、「マイアプリ」で本体をリフレッシュしてください。")
+                        .stikMessage(.red)
+                } else if accountStore.certificateBlockedByInstallCertificate {
                     Text("インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。設定の「移行する」から証明書を作り直してください。")
                         .stikMessage(.orange)
                 } else if let certificateError = accountStore.certificateError {
