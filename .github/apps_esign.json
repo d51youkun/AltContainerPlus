@@ -52,17 +52,25 @@
       "bundleIdentifier": "com.kdt.livecontainer",
       "category": "utilities",
       "developerName": "StickContainerチーム",
-      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.3/StickContainer.ipa",
+      "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.4/StickContainer.ipa",
       "iconURL": "https://github.com/d51youkun/StickContainer/releases/download/nightly/AppIcon1024.png",
       "localizedDescription": "iOSアプリを実際にインストールせずに実行できます！\n\niPad最適化UI・完全日本語・高速起動対応。署名・インストール・リフレッシュとJIT有効化を1つに統合した内蔵アプリ「StickContainer」を同梱しています。",
       "name": "StickContainer",
-      "size": 27542443,
+      "size": 27542442,
       "subtitle": "iOSアプリを実際にインストールせずに実行できます！",
       "tintColor": "#0D61D9",
-      "version": "9.4.3",
-      "versionDate": "2026-12-05T08:52:29Z",
-      "versionDescription": "- AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。\n- パッケージング時に openssl.framework が無ければビルドを止めるようにしました。\n- CI と Mac ローカルビルドに IPA の動的リンク検証を追加しました（@rpath 依存が IPA 内で解決できるか、AltSign/openssl から import するシンボルが同梱コピーに存在するかを確認し、欠けていればビルドを失敗させます）。",
+      "version": "9.4.4",
+      "versionDate": "2026-12-05T09:07:02Z",
+      "versionDescription": "- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。\n- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。",
       "versions": [
+        {
+          "buildVersion": "9.4.4",
+          "date": "2026-12-05T09:07:02Z",
+          "downloadURL": "https://github.com/d51youkun/StickContainer/releases/download/rebuild-9.4.4/StickContainer.ipa",
+          "localizedDescription": "StickContainer 9.4.4\n- AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。\n- CI と Mac ローカルビルドの IPA 検証に、同梱フレームワーク全件について「CFBundleExecutable が指すファイルが実在するか」のチェックを追加しました（欠けていればビルドを失敗させます）。",
+          "size": 27542442,
+          "version": "9.4.4"
+        },
         {
           "buildVersion": "9.4.3",
           "date": "2026-12-05T08:52:29Z",
@@ -134,14 +142,6 @@
           "localizedDescription": "StickContainer 9.2.0\n- リポジトリ名が d51youkun/StickContainer になりました。ソース・ダウンロード・ターミナルコマンドなどのURLはすべて新しい名前で統一しています\n- 署名まわりの根本修正：E-Signなどから取り込んだ証明書ペア（.p12＋.mobileprovision）を第一の署名ソースにしました。プロファイルの対象と一致するアプリのリフレッシュでは、Apple IDより先にこのペアで署名します\n- エラー7460対策：チームに既存の開発者証明書（または保留中のリクエスト）がある場合、既存の証明書を失効させてから作り直すフォールバックを追加しました\n- 証明書の保存を二重化しました（キーチェーン＋ファイルミラー）。ホストの設定にある「StickStoreから証明書をインポート」も、キーチェーンに見つからない場合はミラーから読みます。「内蔵ストアに証明書がありません」のまま失敗し続ける状態を解消します\n- 証明書の保存結果を検証するようにしました。用意に失敗した場合は、理由を設定画面に表示します（サインイン成功扱いのまま静かに失敗するのをやめました）\n- ホストのアプリ一覧で、内蔵ストアの行の名前を「StickStore」にしました",
           "size": 26242251,
           "version": "9.2.0"
-        },
-        {
-          "buildVersion": "9.1.1",
-          "date": "2026-12-05T02:28:12Z",
-          "downloadURL": "https://github.com/d51youkun/AltContainerPlus/releases/download/rebuild-9.1.1/StickContainer.ipa",
-          "localizedDescription": "StickContainer 9.1.1\n- 「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません\n- 置き換えていないもの：リンク先URLやバンドルIDなどの技術的な識別子は従来どおりです（ヘルプ内のFAQリンクの飛び先も上流のまま）。英語・日本語以外の言語の文言は上流の表記のままです\n- これはリビルドのフェーズ6残件です。nightlyリリース自体（7.10.0のIPA）は変更していません",
-          "size": 26230121,
-          "version": "9.1.1"
         }
       ]
     }
@@ -151,6 +151,15 @@
   "identifier": "com.d51youkun.altcontainerplus.esign",
   "name": "StickContainer",
   "news": [
+    {
+      "appID": "com.kdt.livecontainer",
+      "caption": "AltOpenSSL.framework の内部を完全に整合させました（実行ファイル名＝CFBundleExecutable＝CFBundleName＝install name の末尾がすべて AltOpenSSL）。",
+      "date": "2026-12-05T09:07:02Z",
+      "identifier": "stickcontainer-9.4.4",
+      "notify": true,
+      "tintColor": "#0D61D9",
+      "title": "StickContainer 9.4.4"
+    },
     {
       "appID": "com.kdt.livecontainer",
       "caption": "AltSign のビルド成果物から openssl.framework も本体アプリへ同梱するようにしました（AltSign は引き続き1本だけを本体と StickStore で共有します）。上流同梱の OpenSSL.framework（ZSign 用）と名前が大文字・小文字違いで衝突するため、AltSign 側は AltOpenSSL.framework に改名して両方を共存させています。",
@@ -231,15 +240,6 @@
       "notify": true,
       "tintColor": "#0D61D9",
       "title": "StickContainer 9.2.0"
-    },
-    {
-      "appID": "com.kdt.livecontainer",
-      "caption": "「LiveContainer」表示の一括置き換え（完了）：ホスト側のローカライズカタログに残っていた「LiveContainer」表記（英語・日本語の36キー）をすべて「StickContainer」に置き換えました。ヘルプ画面、設定の各種説明文、複数コンテナ関連の文言、署名まわりのエラーメッセージなどが対象です。9.1.0で先行して置き換えた4キーと合わせて、英語・日本語の表示文字列に旧表記は残っていません",
-      "date": "2026-12-05T02:28:12Z",
-      "identifier": "stickcontainer-9.1.1",
-      "notify": true,
-      "tintColor": "#0D61D9",
-      "title": "StickContainer 9.1.1"
     }
   ],
   "subtitle": "AltContainerPlus公式E-Signソース",
