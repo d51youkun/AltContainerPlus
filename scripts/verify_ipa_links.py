@@ -31,8 +31,16 @@ CHECKED = [
     FRAMEWORKS + "/LiveContainerSwiftUI.framework/LiveContainerSwiftUI",
     FRAMEWORKS + "/StoreApp.framework/StoreApp",
     FRAMEWORKS + "/AltSign.framework/AltSign",
+    # ZSign (JIT-less signing) needs upstream's OpenSSL 3.6.x;
+    # AltSign needs its own 1.0.2-era copy, renamed AltOpenSSL
+    # at packaging time so the two do not collide by case.
+    FRAMEWORKS + "/ZSign.dylib",
 ]
-SYMBOL_CHECKED_DEPS = ("AltSign.framework/AltSign", "openssl.framework/openssl")
+SYMBOL_CHECKED_DEPS = (
+    "AltSign.framework/AltSign",
+    "AltOpenSSL.framework/AltOpenSSL",
+    "OpenSSL.framework/OpenSSL",
+)
 
 
 def load_commands(data):
@@ -152,7 +160,8 @@ def main():
         return archive.read(name)
 
     # The single dynamic AltSign copy and ITS openssl must both ship.
-    for required in ("AltSign.framework/AltSign", "openssl.framework/openssl"):
+    for required in ("AltSign.framework/AltSign", "AltOpenSSL.framework/AltOpenSSL",
+                     "OpenSSL.framework/OpenSSL"):
         if FRAMEWORKS + "/" + required not in names:
             failures.append(f"missing embedded framework: {required}")
 

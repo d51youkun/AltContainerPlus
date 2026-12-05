@@ -78,6 +78,11 @@ fi
 # dyld resolved @rpath/openssl.framework/openssl to upstream's
 # OpenSSL.framework 3.6.x (case-insensitive match), which lacks
 # symbols AltSign imports, crashing the host instantly at launch.
+# The two OpenSSL copies cannot keep names that differ only by
+# case: on the case-insensitive filesystem they collide (copying
+# openssl.framework over the archive's OpenSSL.framework deletes
+# the copy ZSign.dylib needs). So AltSign's copy is renamed to
+# AltOpenSSL.framework and both install names are rewritten.
 if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
   if [ ! -d "$PACKAGING_DIR/openssl.framework" ]; then
     echo "ERROR: packaging/openssl.framework is missing; AltSign would crash at launch" >&2
@@ -85,10 +90,13 @@ if [ -d "$PACKAGING_DIR/AltSign.framework" ]; then
   fi
   rm -rf Payload/LiveContainer.app/Frameworks/AltSign.framework
   cp -r "$PACKAGING_DIR/AltSign.framework" Payload/LiveContainer.app/Frameworks/AltSign.framework
+  rm -rf Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework
+  cp -r "$PACKAGING_DIR/openssl.framework" Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework
+  mv Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/openssl Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
+  install_name_tool -id @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
+  install_name_tool -change @rpath/openssl.framework/openssl @rpath/AltOpenSSL.framework/AltOpenSSL Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
   ldid -S"" Payload/LiveContainer.app/Frameworks/AltSign.framework/AltSign
-  rm -rf Payload/LiveContainer.app/Frameworks/openssl.framework
-  cp -r "$PACKAGING_DIR/openssl.framework" Payload/LiveContainer.app/Frameworks/openssl.framework
-  ldid -S"" Payload/LiveContainer.app/Frameworks/openssl.framework/openssl
+  ldid -S"" Payload/LiveContainer.app/Frameworks/AltOpenSSL.framework/AltOpenSSL
 fi
 
 # Integrated store app -> StoreApp.framework
