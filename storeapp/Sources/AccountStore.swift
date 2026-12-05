@@ -279,11 +279,11 @@ enum CertificatePreparationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .installCertificateOnly:
-            return "インストールに使われた証明書が登録済みのため、新しい証明書を作成できません。StickStore設定の「移行する」から、証明書を作り直して本体を入れ直すまで一括で行ってください。"
+            return "インストールに使われた証明書だけが登録済みで、その秘密鍵はこの端末にありません。本体設定 → Apple ID →「復旧」の「移行して復旧」から、証明書を作り直して本体を入れ直すまで一括で行ってください。"
         case .existingCertificatesRequireRevocation:
             return "既存の開発者証明書が登録されているため、新しい証明書を作成できません。「既存を失効して新しい証明書を作成」から、失効を承知のうえ作り直してください。"
         case .installCertificateRevocationBlocked:
-            return "本体のインストールに使われた証明書が含まれているため、通常の証明書再作成では失効できません。証明書を再作成せず、StickStore設定の「移行する」で入れ直しまで一括で行ってください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。"
+            return "本体のインストールに使われた証明書が含まれているため、通常の証明書再作成では失効できません。本体設定 → Apple ID →「復旧」の「移行して復旧」で、証明書の作り直しから本体の入れ直しまで一括で行ってください。"
         }
     }
 }
@@ -1281,6 +1281,44 @@ final class AccountStore: ObservableObject {
             revoked += 1
         }
         return revoked
+    }
+
+    /// Migration-only certificate replacement (9.5.3).
+    ///
+    /// Device state behind the 9.5.2 recovery dead end: the
+    /// host had been reinstalled by an external installer,
+    /// which revoked the previously stored StickStore
+    /// certificate and registered its own install
+    /// certificate. The saved account still said
+    /// 「証明書あり」, but that .p12's serial was no longer
+    /// registered and the only registered certificate was
+    /// the install certificate, whose private key is not
+    /// on this device. `prepareDeveloperCertificate()`
+    /// therefore correctly threw `installCertificateOnly`,
+    /// yet the recovery button had no way forward when
+    /// StickStore itself could not be used.
+    ///
+    /// Callers must obtain explicit destructive confirmation
+    /// and preflight the reinstall (pairing, tunnel, source,
+    /// IPA download) BEFORE calling this. It revokes the
+    /// install certificate, discards every stale stored
+    /// copy, then creates and stores the replacement. The
+    /// caller must reinstall the host with the returned
+    /// certificate in the same run.
+    @discardableResult
+    func replaceInstallCertificateWithOwnCertificate() async throws -> ALTCertificate {
+        let (_, session, team) = try await ensureSession()
+        let revoked = try await revokeInstallCertificates(session: session, team: team)
+        guard revoked > 0 else {
+            throw NSError(domain: "StickContainer", code: -42, userInfo: [NSLocalizedDescriptionKey: "失効できるインストール証明書が見つかりませんでした。インストール時と同じApple IDでサインインしているか確認してください。"])
+        }
+        // The previously stored .p12 belongs to a certificate
+        // that is no longer registered (typically revoked by
+        // the external installer). Keeping it would leave the
+        // account summary claiming a certificate exists and
+        // could resurrect the stale copy if creation fails.
+        clearStoredDeveloperCertificate()
+        return try await developerCertificate(session: session, team: team)
     }
 
     /// Whether an error is the portal's "a current development

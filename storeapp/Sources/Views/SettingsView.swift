@@ -81,8 +81,12 @@ struct SettingsView: View {
                         }
                         .font(.body.weight(.semibold))
                         if accountStore.developerCertificateMatchesInstallProfile == false {
-                            Text("本体のプロファイル証明書とStickStoreの証明書が一致していません。証明書を再作成せず、「マイアプリ」で本体をリフレッシュしてください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。")
+                            Text("本体のプロファイル証明書とStickStoreの証明書が一致していません。まず「マイアプリ」で本体をリフレッシュしてください。現在の証明書が使えずインストール証明書だけが登録済みの場合は、下の「移行する」で証明書の作り直しから本体の入れ直しまで一括で行えます。")
                                 .stikMessage(.red)
+                            Button("移行する（証明書を作り直して本体を入れ直す）") {
+                                showingMigrationConfirm = true
+                            }
+                            .font(.body.weight(.semibold))
                         } else if accountStore.certificateBlockedByInstallCertificate {
                             Text("このアプリは、インストールに使われた証明書（iLoaderやE-Sign等）で署名されています。その証明書がAppleに登録済みのため、新しい証明書を作成できませんでした。失効するとこのアプリ自体が起動できなくなるため、自動では失効しません。")
                                 .stikMessage(.orange)
@@ -495,7 +499,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.2）")
+                        Text("1.0.0（StickStore 9.5.3）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")
@@ -539,7 +543,7 @@ struct SettingsView: View {
                 }
                 Button("キャンセル", role: .cancel) {}
             } message: {
-                Text("インストール証明書を失効します。同じ証明書で署名された他のアプリは起動できなくなります。完了するまで本体を終了しないでください。")
+                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、その証明書を失効して新しい証明書を作成し、本体を入れ直します。失効した証明書で署名された他のアプリは起動できなくなります。完了するまで本体を終了しないでください。")
             }
         }
     }

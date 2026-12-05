@@ -22,15 +22,19 @@
 //  No duplicate classes are introduced: this code exists
 //  exactly once, here.
 //
-//  The flow deliberately does NOT revoke or create
-//  certificates. It reuses the stored current certificate
-//  (preparing one only when none is usable, under the
-//  same install-certificate protection as everywhere
-//  else), downloads the newest StickContainer IPA from
-//  the source, signs it under the on-device bundle ID and
-//  installs it over the host. After it completes, the
-//  host profile certificate and the JIT-less certificate
-//  are the same certificate again.
+//  The normal flow reuses the stored current certificate
+//  and does not revoke or create certificates. The
+//  explicit migration flow (9.5.3) covers the state the
+//  normal flow cannot: an external installer revoked the
+//  stored certificate and registered only its own install
+//  certificate, whose private key is not on the device.
+//  After destructive confirmation in the host UI, and
+//  only after tunnel/source/IPA preflight succeeds, it
+//  revokes that install certificate, creates the store's
+//  own certificate and reinstalls the host with it in the
+//  same run. After either flow completes, the host
+//  profile certificate and the JIT-less certificate are
+//  the same certificate again.
 //
 
 import Combine
@@ -54,6 +58,7 @@ enum HostRecovery {
     private static var cancellables: Set<AnyCancellable> = []
 
     static func reinstallHost(
+        allowMigration: Bool,
         progress: HostRecoveryProgressCallback?,
         completion: HostRecoveryCompletionCallback?
     ) {
@@ -89,10 +94,10 @@ enum HostRecovery {
                 cancellables.removeAll()
                 activeCoordinator = nil
             }
-            RefreshDiagnostics.begin("本体再インストール（本体設定から）")
+            RefreshDiagnostics.begin(allowMigration ? "本体移行復旧（本体設定から）" : "本体再インストール（本体設定から）")
             defer { RefreshDiagnostics.end() }
             do {
-                try await run(coordinator: coordinator, report: report)
+                try await run(coordinator: coordinator, allowMigration: allowMigration, report: report)
                 completion?(nil)
             } catch {
                 completion?(strdup(error.localizedDescription))
@@ -106,6 +111,7 @@ enum HostRecovery {
 
     private static func run(
         coordinator: InstallCoordinator,
+        allowMigration: Bool,
         report: (String, Double) -> Void
     ) async throws {
         let accountStore = AccountStore()
@@ -127,18 +133,11 @@ enum HostRecovery {
             throw NSError(domain: "StickContainer", code: -52, userInfo: [NSLocalizedDescriptionKey: "ペアリングファイルが見つからないため、デバイスに接続できません。StickStoreの設定「ペアリング」で作成するか、外部インストーラで本体を入れ直してください。"])
         }
 
-        // Reuse the current certificate. prepareDeveloper-
-        // Certificate never revokes the install certificate;
-        // in the mismatch state the current certificate is
-        // registered and is simply reused.
-        report("現在の証明書を確認しています…", -1)
-        RefreshDiagnostics.step("現在の証明書を確認")
-        do {
-            _ = try await accountStore.prepareDeveloperCertificate()
-        } catch CertificatePreparationError.installCertificateOnly {
-            throw NSError(domain: "StickContainer", code: -53, userInfo: [NSLocalizedDescriptionKey: "インストール証明書しか登録されていないため、現在の証明書では入れ直せません。StickStoreが開ける場合は設定の「移行する」を、開けない場合は外部インストーラで本体を入れ直してください。"])
-        }
-
+        // Preflight every non-destructive step first. This
+        // ordering is essential for migration: revoking the
+        // install certificate before discovering that the
+        // tunnel, source or IPA download is unavailable
+        // would strand the host (9.5.3).
         report("デバイスへの接続を待っています…", -1)
         RefreshDiagnostics.step("デバイス接続待ち")
         coordinator.isWorking = true
@@ -146,6 +145,9 @@ enum HostRecovery {
         let connected = await coordinator.waitForConnectionIfNeeded()
         guard connected else {
             throw NSError(domain: "StickContainer", code: -54, userInfo: [NSLocalizedDescriptionKey: coordinator.errorMessage ?? "デバイスに接続できませんでした。LocalDevVPNがオンになっているか確認してください。"])
+        }
+        guard !coordinator.isCancelRequested else {
+            throw NSError(domain: "StickContainer", code: -57, userInfo: [NSLocalizedDescriptionKey: "復旧をキャンセルしました。証明書は変更していません。"])
         }
 
         report("最新版を確認しています…", -1)
@@ -155,6 +157,10 @@ enum HostRecovery {
             hostBundleID == $0.bundleIdentifier || hostBundleID.hasPrefix($0.bundleIdentifier + ".")
         }) else {
             throw NSError(domain: "StickContainer", code: -55, userInfo: [NSLocalizedDescriptionKey: "ソースにStickContainerが見つかりませんでした。ネットワーク接続を確認して、もう一度お試しください。"])
+        }
+        guard let version = sourceApp.latestVersion,
+              let downloadURL = URL(string: version.downloadURL) else {
+            throw NSError(domain: "StickContainer", code: -58, userInfo: [NSLocalizedDescriptionKey: "最新版のダウンロードURLがありません。時間をおいてもう一度お試しください。"])
         }
 
         RefreshDiagnostics.step("本体アプリを確認")
@@ -170,15 +176,58 @@ enum HostRecovery {
                 isUserApp: true
             )
 
-        let result = try await coordinator.performAdoptionRefresh(
-            installed: installed,
-            sourceApp: sourceApp,
-            forcedMethod: .appleID,
-            accountStore: accountStore,
-            importedStore: importedStore
-        )
-        if result.finalBundleID != hostBundleID {
-            throw NSError(domain: "StickContainer", code: -56, userInfo: [NSLocalizedDescriptionKey: "本体は現在のアカウント用ID（\(result.finalBundleID)）で別コピーとしてインストールされました。元の本体はそのまま残っています。インストール時と同じApple IDに切り替えて、もう一度お試しください。"])
+        report("最新版をダウンロードしています…", -1)
+        RefreshDiagnostics.step("最新版をダウンロード")
+        let (downloaded, _) = try await URLSession.shared.download(from: downloadURL)
+        let localIPA = FileManager.default.temporaryDirectory
+            .appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+        try? FileManager.default.removeItem(at: localIPA)
+        try FileManager.default.moveItem(at: downloaded, to: localIPA)
+        guard !coordinator.isCancelRequested else {
+            throw NSError(domain: "StickContainer", code: -57, userInfo: [NSLocalizedDescriptionKey: "復旧をキャンセルしました。証明書は変更していません。"])
+        }
+
+        // Reuse the current certificate when it is still
+        // registered. The 9.5.2 dead end was the opposite
+        // state: an external installer had revoked the
+        // stored certificate and registered only its own
+        // install certificate, so preparation threw
+        // installCertificateOnly and the button could only
+        // tell the user to use StickStore/external tools.
+        // With explicit migration consent, replace that
+        // certificate here and continue the same reinstall.
+        report("現在の証明書を確認しています…", -1)
+        RefreshDiagnostics.step("現在の証明書を確認")
+        var migrationCompleted = false
+        do {
+            _ = try await accountStore.prepareDeveloperCertificate()
+        } catch CertificatePreparationError.installCertificateOnly {
+            guard allowMigration else {
+                throw NSError(domain: "StickContainer", code: -53, userInfo: [NSLocalizedDescriptionKey: "登録済みなのはインストール証明書だけで、その秘密鍵はこの端末にありません。下の「移行して復旧」から、証明書を作り直して本体を入れ直してください。"])
+            }
+            report("インストール証明書を失効して、新しい証明書を作成しています…", -1)
+            RefreshDiagnostics.step("証明書を移行")
+            _ = try await accountStore.replaceInstallCertificateWithOwnCertificate()
+            migrationCompleted = true
+        }
+
+        do {
+            let result = try await coordinator.performAdoptionRefresh(
+                installed: installed,
+                sourceApp: sourceApp,
+                forcedMethod: .appleID,
+                accountStore: accountStore,
+                importedStore: importedStore,
+                preDownloadedIPA: localIPA
+            )
+            if result.finalBundleID != hostBundleID {
+                throw NSError(domain: "StickContainer", code: -56, userInfo: [NSLocalizedDescriptionKey: "本体は現在のアカウント用ID（\(result.finalBundleID)）で別コピーとしてインストールされました。元の本体はそのまま残っています。インストール時と同じApple IDに切り替えて、もう一度お試しください。"])
+            }
+        } catch {
+            if migrationCompleted {
+                throw NSError(domain: "StickContainer", code: -59, userInfo: [NSLocalizedDescriptionKey: "新しい証明書は作成できましたが、本体の入れ直しが完了していません（\(error.localizedDescription)）。LocalDevVPNとペアリングを確認して、「現在の証明書で本体を入れ直す」をもう一度実行してください。"])
+            }
+            throw error
         }
         report("完了しました", 1)
     }
@@ -192,7 +241,22 @@ public func stickStoreReinstallHostWithCurrentCertificate(
     _ completion: HostRecoveryCompletionCallback?
 ) {
     Task { @MainActor in
-        HostRecovery.reinstallHost(progress: progress, completion: completion)
+        HostRecovery.reinstallHost(allowMigration: false, progress: progress, completion: completion)
+    }
+}
+
+/// Migration entry point (9.5.3): same reinstall, but if
+/// only the install certificate is registered (its private
+/// key is not on this device), revoke it, create the
+/// store's own certificate and continue. The host UI must
+/// show the destructive confirmation before calling this.
+@_cdecl("StickStoreMigrateHostToOwnCertificate")
+public func stickStoreMigrateHostToOwnCertificate(
+    _ progress: HostRecoveryProgressCallback?,
+    _ completion: HostRecoveryCompletionCallback?
+) {
+    Task { @MainActor in
+        HostRecovery.reinstallHost(allowMigration: true, progress: progress, completion: completion)
     }
 }
 

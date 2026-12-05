@@ -34,6 +34,8 @@ final class InstallCoordinator: ObservableObject {
         statusText = "キャンセルしています…"
     }
 
+    var isCancelRequested: Bool { cancelRequested }
+
     private var originalIPAURL: URL?
     private let pipeline = SigningPipeline()
 
@@ -275,15 +277,23 @@ final class InstallCoordinator: ObservableObject {
     /// migration flow uses .appleID because by then the store
     /// owns a fresh certificate of its own.
     @discardableResult
-    func performAdoptionRefresh(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, forcedMethod: SigningMethod?, accountStore: AccountStore, importedStore: ImportedCertificateStore) async throws -> (method: SigningMethod, finalBundleID: String) {
-        guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
-            throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ダウンロードURLがありません。"])
+    func performAdoptionRefresh(installed: DeviceLink.InstalledAppInfo, sourceApp: SourceApp, forcedMethod: SigningMethod?, accountStore: AccountStore, importedStore: ImportedCertificateStore, preDownloadedIPA: URL? = nil) async throws -> (method: SigningMethod, finalBundleID: String) {
+        let local: URL
+        if let preDownloadedIPA {
+            // Host migration downloads the IPA before revoking
+            // the install certificate, so a network failure can
+            // never strand the host after the destructive step.
+            local = preDownloadedIPA
+        } else {
+            guard let version = sourceApp.latestVersion, let url = URL(string: version.downloadURL) else {
+                throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ダウンロードURLがありません。"])
+            }
+            statusText = "ダウンロードしています…"
+            let (downloaded, _) = try await URLSession.shared.download(from: url)
+            local = FileManager.default.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+            try? FileManager.default.removeItem(at: local)
+            try FileManager.default.moveItem(at: downloaded, to: local)
         }
-        statusText = "ダウンロードしています…"
-        let (downloaded, _) = try await URLSession.shared.download(from: url)
-        let local = FileManager.default.temporaryDirectory.appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
-        try? FileManager.default.removeItem(at: local)
-        try FileManager.default.moveItem(at: downloaded, to: local)
 
         var prepared = try pipeline.prepare(ipaURL: local)
         defer { prepared.cleanup() }
@@ -407,24 +417,14 @@ final class InstallCoordinator: ObservableObject {
                 guard PairingStore.usablePairingFileURL() != nil else {
                     throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ペアリングファイルが未設定のため、移行を開始できません。設定の「ペアリング」から「このデバイスとペアリングする」で作成するか、ファイルを読み込んでから、もう一度お試しください。"])
                 }
-                let (_, session, team) = try await accountStore.ensureSession()
-                statusText = "インストール証明書を失効しています…"
-                let revoked = try await accountStore.revokeInstallCertificates(session: session, team: team)
-                guard revoked > 0 else {
-                    throw NSError(domain: "StickContainer", code: -42, userInfo: [NSLocalizedDescriptionKey: "失効できるインストール証明書が見つかりませんでした。"])
-                }
-                statusText = "新しい証明書を作成しています…"
-                _ = try await accountStore.developerCertificate(session: session, team: team)
-
+                _ = try await accountStore.ensureSession()
+                // Preflight everything that can fail without
+                // touching the certificate BEFORE revoking it:
+                // tunnel, installed-app lookup, source lookup
+                // and the IPA download itself (9.5.3).
                 guard await waitForConnectionIfNeeded() else {
-                    // The store's own certificate already exists
-                    // at this point; only the reinstall step is
-                    // missing. Say exactly where things stand
-                    // instead of the wait's generic message.
                     if cancelRequested {
-                        errorMessage = "移行をキャンセルしました。新しい証明書は作成済みです。本体の入れ直しは、接続できる状態で「マイアプリ」から本体をリフレッシュすると完了します。"
-                    } else {
-                        errorMessage = "新しい証明書は作成できましたが、デバイスに接続できなかったため、本体の入れ直しが完了していません。ペアリングファイルとLocalDevVPNを確認してから、「マイアプリ」で本体をリフレッシュしてください。"
+                        errorMessage = "移行をキャンセルしました。証明書は変更していません。"
                     }
                     return
                 }
@@ -435,15 +435,31 @@ final class InstallCoordinator: ObservableObject {
                 guard let installed = installedApps.first(where: { $0.bundleID == hostBundleID }) else {
                     throw NSError(domain: "StickContainer", code: -43, userInfo: [NSLocalizedDescriptionKey: "本体アプリがデバイス上に見つかりませんでした。"])
                 }
-                if sourceStore.sources.isEmpty {
-                    await sourceStore.refresh()
-                }
+                await sourceStore.refresh()
                 guard let sourceApp = sourceStore.sources.flatMap({ $0.apps }).first(where: {
                     hostBundleID == $0.bundleIdentifier || hostBundleID.hasPrefix($0.bundleIdentifier + ".")
                 }) else {
                     throw NSError(domain: "StickContainer", code: -44, userInfo: [NSLocalizedDescriptionKey: "ソースに本体アプリが見つかりませんでした。"])
                 }
-                _ = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: .appleID, accountStore: accountStore, importedStore: importedStore)
+                guard let version = sourceApp.latestVersion,
+                      let downloadURL = URL(string: version.downloadURL) else {
+                    throw NSError(domain: "StickContainer", code: -40, userInfo: [NSLocalizedDescriptionKey: "ダウンロードURLがありません。"])
+                }
+                statusText = "最新版をダウンロードしています…"
+                let (downloaded, _) = try await URLSession.shared.download(from: downloadURL)
+                let localIPA = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("\(sourceApp.bundleIdentifier).ipa")
+                try? FileManager.default.removeItem(at: localIPA)
+                try FileManager.default.moveItem(at: downloaded, to: localIPA)
+
+                statusText = "現在の証明書を確認しています…"
+                do {
+                    _ = try await accountStore.prepareDeveloperCertificate()
+                } catch CertificatePreparationError.installCertificateOnly {
+                    statusText = "インストール証明書を失効して、新しい証明書を作成しています…"
+                    _ = try await accountStore.replaceInstallCertificateWithOwnCertificate()
+                }
+                _ = try await performAdoptionRefresh(installed: installed, sourceApp: sourceApp, forcedMethod: .appleID, accountStore: accountStore, importedStore: importedStore, preDownloadedIPA: localIPA)
                 completionMessage = "移行が完了しました。StickContainerはStickStoreの証明書で署名されました。次回からは通常のリフレッシュが使えます。"
             } catch {
                 errorMessage = error.localizedDescription

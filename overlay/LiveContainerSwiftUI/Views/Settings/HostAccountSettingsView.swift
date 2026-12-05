@@ -40,6 +40,7 @@ struct HostAccountSettingsView: View {
     /// to revoke first.
     @State private var newCertificateRequirement: AccountStore.NewCertificateRevocationRequirement?
     @State private var showRecoveryConfirm = false
+    @State private var showMigrationRecoveryConfirm = false
     @State private var exportItems: [URL] = []
     @State private var showExportSheet = false
     @State private var isExporting = false
@@ -118,11 +119,11 @@ struct HostAccountSettingsView: View {
                         .foregroundStyle(certificateInstalled ? .green : .orange)
                 }
                 if jitLessCertificateMatchesInstallProfile == false {
-                    Text("本体のプロファイル証明書とJITなしモード用証明書が一致していません。この状態ではJITなし診断やStickStore起動が失敗することがあります。証明書を再作成せず、下の「復旧」から現在の証明書で本体を入れ直してください。")
+                    Text("本体のプロファイル証明書とJITなしモード用証明書が一致していません。この状態ではJITなし診断やStickStore起動が失敗することがあります。下の「復旧」から現在の証明書で本体を入れ直してください。現在の証明書が使えない場合は「移行して復旧」で作り直しから入れ直しまで一括で行えます。")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.red)
                 } else if accountStore.certificateBlockedByInstallCertificate {
-                    Text("インストールに使われた証明書が登録済みのため、通常の証明書再作成では失効できません。StickStoreの設定にある「移行する」から、証明書を作り直して本体を入れ直すまで一括で行ってください。")
+                    Text("インストールに使われた証明書が登録済みのため、通常の証明書再作成では失効できません。下の「復旧」にある「移行して復旧」から、証明書を作り直して本体を入れ直すまで一括で行ってください。")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.orange)
                 } else if let certificateError = accountStore.certificateError {
@@ -219,7 +220,7 @@ struct HostAccountSettingsView: View {
                     .multilineTextAlignment(.trailing)
             }
             if jitLessCertificateMatchesInstallProfile == false {
-                Text("証明書が不一致の状態です。下の「現在の証明書で本体を入れ直す」で、StickStoreを開かずに復旧できます。")
+                Text("証明書が不一致の状態です。まず「現在の証明書で本体を入れ直す」を試してください。登録済みなのがインストール証明書だけで現在の証明書が使えない場合は、「移行して復旧」で証明書の作り直しから入れ直しまで一括で行えます。")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.red)
             }
@@ -241,6 +242,17 @@ struct HostAccountSettingsView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(recovery.isWorking || isWorking || !accountStore.isSignedIn)
+            Button {
+                showMigrationRecoveryConfirm = true
+            } label: {
+                Text("移行して復旧（証明書を作り直して本体を入れ直す）")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, minHeight: 28)
+            }
+            .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(recovery.isWorking || isWorking || !accountStore.isSignedIn)
             if recovery.isWorking {
@@ -278,7 +290,7 @@ struct HostAccountSettingsView: View {
         } header: {
             Text("復旧（StickStoreが開けないとき）")
         } footer: {
-            Text("「現在の証明書で本体を入れ直す」は、最新版をダウンロードして現在の証明書で署名し、本体に上書きインストールします。証明書の失効・再作成はしません。データは引き継がれます。LocalDevVPNとペアリングが必要です。書き出しは外部インストーラ（E-Sign等）用で、現在の証明書（.p12、パスワードなし）とプロファイルを共有できます。")
+            Text("「現在の証明書で本体を入れ直す」は、最新版をダウンロードして現在の証明書で署名し、本体に上書きインストールします。証明書の失効・再作成はしません。「移行して復旧」は、現在の証明書が使えずインストール証明書だけが登録済みの場合用で、接続・最新版の取得を確認してからインストール証明書を失効し、新しい証明書の作成と本体の入れ直しまで一括で行います。どちらもデータは引き継がれ、LocalDevVPNとペアリングが必要です。書き出しは外部インストーラ（E-Sign等）用です。")
                 .font(.subheadline)
         }
             .alert("現在の証明書で本体を入れ直しますか？", isPresented: $showRecoveryConfirm) {
@@ -288,6 +300,14 @@ struct HostAccountSettingsView: View {
                 Button("キャンセル", role: .cancel) {}
             } message: {
                 Text("最新版のStickContainerをダウンロードし、現在の証明書で署名して本体に上書きインストールします。証明書の失効・再作成はしません。アプリのデータは引き継がれます。\n\nLocalDevVPNをオンにして、完了するまでこのアプリを終了しないでください。")
+            }
+            .alert("移行して復旧しますか？", isPresented: $showMigrationRecoveryConfirm) {
+                Button("失効して作り直し、本体を入れ直す", role: .destructive) {
+                    HostRecoveryRunner.start(allowMigration: true)
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("現在の証明書が使える場合は、そのまま本体を入れ直します。登録済みなのがインストール証明書だけの場合は、接続と最新版のダウンロードを確認してから、その証明書を失効して新しい証明書を作成し、本体を新しい証明書で入れ直します。\n\n失効した証明書で署名した他のアプリは起動できなくなります。アプリのデータは引き継がれます。LocalDevVPNをオンにして、完了するまでこのアプリを終了しないでください。")
             }
     }
 
@@ -766,6 +786,9 @@ final class HostRecoveryState: ObservableObject {
     @Published var fraction: Double = -1
     @Published var message: String?
     @Published var errorMessage: String?
+    /// Which entry point the running recovery used; read by
+    /// the C completion callback (which cannot capture).
+    var activeAllowMigration = false
 
     private init() {}
 }
@@ -790,9 +813,10 @@ enum HostRecoveryRunner {
 
     private static var handle: UnsafeMutableRawPointer?
 
-    static func start() {
+    static func start(allowMigration: Bool = false) {
         let state = HostRecoveryState.shared
         guard !state.isWorking else { return }
+        state.activeAllowMigration = allowMigration
         state.message = nil
         state.errorMessage = nil
         state.statusText = "準備しています…"
@@ -810,7 +834,10 @@ enum HostRecoveryRunner {
             state.errorMessage = "StickStoreの部品を読み込めませんでした。コード署名の検証で止められている可能性があります。外部インストーラ（iloader等）で本体を入れ直してください。\n（\(detail)）"
             return
         }
-        guard let symbol = dlsym(handle, "StickStoreReinstallHostWithCurrentCertificate") else {
+        let symbolName = allowMigration
+            ? "StickStoreMigrateHostToOwnCertificate"
+            : "StickStoreReinstallHostWithCurrentCertificate"
+        guard let symbol = dlsym(handle, symbolName) else {
             let detail = dlerror().map { String(cString: $0) } ?? "不明なエラー"
             state.statusText = nil
             state.errorMessage = "復旧の入口が見つかりませんでした。外部インストーラで本体を入れ直してください。\n（\(detail)）"
@@ -839,8 +866,23 @@ enum HostRecoveryRunner {
                     if let copied {
                         state.errorMessage = copied
                     } else {
-                        state.message = "本体を現在の証明書で入れ直しました。アプリを再起動すると、証明書が「一致」になっているはずです。"
+                        // Reflect the certificate that just
+                        // signed the host into the JIT-less
+                        // slot as well, so the diagnostic does
+                        // not keep showing the old (possibly
+                        // revoked) certificate after relaunch.
+                        if let p12 = CertMirror.developerP12(),
+                           ALTCertificate(p12Data: p12, password: CertMirror.developerP12Password) != nil {
+                            LCUtils.appGroupUserDefault.set(p12, forKey: "LCCertificateData")
+                            LCUtils.appGroupUserDefault.set(CertMirror.developerP12Password, forKey: "LCCertificatePassword")
+                            LCUtils.appGroupUserDefault.set(NSDate.now, forKey: "LCCertificateUpdateDate")
+                            UserDefaults.standard.set(LCSharedUtils.appGroupID(), forKey: "LCAppGroupID")
+                        }
+                        state.message = state.activeAllowMigration
+                            ? "移行して復旧しました。アプリを再起動すると、証明書が「一致」になっているはずです。"
+                            : "本体を現在の証明書で入れ直しました。アプリを再起動すると、証明書が「一致」になっているはずです。"
                     }
+                    state.activeAllowMigration = false
                 }
             }
         )
