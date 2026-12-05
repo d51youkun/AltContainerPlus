@@ -53,6 +53,7 @@ enum ACPStoreBridge {
     }
 }
 
+@available(iOS 16.0, *)
 struct RefreshAllAppsIntent: AppIntent {
     static var title: LocalizedStringResource = "すべてのアプリをリフレッシュ"
     static var description = IntentDescription("内蔵ストア（StickContainer）で、ストア経由でインストールしたアプリをすべて再署名して再インストールします。VPN（LocalDevVPNなど）の接続とペアリングファイルが必要です。")
@@ -66,6 +67,7 @@ struct RefreshAllAppsIntent: AppIntent {
     }
 }
 
+@available(iOS 16.0, *)
 struct StickContainerShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
