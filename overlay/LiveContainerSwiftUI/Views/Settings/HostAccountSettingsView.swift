@@ -22,6 +22,24 @@
 import SwiftUI
 import UIKit
 
+extension View {
+    /// `scrollContentBackground` needs iOS 16, but the host
+    /// still deploys to iOS 15. On iOS 16+ this hides the
+    /// form's own (translucent glass) scroll background so
+    /// the opaque grouped background behind the rows is what
+    /// shows; on iOS 15 it is a no-op. Used by the overlay
+    /// settings screens and by the patched upstream
+    /// LCSettingsView / LCJITLessDiagnoseView (same module).
+    @ViewBuilder
+    func stikHiddenScrollBackground() -> some View {
+        if #available(iOS 16.0, *) {
+            self.scrollContentBackground(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
 struct HostAccountSettingsView: View {
     @StateObject private var accountStore = AccountStore()
     @ObservedObject private var recovery = HostRecoveryState.shared
@@ -70,11 +88,11 @@ struct HostAccountSettingsView: View {
         // are correct. Killing implicit animations stops
         // row insertion/removal and label swaps (spinner
         // <-> text) from crossfading into doubled text on
-        // state changes. scrollContentBackground(.hidden)
-        // plus the opaque background stops the previous
-        // screen showing through the form during
+        // state changes. Hiding the scroll content
+        // background plus the opaque background stops the
+        // previous screen showing through the form during
         // navigation transitions.
-        .scrollContentBackground(.hidden)
+        .stikHiddenScrollBackground()
         .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil

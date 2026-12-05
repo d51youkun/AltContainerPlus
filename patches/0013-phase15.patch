@@ -14,7 +14,7 @@ index 434803e..b28bd16 100644
 +            // navigation transitions and scrolling, reading
 +            // as doubled text; container-level
 +            // listRowBackground alone never reached the rows.
-+            .scrollContentBackground(.hidden)
++            .stikHiddenScrollBackground()
              .background(Color(uiColor: .systemGroupedBackground))
              .transaction { transaction in
                  transaction.animation = nil
@@ -30,7 +30,7 @@ index 434803e..b28bd16 100644
 +            // navigation transitions and scrolling, reading
 +            // as doubled text; container-level
 +            // listRowBackground alone never reached the rows.
-+            .scrollContentBackground(.hidden)
++            .stikHiddenScrollBackground()
              .background(Color(uiColor: .systemGroupedBackground))
              .transaction { transaction in
                  transaction.animation = nil
@@ -50,7 +50,7 @@ index 4d43be6..6bbdae4 100644
 +            // navigation transitions and scrolling, reading
 +            // as doubled text; container-level
 +            // listRowBackground alone never reached the rows.
-+            .scrollContentBackground(.hidden)
++            .stikHiddenScrollBackground()
              .background(Color(uiColor: .systemGroupedBackground))
              .transaction { transaction in
                  transaction.animation = nil

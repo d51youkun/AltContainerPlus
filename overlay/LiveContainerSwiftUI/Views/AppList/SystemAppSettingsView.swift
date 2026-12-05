@@ -241,7 +241,7 @@ struct SystemAppSettingsView: View {
         // listRowBackground never reached the rows), and an
         // opaque scroll background so the previous screen
         // does not show through during transitions.
-        .scrollContentBackground(.hidden)
+        .stikHiddenScrollBackground()
         .background(Color(uiColor: .systemGroupedBackground))
         .transaction { transaction in
             transaction.animation = nil
