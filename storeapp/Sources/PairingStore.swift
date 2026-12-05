@@ -25,8 +25,17 @@ enum PairingError: LocalizedError {
 }
 
 enum PairingStore {
+    /// The store guest's Documents, from either side
+    /// (9.5.2). FileManager's documentDirectory is the
+    /// guest's Documents only while running as the guest;
+    /// the host-side recovery runs this code from the host
+    /// process, where documentDirectory is the HOST's
+    /// Documents and the seeded pairing file would not be
+    /// found. storeHome resolves to the same physical
+    /// directory from both sides.
     static var documentsURL: URL {
-        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Documents", isDirectory: true)
     }
 
     /// File names checked, in order. The host seeds the first two.

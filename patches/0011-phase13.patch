@@ -1,0 +1,129 @@
+diff --git a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+index 60b5f5c..28e2f10 100644
+--- a/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
++++ b/LiveContainerSwiftUI/Views/AppList/LCAppListView.swift
+@@ -72,6 +72,12 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+     @State private var isNavigationActive = false
+     
+     @State private var helpPresent = false
++
++    // StickContainer 9.5.2: pre-launch warning when the
++    // store is expected to die seconds after opening
++    // (certificate mismatch / previous launch interrupted).
++    @State private var showStoreLaunchWarning = false
++    @State private var storeLaunchWarningMessage = ""
+     
+     @State private var customSortViewPresent = false
+     
+@@ -150,7 +156,7 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+                                 isStore: true,
+                                 appInfo: BuiltInStoreAppInfo.shared
+                             ) {
+-                                LCUtils.openStore(delegate: self)
++                                openStoreWithGuard()
+                             }
+                         }
+                         if UserDefaults.stikDebugExist() {
+@@ -251,12 +257,20 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+             }
+             
+             .navigationTitle("lc.appList.myApps".loc)
++            .alert("StickStoreを開く前に", isPresented: $showStoreLaunchWarning) {
++                Button("開く") {
++                    LCUtils.openStore(delegate: self)
++                }
++                Button("キャンセル", role: .cancel) {}
++            } message: {
++                Text(storeLaunchWarningMessage)
++            }
+             .toolbar {
+                 ToolbarItem(placement: .topBarLeading) {
+                     HStack {
+                         if(UserDefaults.storeAppExist()) {
+                             Button {
+-                                LCUtils.openStore(delegate: self)
++                                openStoreWithGuard()
+                             } label: {
+                                 IconImageView(icon: BuiltInStoreAppInfo.shared.iconIsDarkIcon(darkModeIcon))
+                                     .frame(width: UIFont.preferredFont(forTextStyle: .body).lineHeight, height: UIFont.preferredFont(forTextStyle: .body).lineHeight)
+@@ -678,6 +692,21 @@ struct LCAppListView : View, LCAppBannerDelegate, LCAppModelDelegate {
+         }
+     }
+ 
++    // StickContainer 9.5.2: warn explicitly before opening
++    // StickStore when it is expected to die seconds after
++    // launch (certificate mismatch, or the previous launch
++    // was interrupted). A silent exit explains nothing;
++    // the warning names the state and the recovery route,
++    // and opening anyway stays possible (safe mode).
++    func openStoreWithGuard() {
++        if let warning = StickStoreLaunchGuard.warningMessage {
++            storeLaunchWarningMessage = warning
++            showStoreLaunchWarning = true
++        } else {
++            LCUtils.openStore(delegate: self)
++        }
++    }
++
+     func onAppear() {
+         // StickContainer: guest local notifications are
+         // delivered under this app's identity; hold the
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+index 9e34789..6497bdf 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCJITLessDiagnoseView.swift
+@@ -81,8 +81,11 @@ struct LCEntitlementView : View {
+                         .font(.system(.subheadline, design: .monospaced))
+                 }
+             }
+-            // StickContainer 9.5.1: see LCSettingsView.
+-            .padding(.horizontal, 8)
++            // StickContainer 9.5.2: see LCSettingsView
++            // (text-overlap mitigation).
++            .transaction { transaction in
++                transaction.animation = nil
++            }
+             .navigationTitle(isLiveProcess ? "LiveProcess Entitlements" : "LiveContainer Entitlements")
+             .navigationBarTitleDisplayMode(.inline)
+         } else {
+@@ -319,8 +322,11 @@ struct LCJITLessDiagnoseView : View {
+                 }
+ 
+             }
+-            // StickContainer 9.5.1: see LCSettingsView.
+-            .padding(.horizontal, 8)
++            // StickContainer 9.5.2: see LCSettingsView
++            // (text-overlap mitigation).
++            .transaction { transaction in
++                transaction.animation = nil
++            }
+             .navigationTitle("lc.settings.jitlessDiagnose".loc)
+             .navigationBarTitleDisplayMode(.inline)
+             .toolbar {
+diff --git a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+index 0e5a639..424395f 100644
+--- a/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
++++ b/LiveContainerSwiftUI/Views/Settings/LCSettingsView.swift
+@@ -489,12 +489,16 @@ struct LCSettingsView: View {
+                     }
+                 }
+             }
+-            // StickContainer 9.5.1: on iPad / iOS 27 the
+-            // grouped Form content can clip at the leading
+-            // edge and ghost while scrolling. Keep a small
+-            // horizontal inset so row text is never flush
+-            // with the screen edge.
+-            .padding(.horizontal, 8)
++            // StickContainer 9.5.2: text-overlap mitigation.
++            // Padding the Form (9.5.1) insets its scroll view
++            // and ghosted/doubled row text while scrolling on
++            // iPad; the grouped form's own insets are correct.
++            // Killing implicit animations stops row
++            // insertion/removal and label swaps from
++            // crossfading into doubled text on state changes.
++            .transaction { transaction in
++                transaction.animation = nil
++            }
+             .navigationBarTitle("lc.tabView.settings".loc)
+             .alert("lc.common.error".loc, isPresented: $errorShow){
+             } message: {

@@ -965,6 +965,45 @@ final class AccountStore: ObservableObject {
         }
     }
 
+    /// Fetches a fresh provisioning profile for the host's
+    /// bundle ID from Apple (9.5.2, for the host settings
+    /// export). The embedded profile cannot serve as the
+    /// exported pair's profile in the mismatch state: it
+    /// was issued for the revoked install certificate, so
+    /// an external installer given that profile plus the
+    /// current .p12 would reject the pair. A freshly
+    /// fetched profile is issued for the team's current
+    /// certificate — the one whose .p12 is exported
+    /// alongside it.
+    func fetchHostProvisioningProfileData() async throws -> Data {
+        guard let hostBundleID = InstallIdentity.current()?.hostBundleIdentifier else {
+            throw NSError(domain: "StickContainer", code: -45, userInfo: [NSLocalizedDescriptionKey: "本体のバンドルIDを読み取れませんでした（プロファイルが見つかりません）。"])
+        }
+        let (_, session, team) = try await ensureSession()
+        let appIDs = try await AltAPI.fetchAppIDs(team: team, session: session)
+        // Same tolerant matching as the signing pipeline:
+        // case-insensitive, optional "<TEAMID>." prefix, and
+        // the on-device ID may carry a ".<TEAMID>" suffix
+        // another installer appended.
+        let appID = appIDs.first { candidate in
+            let registered = candidate.bundleIdentifier
+            if registered.caseInsensitiveCompare(hostBundleID) == .orderedSame {
+                return true
+            }
+            let prefix = team.identifier + "."
+            if registered.lowercased().hasPrefix(prefix.lowercased()),
+               String(registered.dropFirst(prefix.count)).caseInsensitiveCompare(hostBundleID) == .orderedSame {
+                return true
+            }
+            return hostBundleID.lowercased().hasPrefix(registered.lowercased() + ".")
+        }
+        guard let appID else {
+            throw NSError(domain: "StickContainer", code: -46, userInfo: [NSLocalizedDescriptionKey: "本体のApp ID（\(hostBundleID)）がこのチームに登録されていません。インストール時と同じApple IDでサインインしているか確認してください。"])
+        }
+        let profile = try await AltAPI.fetchProvisioningProfile(for: appID, team: team, session: session)
+        return profile.data
+    }
+
     /// Returns a live (account, session, team), re-authenticating from
     /// the stored credentials when there is no in-memory session.
     func ensureSession() async throws -> (account: ALTAccount, session: ALTAppleAPISession, team: ALTTeam) {

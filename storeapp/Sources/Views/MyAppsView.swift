@@ -32,6 +32,13 @@ struct MyAppsView: View {
     @State private var confirmUninstall: DeviceLink.InstalledAppInfo?
     @State private var importingIPA = false
     @State private var otherAppsExpanded = false
+    /// Safe mode (9.5.2): the previous launch died during
+    /// deferred launch work, so this launch runs none of it
+    /// automatically. The banner below offers each step
+    /// manually; leaving safe mode runs them and marks the
+    /// launch complete.
+    @State private var isSafeMode = LaunchDiagnostics.isSafeModeLaunch
+    @State private var safeModeStep = LaunchDiagnostics.safeModeInterruptedStep
 
     private var records: [String: RefreshRegistry.Record] {
         // uniquingKeysWith, not uniqueKeysWithValues (9.4.9):
@@ -103,6 +110,10 @@ struct MyAppsView: View {
 
                     StikSearchField(text: $searchText, prompt: "検索")
 
+                    if isSafeMode {
+                        safeModeBanner
+                    }
+
                     if let errorText {
                         Text(errorText)
                             .stikMessage(.red)
@@ -138,6 +149,10 @@ struct MyAppsView: View {
                     .padding(.bottom, 100)
             }
             .task {
+                // Safe mode (9.5.2): no automatic device FFI,
+                // inbox or source work at all. The banner's
+                // buttons run each step manually.
+                guard !isSafeMode else { return }
                 // Safe launch (9.5.1): do not call the device
                 // FFI, consume the inbox or fetch sources until
                 // the first screen has had a chance to render.
@@ -155,6 +170,7 @@ struct MyAppsView: View {
                 // already open when the file arrived.
                 await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
                 if sourceStore.sources.isEmpty {
+                    LaunchDiagnostics.step("ソース更新")
                     await sourceStore.refresh()
                 }
             }
@@ -191,6 +207,89 @@ struct MyAppsView: View {
             return days > 0 ? "あと\(days)日" : "期限切れあり"
         }
         return accountStore.isSignedIn ? "サインイン中" : "未サインイン"
+    }
+
+    /// Safe-mode banner (9.5.2). The previous launch died
+    /// during deferred launch work, so this launch skipped
+    /// all of it. Each step can be run manually here; the
+    /// breadcrumb recorded before each step names the one
+    /// that kills the process, if any still does. Returning
+    /// to normal launch runs the remaining steps and marks
+    /// the launch complete.
+    @ViewBuilder
+    private var safeModeBanner: some View {
+        StikCard {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("セーフモードで起動しています")
+                    .font(.headline)
+                    .foregroundStyle(.orange)
+                Text("前回の起動は「\(safeModeStep ?? "開始直後")」の途中でアプリが終了したため、自動処理を止めています。下のボタンで1つずつ実行できます。設定タブやアカウントタブは通常どおり使えます。")
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
+                safeModeButton("アプリ一覧を取得（デバイス接続）") {
+                    load()
+                }
+                safeModeButton("ソースを更新") {
+                    Task {
+                        LaunchDiagnostics.step("ソース更新（手動）")
+                        await sourceStore.refresh()
+                    }
+                }
+                safeModeButton("証明書を確認") {
+                    Task {
+                        LaunchDiagnostics.step("証明書ensure（手動）")
+                        await accountStore.ensureSigningCertificate()
+                    }
+                }
+                Button {
+                    exitSafeMode()
+                } label: {
+                    Text("通常起動に戻す")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+            .padding(16)
+        }
+    }
+
+    private func safeModeButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title)
+                    .font(.body.weight(.semibold))
+                Spacer()
+                Image(systemName: "play.circle")
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+    }
+
+    /// Leaves safe mode: runs the deferred launch steps
+    /// now and marks the launch complete. If a step kills
+    /// the process, the log stays BEGIN-without-END and
+    /// the next launch is safe mode again.
+    private func exitSafeMode() {
+        LaunchDiagnostics.exitSafeMode()
+        isSafeMode = false
+        Task {
+            LaunchDiagnostics.step("起動タスク開始")
+            await StoreInboxRunner.run(coordinator: coordinator, accountStore: accountStore, importedStore: importedStore)
+            if accountStore.isSignedIn {
+                LaunchDiagnostics.step("証明書ensure")
+                await accountStore.ensureSigningCertificate()
+            }
+            if apps.isEmpty { load() }
+            if sourceStore.sources.isEmpty {
+                LaunchDiagnostics.step("ソース更新")
+                await sourceStore.refresh()
+            }
+            LaunchDiagnostics.end()
+        }
     }
 
     // MARK: Sections

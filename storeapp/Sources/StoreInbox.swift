@@ -16,8 +16,14 @@ import Foundation
 
 enum StoreInbox {
     static var inboxURL: URL {
-        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return documents.appendingPathComponent("Inbox", isDirectory: true)
+        // storeHome-based (9.5.2) so this resolves to the
+        // same physical folder from the host process (where
+        // documentDirectory is the host's Documents) as from
+        // the store guest. The host's App Intent already
+        // writes to Documents/Store/Documents/Inbox.
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Documents", isDirectory: true)
+            .appendingPathComponent("Inbox", isDirectory: true)
     }
 
     static var refreshRequestURL: URL { inboxURL.appendingPathComponent("refresh-all.request") }

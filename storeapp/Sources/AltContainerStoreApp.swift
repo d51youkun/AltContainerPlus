@@ -30,6 +30,18 @@ struct AltContainerStoreApp: App {
                 .environmentObject(coordinator)
                 .tint(SettingsStore.accentColor)
                 .task {
+                    // Safe mode (9.5.2): the previous launch
+                    // died mid-sequence (on device: UI shown,
+                    // dead 1-2 seconds later as the delayed
+                    // work started, every launch). Run NO
+                    // automatic deferred work; MyApps shows a
+                    // banner offering each step manually, so
+                    // the store stays up and the killing step
+                    // can be identified instead of looping.
+                    if LaunchDiagnostics.isSafeModeLaunch {
+                        LaunchDiagnostics.step("セーフモードのため自動処理を停止")
+                        return
+                    }
                     // Safe launch (9.5.1): let the first screen
                     // render before inbox handling or certificate
                     // preparation. If the guest is being killed

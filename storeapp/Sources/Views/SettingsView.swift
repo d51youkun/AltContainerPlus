@@ -42,7 +42,7 @@ struct SettingsView: View {
     @State private var certificateMessage: String?
 
     @State private var targetIP: String = SettingsStore.targetIP
-    @State private var pairingPort: String = UserDefaults.standard.string(forKey: SettingsStore.remotePairingPortKey) ?? ""
+    @State private var pairingPort: String = SettingsStore.remotePairingPortOverride
     @State private var customAnisette: String = SettingsStore.anisetteServerIsManual ? (SettingsStore.preferredAnisetteServer?.absoluteString ?? "") : ""
     @State private var accentName: String = SettingsStore.accentName
 
@@ -306,7 +306,7 @@ struct SettingsView: View {
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .onChange(of: targetIP) { _, newValue in
-                                UserDefaults.standard.set(newValue, forKey: SettingsStore.targetIPKey)
+                                SettingsStore.targetIP = newValue
                                 DeviceLink.shared.disconnect()
                             }
                     }
@@ -317,7 +317,7 @@ struct SettingsView: View {
                             .multilineTextAlignment(.trailing)
                             .keyboardType(.numberPad)
                             .onChange(of: pairingPort) { _, newValue in
-                                UserDefaults.standard.set(newValue, forKey: SettingsStore.remotePairingPortKey)
+                                SettingsStore.remotePairingPortOverride = newValue
                                 DeviceLink.shared.disconnect()
                             }
                     }
@@ -495,7 +495,7 @@ struct SettingsView: View {
                     HStack {
                         Text("バージョン")
                         Spacer()
-                        Text("1.0.0（StickStore 9.5.1）")
+                        Text("1.0.0（StickStore 9.5.2）")
                             .foregroundStyle(.secondary)
                     }
                     Text("StickStoreは、StickContainerに内蔵されたストアアプリです。署名・インストール・リフレッシュを担当します。署名まわりはAltStoreのAltSign、デバイス接続はStikDebugのideviceライブラリを使っています。")

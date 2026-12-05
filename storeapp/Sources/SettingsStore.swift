@@ -19,10 +19,43 @@ enum SettingsStore {
     static let accentKey = "accentColorName"
 
     /// The device's address inside the LocalDevVPN tunnel.
+    /// Stored in SharedAccountStorage (9.5.2) so the
+    /// host-side recovery — which runs this machinery from
+    /// the host process, where UserDefaults.standard is the
+    /// host's defaults, not the store guest's — reaches the
+    /// same address. The legacy UserDefaults value is read
+    /// once as a fallback and migrated on write.
     static var targetIP: String {
-        let stored = UserDefaults.standard.string(forKey: targetIPKey)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return (stored?.isEmpty == false) ? stored! : "10.7.0.1"
+        get {
+            if let stored = SharedAccountStorage.load().targetDeviceIP?
+                .trimmingCharacters(in: .whitespacesAndNewlines),
+               !stored.isEmpty {
+                return stored
+            }
+            let legacy = UserDefaults.standard.string(forKey: targetIPKey)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            return (legacy?.isEmpty == false) ? legacy! : "10.7.0.1"
+        }
+        set {
+            SharedAccountStorage.update { $0.targetDeviceIP = newValue }
+            UserDefaults.standard.set(newValue, forKey: targetIPKey)
+        }
+    }
+
+    /// Manual RemotePairing port override (empty = Bonjour
+    /// discovery with the 49152 fallback). Shared for the
+    /// same reason as targetIP.
+    static var remotePairingPortOverride: String {
+        get {
+            if let stored = SharedAccountStorage.load().remotePairingPort {
+                return stored
+            }
+            return UserDefaults.standard.string(forKey: remotePairingPortKey) ?? ""
+        }
+        set {
+            SharedAccountStorage.update { $0.remotePairingPort = newValue }
+            UserDefaults.standard.set(newValue, forKey: remotePairingPortKey)
+        }
     }
 
     // The anisette preference lives in SharedAccountStorage so

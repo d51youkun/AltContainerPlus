@@ -47,6 +47,12 @@ final class InstallCoordinator: ObservableObject {
         // finishing (crash / jetsam) left its breadcrumb log
         // behind; name the exact step it died in instead of
         // the user only seeing the app vanish.
+        // Store guest only (9.5.2): the host-side recovery
+        // creates a coordinator in the host process, and
+        // consuming the notice there would eat the message
+        // the store UI is supposed to show (and the recovery
+        // run writes its own breadcrumb log anyway).
+        guard SharedAccountStorage.isStoreGuest else { return }
         if let interruptedStep = RefreshDiagnostics.consumeInterruptedStep() {
             errorMessage = "前回のインストール／リフレッシュは「\(interruptedStep)」の途中でアプリが終了しました。もう一度お試しください。繰り返す場合は、この文言をそのまま報告してください。"
         } else if let launchStep = LaunchDiagnostics.consumeInterruptedStep() {

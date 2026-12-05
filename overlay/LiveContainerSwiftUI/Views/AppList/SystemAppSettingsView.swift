@@ -108,6 +108,28 @@ struct SystemAppSettingsView: View {
         colorScheme == .dark ? .Dark : .Light
     }
 
+    private var storeLaunchStateText: String {
+        switch LaunchDiagnostics.previousLaunchState() {
+        case .unknown:
+            return "記録なし"
+        case .completed:
+            return "正常に起動完了"
+        case .interrupted(let step):
+            return "「\(step)」で終了"
+        }
+    }
+
+    private var storeLaunchStateColor: Color {
+        switch LaunchDiagnostics.previousLaunchState() {
+        case .unknown:
+            return .secondary
+        case .completed:
+            return .green
+        case .interrupted:
+            return .red
+        }
+    }
+
     var body: some View {
         Form {
             Section {
@@ -133,6 +155,25 @@ struct SystemAppSettingsView: View {
                     openAction()
                 } label: {
                     Label("開く", systemImage: "play.fill")
+                }
+                if isStore {
+                    // Last-launch state from the store's
+                    // breadcrumb log (9.5.2), readable here
+                    // even when the store dies seconds after
+                    // opening and never shows it itself.
+                    HStack {
+                        Text("前回起動")
+                        Spacer()
+                        Text(storeLaunchStateText)
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(storeLaunchStateColor)
+                            .multilineTextAlignment(.trailing)
+                    }
+                    if case .interrupted = LaunchDiagnostics.previousLaunchState() {
+                        Text("前回は途中で終了しました。次回起動時はセーフモード（自動処理を止めた状態）で開きます。証明書不一致が疑われる場合は、設定のApple ID画面にある「復旧」から現在の証明書で本体を入れ直してください。")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.red)
+                    }
                 }
             } header: {
                 Text("システムアプリ")
@@ -190,6 +231,11 @@ struct SystemAppSettingsView: View {
                     Text("ペアリングファイルは本体・StickStoreと共有されます。JITの有効化はStikDebug内から行います。")
                 }
             }
+        }
+        // Text-overlap mitigation (9.5.2): no implicit
+        // animations on form content changes.
+        .transaction { transaction in
+            transaction.animation = nil
         }
         .navigationTitle(name)
         .navigationBarTitleDisplayMode(.inline)

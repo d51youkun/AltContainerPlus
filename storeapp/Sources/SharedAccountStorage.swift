@@ -72,6 +72,14 @@ enum SharedAccountStorage {
         var preferredAnisetteServer: String?
         var anisetteServerIsManual: Bool = false
         var anisettePriorityAligned: Bool = false
+        // Device tunnel target (9.5.2). Optional so older
+        // accounts.json files still decode. Shared because
+        // the host-side recovery (which runs the store's
+        // install machinery from the host process, where
+        // UserDefaults is the host's) must reach the same
+        // tunnel address the store was configured with.
+        var targetDeviceIP: String?
+        var remotePairingPort: String?
     }
 
     /// True when running as the store guest (or standalone
@@ -148,16 +156,33 @@ enum SharedAccountStorage {
 /// Launch breadcrumbs (9.4.9; moved here in 9.5.0 so
 /// AccountStore — compiled into both host and store — can
 /// start the log before any other store object exists.
-/// The host never calls it; only the store brackets its
-/// launch). The StickStore launch crash
-/// ("開いた瞬間") left no trace: RefreshDiagnostics only
-/// covers install/refresh runs. This log brackets the launch
-/// sequence instead — begin() in AccountStore.init (the
-/// earliest store object created at launch),
-/// step() at each launch phase, end() once the App-level
-/// launch task (inbox + certificate ensure) completes. If a
-/// launch dies mid-sequence, the next launch finds BEGIN
-/// without END and names the last step reached.
+/// The host never calls begin(); only the store brackets
+/// its launch, but the host READS the log (9.5.2) so a
+/// store that dies seconds after opening is no longer a
+/// silent exit: the host settings name the step it died
+/// in). The StickStore launch crash ("開いた瞬間") left
+/// no trace: RefreshDiagnostics only covers install/
+/// refresh runs. This log brackets the launch sequence
+/// instead — begin() in AccountStore.init (the earliest
+/// store object created at launch), step() at each launch
+/// phase, end() once the App-level launch task (inbox +
+/// certificate ensure) completes. If a launch dies
+/// mid-sequence, the next launch finds BEGIN without END
+/// and names the last step reached.
+///
+/// Safe mode (9.5.2): on device (9.5.1) the store showed
+/// its UI and died 1-2 seconds later, right as the
+/// delayed launch work started, every single launch —
+/// so the user could never reach the settings that would
+/// fix it. When begin() finds the previous launch
+/// interrupted, this launch is a safe-mode launch: the
+/// App/MyApps launch tasks skip all automatic deferred
+/// work (device FFI, inbox, source fetch, certificate
+/// ensure) and MyApps offers each step as a manual button
+/// instead. Safe mode persists across launches (the log
+/// stays BEGIN-without-END) until the user explicitly
+/// returns to normal launch and the deferred steps
+/// complete.
 enum LaunchDiagnostics {
     private static var fileURL: URL {
         SharedAccountStorage.storeHome
@@ -168,10 +193,58 @@ enum LaunchDiagnostics {
     private static let lock = NSLock()
     private static let interruptedKey = "interruptedLaunchStep"
     private static var beginDate: Date?
+    private static var safeMode = false
+    private static var safeModeReasonStep: String?
+
+    /// True when this launch is a safe-mode launch (the
+    /// previous launch died mid-sequence). Only meaningful
+    /// in the store guest after begin().
+    static var isSafeModeLaunch: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return safeMode
+    }
+
+    /// The step the previous launch died in, when this is a
+    /// safe-mode launch. Shown in the safe-mode banner.
+    static var safeModeInterruptedStep: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return safeModeReasonStep
+    }
+
+    /// What the last recorded launch looks like from the
+    /// log file. Readable from the host (9.5.2): the store
+    /// home is inside the host container, so the host can
+    /// name the step the store died in even when the store
+    /// itself never stays up long enough to show it.
+    enum PreviousLaunchState {
+        case unknown
+        case completed
+        case interrupted(step: String)
+    }
+
+    static func previousLaunchState() -> PreviousLaunchState {
+        guard let contents = try? String(contentsOf: fileURL, encoding: .utf8) else {
+            return .unknown
+        }
+        let lines = contents.split(separator: "\n").map(String.init)
+        guard let beginIndex = lines.lastIndex(where: { $0.hasPrefix("BEGIN") }) else {
+            return .unknown
+        }
+        if lines[beginIndex...].contains(where: { $0.hasPrefix("END") }) {
+            return .completed
+        }
+        let lastStep = lines[beginIndex...]
+            .last(where: { $0.hasPrefix("STEP ") })
+            .map { String($0.dropFirst("STEP ".count)) } ?? "開始直後"
+        return .interrupted(step: lastStep)
+    }
 
     /// Starts a fresh launch log. If the previous launch left
     /// BEGIN without END, its last step is stashed for
-    /// consumeInterruptedStep() before the log is reset.
+    /// consumeInterruptedStep() before the log is reset, and
+    /// this launch becomes a safe-mode launch.
     static func begin() {
         // Store guest only (9.5.0): AccountStore also runs in
         // the host (shared sources), and a host-side begin()
@@ -181,19 +254,35 @@ enum LaunchDiagnostics {
         lock.lock()
         defer { lock.unlock() }
         beginDate = Date()
-        if let contents = try? String(contentsOf: fileURL, encoding: .utf8) {
-            let lines = contents.split(separator: "\n").map(String.init)
-            if let beginIndex = lines.lastIndex(where: { $0.hasPrefix("BEGIN") }),
-               !lines[beginIndex...].contains(where: { $0.hasPrefix("END") }) {
-                let lastStep = lines[beginIndex...]
-                    .last(where: { $0.hasPrefix("STEP ") })
-                    .map { String($0.dropFirst("STEP ".count)) } ?? "開始直後"
-                UserDefaults.standard.set(lastStep, forKey: interruptedKey)
-            }
+        if case .interrupted(let lastStep) = previousLaunchState() {
+            UserDefaults.standard.set(lastStep, forKey: interruptedKey)
+            safeMode = true
+            safeModeReasonStep = lastStep
         }
         let dir = fileURL.deletingLastPathComponent()
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try? "BEGIN launch\n".write(to: fileURL, atomically: true, encoding: .utf8)
+        var header = "BEGIN launch\n"
+        if safeMode {
+            header += "STEP セーフモード（前回: \(safeModeReasonStep ?? "開始直後")）\n"
+        }
+        try? header.write(to: fileURL, atomically: true, encoding: .utf8)
+    }
+
+    /// Leaves safe mode at the user's explicit request
+    /// (9.5.2): clears the in-memory flag so the banner can
+    /// dismiss. Deliberately does NOT write END: the caller
+    /// runs the deferred launch steps right after this and
+    /// calls end() when they complete, so if a step kills
+    /// the process again the log is still BEGIN-without-END
+    /// and the next launch is safe mode again instead of
+    /// returning to the crash loop.
+    static func exitSafeMode() {
+        guard SharedAccountStorage.isStoreGuest else { return }
+        lock.lock()
+        defer { lock.unlock() }
+        safeMode = false
+        safeModeReasonStep = nil
+        append("STEP セーフモード解除\n")
     }
 
     /// How much longer launch work should wait so the first

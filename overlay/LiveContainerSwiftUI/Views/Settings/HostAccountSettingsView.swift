@@ -20,9 +20,11 @@
 //
 
 import SwiftUI
+import UIKit
 
 struct HostAccountSettingsView: View {
     @StateObject private var accountStore = AccountStore()
+    @ObservedObject private var recovery = HostRecoveryState.shared
 
     @State private var appleID = ""
     @State private var password = ""
@@ -37,15 +39,29 @@ struct HostAccountSettingsView: View {
     /// showing: what creating a new certificate would have
     /// to revoke first.
     @State private var newCertificateRequirement: AccountStore.NewCertificateRevocationRequirement?
+    @State private var showRecoveryConfirm = false
+    @State private var exportItems: [URL] = []
+    @State private var showExportSheet = false
+    @State private var isExporting = false
 
     var body: some View {
         Form {
             currentAccountSection
+            recoverySection
             savedAccountsSection
             addAccountSection
         }
         .environment(\.defaultMinListRowHeight, 54)
-        .padding(.horizontal, 8)
+        // Text-overlap mitigation (9.5.2): padding a Form
+        // insets its scroll view and produced ghosted /
+        // doubled row text while scrolling on iPad; the
+        // grouped form's own insets are correct. Killing
+        // implicit animations stops row insertion/removal
+        // and label swaps (spinner <-> text) from
+        // crossfading into doubled text on state changes.
+        .transaction { transaction in
+            transaction.animation = nil
+        }
         .navigationTitle("Apple ID")
         .task {
             accountStore.reloadSharedState()
@@ -55,6 +71,9 @@ struct HostAccountSettingsView: View {
             if accountStore.isSignedIn, accountStore.hasDeveloperCertificate {
                 applyExistingCertificate()
             }
+        }
+        .sheet(isPresented: $showExportSheet) {
+            ActivityView(items: exportItems)
         }
         .alert("確認コード", isPresented: $accountStore.isVerificationCodeNeeded) {
             TextField("6桁のコード", text: $verificationCode)
@@ -99,7 +118,7 @@ struct HostAccountSettingsView: View {
                         .foregroundStyle(certificateInstalled ? .green : .orange)
                 }
                 if jitLessCertificateMatchesInstallProfile == false {
-                    Text("本体のプロファイル証明書とJITなしモード用証明書が一致していません。この状態ではJITなし診断やStickStore起動が失敗することがあります。証明書を再作成せず、現在の証明書で本体をリフレッシュ／再インストールしてください。StickStoreが開けない場合は、外部インストーラで本体を入れ直してください。")
+                    Text("本体のプロファイル証明書とJITなしモード用証明書が一致していません。この状態ではJITなし診断やStickStore起動が失敗することがあります。証明書を再作成せず、下の「復旧」から現在の証明書で本体を入れ直してください。")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.red)
                 } else if accountStore.certificateBlockedByInstallCertificate {
@@ -116,11 +135,11 @@ struct HostAccountSettingsView: View {
                 } label: {
                     if isWorking {
                         ProgressView()
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 28)
                     } else {
                         Text("証明書を用意して本体に設定")
                             .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity, minHeight: 28)
                     }
                 }
                 .buttonStyle(.borderedProminent)
@@ -181,6 +200,183 @@ struct HostAccountSettingsView: View {
             } message: {
                 Text(newCertificateConfirmationMessage)
             }
+    }
+
+    /// Recovery that does not depend on StickStore staying
+    /// up (9.5.2). In the certificate-mismatch state the
+    /// store guest dies seconds after opening, so the
+    /// store-side refresh/migration route is unreachable;
+    /// these actions run from the host instead.
+    @ViewBuilder
+    private var recoverySection: some View {
+        Section {
+            HStack {
+                Text("StickStore前回起動")
+                Spacer()
+                Text(storeLaunchStateText)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(storeLaunchStateColor)
+                    .multilineTextAlignment(.trailing)
+            }
+            if jitLessCertificateMatchesInstallProfile == false {
+                Text("証明書が不一致の状態です。下の「現在の証明書で本体を入れ直す」で、StickStoreを開かずに復旧できます。")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
+            }
+            Button {
+                showRecoveryConfirm = true
+            } label: {
+                if recovery.isWorking {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text(recovery.statusText ?? "処理中…")
+                            .font(.body.weight(.semibold))
+                            .lineLimit(2)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 28)
+                } else {
+                    Text("現在の証明書で本体を入れ直す")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .disabled(recovery.isWorking || isWorking || !accountStore.isSignedIn)
+            if recovery.isWorking {
+                if recovery.fraction >= 0 {
+                    ProgressView(value: recovery.fraction)
+                }
+                Button("キャンセル", role: .destructive) {
+                    HostRecoveryRunner.cancel()
+                }
+                .font(.body.weight(.semibold))
+            }
+            Button {
+                exportCertificateAndProfile()
+            } label: {
+                if isExporting {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                } else {
+                    Text("証明書とプロファイルを書き出す")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                }
+            }
+            .disabled(isExporting || recovery.isWorking)
+            if let recoveryMessage = recovery.message {
+                Text(recoveryMessage)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.green)
+            }
+            if let recoveryError = recovery.errorMessage {
+                Text(recoveryError)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.red)
+            }
+        } header: {
+            Text("復旧（StickStoreが開けないとき）")
+        } footer: {
+            Text("「現在の証明書で本体を入れ直す」は、最新版をダウンロードして現在の証明書で署名し、本体に上書きインストールします。証明書の失効・再作成はしません。データは引き継がれます。LocalDevVPNとペアリングが必要です。書き出しは外部インストーラ（E-Sign等）用で、現在の証明書（.p12、パスワードなし）とプロファイルを共有できます。")
+                .font(.subheadline)
+        }
+            .alert("現在の証明書で本体を入れ直しますか？", isPresented: $showRecoveryConfirm) {
+                Button("入れ直す") {
+                    HostRecoveryRunner.start()
+                }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("最新版のStickContainerをダウンロードし、現在の証明書で署名して本体に上書きインストールします。証明書の失効・再作成はしません。アプリのデータは引き継がれます。\n\nLocalDevVPNをオンにして、完了するまでこのアプリを終了しないでください。")
+            }
+    }
+
+    private var storeLaunchStateText: String {
+        switch LaunchDiagnostics.previousLaunchState() {
+        case .unknown:
+            return "記録なし"
+        case .completed:
+            return "正常に起動完了"
+        case .interrupted(let step):
+            return "「\(step)」で終了"
+        }
+    }
+
+    private var storeLaunchStateColor: Color {
+        switch LaunchDiagnostics.previousLaunchState() {
+        case .unknown:
+            return .secondary
+        case .completed:
+            return .green
+        case .interrupted:
+            return .red
+        }
+    }
+
+    /// Exports the current developer certificate (.p12,
+    /// empty password) plus a provisioning profile for the
+    /// host bundle ID, for external installers. The profile
+    /// is fetched fresh from Apple when signed in (the
+    /// embedded one was issued for the revoked install
+    /// certificate in the mismatch state and would not pair
+    /// with the current .p12); the embedded profile is the
+    /// fallback, with the mismatch spelled out in the
+    /// accompanying note.
+    private func exportCertificateAndProfile() {
+        isExporting = true
+        message = nil
+        errorMessage = nil
+        Task {
+            defer { isExporting = false }
+            guard let p12 = CertMirror.developerP12() else {
+                errorMessage = "書き出せる証明書がありません。先に「証明書を用意して本体に設定」で用意してください。"
+                return
+            }
+            var profileData: Data?
+            var profileNote = "プロファイルはAppleから取得した最新版です（現在の証明書用）。"
+            if accountStore.isSignedIn {
+                profileData = try? await accountStore.fetchHostProvisioningProfileData()
+            }
+            if profileData == nil {
+                profileData = InstallIdentity.embeddedProfileData()
+                profileNote = "プロファイルは本体に埋め込まれていたものです。証明書不一致の状態では、失効したインストール証明書用のため現在の.p12とは組み合わせられません。外部インストーラ側で同じチームのプロファイルを生成するか、Apple IDサインインで入れ直してください。"
+            }
+            let dir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("StickContainerCertificateExport", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            var urls: [URL] = []
+            let p12URL = dir.appendingPathComponent("StickContainerCertificate.p12")
+            if (try? p12.write(to: p12URL, options: .atomic)) != nil {
+                urls.append(p12URL)
+            }
+            if let profileData {
+                let profileURL = dir.appendingPathComponent("StickContainer.mobileprovision")
+                if (try? profileData.write(to: profileURL, options: .atomic)) != nil {
+                    urls.append(profileURL)
+                }
+            }
+            let identity = accountStore.installIdentity
+            let note = """
+            StickContainer 証明書書き出し
+
+            現在の証明書シリアル: \(CertMirror.developerSerial() ?? "不明")
+            本体プロファイル証明書シリアル: \(identity?.certificateSerials.joined(separator: ", ") ?? "不明")
+            証明書の一致: \(jitLessCertificateMatchesInstallProfile == true ? "一致" : (jitLessCertificateMatchesInstallProfile == false ? "不一致" : "確認できません"))
+            .p12のパスワード: なし（空）
+
+            \(profileNote)
+            """
+            let noteURL = dir.appendingPathComponent("説明.txt")
+            if (try? Data(note.utf8).write(to: noteURL, options: .atomic)) != nil {
+                urls.append(noteURL)
+            }
+            guard !urls.isEmpty else {
+                errorMessage = "書き出しに失敗しました。"
+                return
+            }
+            exportItems = urls
+            showExportSheet = true
+        }
     }
 
     @ViewBuilder
@@ -258,11 +454,11 @@ struct HostAccountSettingsView: View {
             } label: {
                 if isWorking {
                     ProgressView()
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 28)
                 } else {
                     Text("サインインして証明書を用意")
                         .font(.body.weight(.semibold))
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 28)
                 }
             }
             .buttonStyle(.borderedProminent)
@@ -448,7 +644,7 @@ struct HostAccountSettingsView: View {
     /// revoke after the user accepts the impact.
     private func confirmCreateNewCertificate() {
         guard jitLessCertificateMatchesInstallProfile != false else {
-            errorMessage = "本体のプロファイル証明書とJITなしモード用証明書が一致していないため、証明書を再作成できません。現在の証明書で本体をリフレッシュ／再インストールしてください。"
+            errorMessage = "本体のプロファイル証明書とJITなしモード用証明書が一致していないため、証明書を再作成できません。「復旧」から現在の証明書で本体を入れ直してください。"
             return
         }
         isWorking = true
@@ -557,4 +753,117 @@ enum CertificateP12Validator {
         }
         return certificate
     }
+}
+
+/// Observable state for the host-side recovery run, shared
+/// between the settings view and the C callbacks coming
+/// back from StoreApp.framework.
+final class HostRecoveryState: ObservableObject {
+    static let shared = HostRecoveryState()
+
+    @Published var isWorking = false
+    @Published var statusText: String?
+    @Published var fraction: Double = -1
+    @Published var message: String?
+    @Published var errorMessage: String?
+
+    private init() {}
+}
+
+/// Runs the store's install machinery from the host
+/// process by dlopen'ing StoreApp.framework and calling
+/// its recovery entry point (9.5.2). The machinery
+/// (SigningPipeline / DeviceLink FFI / LdidSigner) exists
+/// exactly once, in that framework; compiling a second
+/// copy into the host would duplicate every class in the
+/// process (the 9.4.2 AltSign lesson). dlopen also
+/// bypasses the guest launch path that dies in the
+/// certificate-mismatch state. If the framework itself
+/// cannot be loaded (code-signature verification), that
+/// failure is surfaced explicitly with the dlerror text
+/// instead of another silent exit.
+enum HostRecoveryRunner {
+    private typealias ProgressCallback = @convention(c) (UnsafePointer<CChar>?, Double) -> Void
+    private typealias CompletionCallback = @convention(c) (UnsafePointer<CChar>?) -> Void
+    private typealias ReinstallFunction = @convention(c) (ProgressCallback?, CompletionCallback?) -> Void
+    private typealias CancelFunction = @convention(c) () -> Void
+
+    private static var handle: UnsafeMutableRawPointer?
+
+    static func start() {
+        let state = HostRecoveryState.shared
+        guard !state.isWorking else { return }
+        state.message = nil
+        state.errorMessage = nil
+        state.statusText = "準備しています…"
+        state.fraction = -1
+
+        let frameworkPath = Bundle.main.bundleURL
+            .appendingPathComponent("Frameworks/StoreApp.framework/StoreApp")
+            .path
+        if handle == nil {
+            handle = dlopen(frameworkPath, RTLD_NOW | RTLD_GLOBAL)
+        }
+        guard let handle else {
+            let detail = dlerror().map { String(cString: $0) } ?? "不明なエラー"
+            state.statusText = nil
+            state.errorMessage = "StickStoreの部品を読み込めませんでした。コード署名の検証で止められている可能性があります。外部インストーラ（iloader等）で本体を入れ直してください。\n（\(detail)）"
+            return
+        }
+        guard let symbol = dlsym(handle, "StickStoreReinstallHostWithCurrentCertificate") else {
+            let detail = dlerror().map { String(cString: $0) } ?? "不明なエラー"
+            state.statusText = nil
+            state.errorMessage = "復旧の入口が見つかりませんでした。外部インストーラで本体を入れ直してください。\n（\(detail)）"
+            return
+        }
+        let reinstall = unsafeBitCast(symbol, to: ReinstallFunction.self)
+        state.isWorking = true
+        reinstall(
+            { text, fraction in
+                let copied = text.map { String(cString: $0) }
+                if let text { free(UnsafeMutableRawPointer(mutating: text)) }
+                DispatchQueue.main.async {
+                    let state = HostRecoveryState.shared
+                    if let copied { state.statusText = copied }
+                    state.fraction = fraction
+                }
+            },
+            { error in
+                let copied = error.map { String(cString: $0) }
+                if let error { free(UnsafeMutableRawPointer(mutating: error)) }
+                DispatchQueue.main.async {
+                    let state = HostRecoveryState.shared
+                    state.isWorking = false
+                    state.statusText = nil
+                    state.fraction = -1
+                    if let copied {
+                        state.errorMessage = copied
+                    } else {
+                        state.message = "本体を現在の証明書で入れ直しました。アプリを再起動すると、証明書が「一致」になっているはずです。"
+                    }
+                }
+            }
+        )
+    }
+
+    static func cancel() {
+        guard let handle,
+              let symbol = dlsym(handle, "StickStoreCancelHostRecovery") else {
+            return
+        }
+        let cancel = unsafeBitCast(symbol, to: CancelFunction.self)
+        cancel()
+    }
+}
+
+/// Minimal UIActivityViewController wrapper (ShareLink is
+/// iOS 16+; the host deployment target is iOS 15).
+struct ActivityView: UIViewControllerRepresentable {
+    let items: [URL]
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: items, applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
 }

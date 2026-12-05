@@ -532,17 +532,52 @@ enum RefreshRegistry {
 
     private static let key = "refreshRegistry"
 
+    /// Registry file inside the store home (9.5.2). Records
+    /// used to live in UserDefaults.standard, which is the
+    /// guest's defaults only while running as the guest:
+    /// the host-side recovery runs this pipeline from the
+    /// host process, where UserDefaults is the host's and
+    /// the store would never see the record (or the cached
+    /// IPA, which also moved under the store home). The
+    /// store home is the same physical directory from both
+    /// sides. Legacy UserDefaults records are merged in
+    /// (visible when running as the guest) so existing
+    /// refresh targets survive the move.
+    private static var recordsFileURL: URL {
+        SharedAccountStorage.storeHome
+            .appendingPathComponent("Library", isDirectory: true)
+            .appendingPathComponent("RefreshRegistry.json")
+    }
+
     static var cacheDirectory: URL {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        let dir = SharedAccountStorage.storeHome
+            .appendingPathComponent("Documents", isDirectory: true)
             .appendingPathComponent("IPACache", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }
 
+    private static func persist(_ records: [Record]) {
+        guard let data = try? JSONEncoder().encode(records) else { return }
+        let dir = recordsFileURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try? data.write(to: recordsFileURL, options: .atomic)
+        // Keep the legacy slot in sync when running as the
+        // guest, so a downgrade does not lose the registry.
+        if SharedAccountStorage.isStoreGuest {
+            UserDefaults.standard.set(data, forKey: key)
+        }
+    }
+
     static func records() -> [Record] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let decoded = try? JSONDecoder().decode([Record].self, from: data) else {
-            return []
+        var decoded: [Record] = []
+        if let data = try? Data(contentsOf: recordsFileURL),
+           let fileRecords = try? JSONDecoder().decode([Record].self, from: data) {
+            decoded += fileRecords
+        }
+        if let data = UserDefaults.standard.data(forKey: key),
+           let legacyRecords = try? JSONDecoder().decode([Record].self, from: data) {
+            decoded += legacyRecords
         }
         // Dedupe by bundleID at the source (9.5.0), newest
         // refresh wins: every consumer keys records by
@@ -573,24 +608,19 @@ enum RefreshRegistry {
         try fm.copyItem(at: originalIPA, to: dest)
         var all = records().filter { $0.bundleID != bundleID }
         all.append(Record(bundleID: bundleID, name: name, method: method.rawValue, cachedIPAName: dest.lastPathComponent, lastRefreshed: Date()))
-        let data = try JSONEncoder().encode(all)
-        UserDefaults.standard.set(data, forKey: key)
+        persist(all)
     }
 
     static func touch(bundleID: String) {
         var all = records()
         guard let index = all.firstIndex(where: { $0.bundleID == bundleID }) else { return }
         all[index].lastRefreshed = Date()
-        if let data = try? JSONEncoder().encode(all) {
-            UserDefaults.standard.set(data, forKey: key)
-        }
+        persist(all)
     }
 
     static func remove(bundleID: String) {
         let all = records().filter { $0.bundleID != bundleID }
-        if let data = try? JSONEncoder().encode(all) {
-            UserDefaults.standard.set(data, forKey: key)
-        }
+        persist(all)
         try? FileManager.default.removeItem(at: cacheDirectory.appendingPathComponent("\(bundleID).ipa"))
     }
 }

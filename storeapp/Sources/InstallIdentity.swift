@@ -70,6 +70,17 @@ enum InstallIdentity {
         return info
     }
 
+    /// Raw bytes of the host's embedded provisioning
+    /// profile, for the host settings export (9.5.2). In
+    /// the certificate-mismatch state this profile was
+    /// issued for the revoked install certificate, so the
+    /// export prefers a freshly fetched profile and only
+    /// falls back to this when the fetch is impossible.
+    static func embeddedProfileData() -> Data? {
+        guard let url = profileURL() else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
     /// Normalizes a certificate serial for comparison:
     /// uppercase hex, leading zeros stripped (AltSign does the
     /// same when it computes a serial from a local certificate).

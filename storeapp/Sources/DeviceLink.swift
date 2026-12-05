@@ -41,7 +41,7 @@ enum RemotePairingPortResolver {
     static let fallback: UInt16 = 49152
 
     static func resolve(targetIPAddress: String, timeout: TimeInterval = 4) -> UInt16 {
-        let override = (UserDefaults.standard.string(forKey: SettingsStore.remotePairingPortKey) ?? "")
+        let override = SettingsStore.remotePairingPortOverride
             .trimmingCharacters(in: .whitespacesAndNewlines)
         if !override.isEmpty, let port = UInt16(override), port != 0 {
             return port
@@ -192,6 +192,16 @@ final class DeviceLink {
             }
         }
 
+        // Breadcrumb before the FFI call (9.5.2): on device
+        // the store died 1-2 seconds after showing its UI,
+        // right as the delayed launch work reached the
+        // device connection. Naming this step in both logs
+        // (launch log in the guest, refresh log during
+        // install/refresh/recovery) is what distinguishes
+        // "killed in the tunnel FFI" from every other
+        // launch-work suspect.
+        LaunchDiagnostics.step("トンネル接続")
+        RefreshDiagnostics.step("トンネル接続")
         var tunnel = TunnelHandles()
         let ffiError = hostname.withCString { hostnamePtr in
             withUnsafePointer(to: &storage) { pointer in
@@ -343,6 +353,8 @@ final class DeviceLink {
 
     func installedApps() throws -> [InstalledAppInfo] {
         try withHandles { adapter, handshake in
+            LaunchDiagnostics.step("インストール済みアプリ取得")
+            RefreshDiagnostics.step("インストール済みアプリ取得")
             var client: OpaquePointer?
             try Self.check(installation_proxy_connect_rsd(adapter, handshake, &client), "インストールプロキシへの接続に失敗しました")
             guard let client else { throw DeviceError.notConnected }
